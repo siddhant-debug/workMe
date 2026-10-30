@@ -1,0 +1,23 @@
+# Recorded data (too large); folder READMEs stay tracked
+data/raw/*
+!data/raw/README.md
+data/labeled/*
+!data/labeled/README.md
+
+.DS_Store
+
+# Xcode user data
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
