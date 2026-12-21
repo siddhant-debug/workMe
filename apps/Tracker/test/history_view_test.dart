@@ -1,0 +1,181 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/data/exercise_catalogue.dart';
+import 'package:tracker/db/database.dart';
+import 'package:tracker/state/providers.dart';
+import 'package:tracker/theme/tokens.dart';
+import 'package:tracker/ui/history_view.dart';
+
+void main() {
+  late AppDatabase db;
+  late Exercise push;
+  late Exercise pull;
+  late int pushPlan;
+  late int pullPlan;
+
+  // Wednesday 16 Dec 2026. Its week starts Monday 14 Dec.
+  final now = DateTime(2026, 12, 16, 18);
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.seedCatalogueIfEmpty();
+    push = (await db.catalogue(category: ExerciseCategory.push)).first;
+    pull = (await db.catalogue(category: ExerciseCategory.pull)).first;
+    pushPlan = await db.createPlan('Push day', [push.id]);
+    pullPlan = await db.createPlan('Pull day', [pull.id]);
+  });
+  tearDown(() => db.close());
+
+  /// A session with [reps] at 40 kg, [minutes] long.
+  Future<int> session(
+    DateTime at,
+    int plan,
+    Exercise ex,
+    List<int> reps, {
+    int minutes = 60,
+  }) async {
+    final w = await db.startWorkout(plan, at);
+    for (final r in reps) {
+      await db.logSet(w, ex.id, 40, r, at);
+    }
+    await db.finishWorkout(w, at.add(Duration(minutes: minutes)));
+    return w;
+  }
+
+  Future<void> settle(WidgetTester t) async {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> pumpHistory(WidgetTester t) async {
+    t.view.physicalSize = const Size(1200, 8000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWith((ref) => db),
+          clockProvider.overrideWithValue(() => now),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: const Scaffold(body: HistoryView()),
+        ),
+      ),
+    );
+    await settle(t);
+  }
+
+  testWidgets('empty state', (t) async {
+    await pumpHistory(t);
+    expect(find.text('No sessions yet'), findsOneWidget);
+  });
+
+  testWidgets('weeks have a heading with their volume', (t) async {
+    await t.runAsync(() async {
+      await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10, 10, 10]);
+      await session(DateTime(2026, 12, 8, 9), pullPlan, pull, [10, 10]);
+      await session(DateTime(2026, 12, 1, 9), pushPlan, push, [10]);
+    });
+    await pumpHistory(t);
+    expect(find.text('THIS WEEK · 1,200 KG'), findsOneWidget);
+    expect(find.text('LAST WEEK · 800 KG'), findsOneWidget);
+    expect(find.text('WEEK OF 30 NOV · 400 KG'), findsOneWidget);
+  });
+
+  testWidgets('a session card shows plan, volume, date, length and sets', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10, 9, 8]);
+    });
+    await pumpHistory(t);
+    expect(find.text('Push day'), findsOneWidget);
+    expect(find.text('1,080 kg'), findsOneWidget);
+    expect(find.text('Wed 16 Dec · 60 min'), findsOneWidget);
+    expect(find.text(push.name), findsOneWidget);
+    expect(find.text('40 × 10, 9, 8'), findsOneWidget);
+  });
+
+  testWidgets('a session that never ended shows only the date', (t) async {
+    await t.runAsync(() async {
+      final w = await db.startWorkout(pushPlan, DateTime(2026, 12, 16, 9));
+      await db.logSet(w, push.id, 40, 10, DateTime(2026, 12, 16, 9));
+    });
+    await pumpHistory(t);
+    expect(find.text('Wed 16 Dec'), findsOneWidget);
+  });
+
+  testWidgets('filter chips keep one kind of session', (t) async {
+    await t.runAsync(() async {
+      await session(DateTime(2026, 12, 15, 9), pushPlan, push, [10]);
+      await session(DateTime(2026, 12, 16, 9), pullPlan, pull, [10]);
+    });
+    await pumpHistory(t);
+    expect(find.text('Push day'), findsOneWidget);
+    expect(find.text('Pull day'), findsOneWidget);
+
+    await t.tap(find.text('Pull'));
+    await t.pumpAndSettle();
+    expect(find.text('Push day'), findsNothing);
+    expect(find.text('Pull day'), findsOneWidget);
+    expect(find.text('THIS WEEK · 400 KG'), findsOneWidget);
+
+    await t.tap(find.text('Legs'));
+    await t.pumpAndSettle();
+    expect(find.text('No sessions here'), findsOneWidget);
+
+    await t.tap(find.text('All'));
+    await t.pumpAndSettle();
+    expect(find.text('Push day'), findsOneWidget);
+  });
+
+  testWidgets('a session of a deleted plan is called Workout', (t) async {
+    await t.runAsync(() async {
+      await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
+      await db.deletePlan(pushPlan);
+    });
+    await pumpHistory(t);
+    expect(find.text('Workout'), findsOneWidget);
+  });
+
+  testWidgets('delete asks first, then removes the session', (t) async {
+    late int id;
+    await t.runAsync(() async {
+      id = await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
+      await session(DateTime(2026, 12, 15, 9), pullPlan, pull, [10]);
+    });
+    await pumpHistory(t);
+
+    await t.tap(find.byTooltip('Options for Push day session'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete session'));
+    await t.pumpAndSettle();
+    expect(find.text('Delete this session?'), findsOneWidget);
+    await t.tap(find.text('Delete session').last);
+    await settle(t);
+
+    expect(find.text('Push day'), findsNothing);
+    expect(find.text('Pull day'), findsOneWidget);
+    final left = await t.runAsync(() => db.history());
+    expect(left!.map((w) => w.workout.id), isNot(contains(id)));
+  });
+
+  testWidgets('cancel keeps the session', (t) async {
+    await t.runAsync(() async {
+      await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
+    });
+    await pumpHistory(t);
+    await t.tap(find.byTooltip('Options for Push day session'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete session'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    expect(find.text('Push day'), findsOneWidget);
+  });
+}

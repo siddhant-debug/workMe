@@ -1,0 +1,117 @@
+import 'suggestion.dart';
+
+const weeklySessionGoal = 5;
+
+double volumeKg(List<SetLog> sets) =>
+    sets.fold(0.0, (sum, s) => sum + s.weightKg * s.reps);
+
+double shareOfSetsAtLeast8(List<SetLog> sets) {
+  if (sets.isEmpty) return 0;
+  return sets.where((s) => s.reps >= minReps).length / sets.length;
+}
+
+/// Heaviest weight, then the most reps at that weight.
+SetLog? bestSet(List<SetLog> sets) {
+  SetLog? best;
+  for (final s in sets) {
+    if (best == null ||
+        s.weightKg > best.weightKg ||
+        (s.weightKg == best.weightKg && s.reps > best.reps)) {
+      best = s;
+    }
+  }
+  return best;
+}
+
+/// Epley estimate of the heaviest single: weight × (1 + reps / 30).
+double estimatedOneRepMax(SetLog s) => s.weightKg * (1 + s.reps / 30);
+
+/// Monday 00:00 of the week that contains [d].
+DateTime weekStart(DateTime d) =>
+    DateTime(d.year, d.month, d.day - (d.weekday - DateTime.monday));
+
+/// What one exercise got in one week (or one day): [start] is its first day.
+class PeriodTotals {
+  const PeriodTotals(this.start, this.volumeKg, this.sets, this.sessions);
+  final DateTime start;
+  final double volumeKg;
+  final int sets;
+  final int sessions;
+}
+
+/// One session of one exercise (the same shape as `ExerciseSession`).
+typedef SessionSets = ({DateTime date, List<SetLog> sets});
+
+List<PeriodTotals> _totals(
+  List<SessionSets> sessions,
+  DateTime first,
+  int count,
+  int stepDays,
+) {
+  final volume = List<double>.filled(count, 0);
+  final sets = List<int>.filled(count, 0);
+  final n = List<int>.filled(count, 0);
+  for (final s in sessions) {
+    // Calendar days only: a clock change must not move a session.
+    final i = _dayNumber(s.date) - _dayNumber(first);
+    if (i < 0) continue;
+    final slot = i ~/ stepDays;
+    if (slot >= count) continue;
+    volume[slot] += volumeKg(s.sets);
+    sets[slot] += s.sets.length;
+    n[slot] += 1;
+  }
+  return [
+    for (var k = 0; k < count; k++)
+      PeriodTotals(
+        DateTime(first.year, first.month, first.day + k * stepDays),
+        volume[k],
+        sets[k],
+        n[k],
+      ),
+  ];
+}
+
+/// Whole days since 1 Jan 1970, counted on the calendar date alone.
+int _dayNumber(DateTime d) =>
+    DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
+
+/// [weeks] weeks, Monday to Sunday, oldest first; the last is the week of
+/// [today]. A week with no sessions is all zeros.
+List<PeriodTotals> weeklyTotals(
+  List<SessionSets> sessions,
+  DateTime today,
+  int weeks,
+) {
+  final monday = weekStart(today);
+  final first = DateTime(monday.year, monday.month, monday.day - 7 * (weeks - 1));
+  return _totals(sessions, first, weeks, 7);
+}
+
+/// The seven days of the week of [today], Monday first.
+List<PeriodTotals> dailyTotals(List<SessionSets> sessions, DateTime today) =>
+    _totals(sessions, weekStart(today), 7, 1);
+
+/// Weeks in a row with at least [goal] sessions. A current week that has not
+/// reached the goal yet does not break the streak.
+int weekStreak(
+  List<DateTime> sessionDates,
+  DateTime today, {
+  int goal = weeklySessionGoal,
+}) {
+  final perWeek = <DateTime, int>{};
+  for (final d in sessionDates) {
+    final w = weekStart(d);
+    perWeek[w] = (perWeek[w] ?? 0) + 1;
+  }
+  var week = weekStart(today);
+  if ((perWeek[week] ?? 0) < goal) {
+    week = DateTime(week.year, week.month, week.day - 7);
+  }
+  var streak = 0;
+  while ((perWeek[week] ?? 0) >= goal) {
+    streak++;
+    week = DateTime(week.year, week.month, week.day - 7);
+  }
+  return streak;
+}

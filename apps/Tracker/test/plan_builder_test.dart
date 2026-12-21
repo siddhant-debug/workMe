@@ -1,0 +1,172 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/db/database.dart';
+import 'package:tracker/state/providers.dart';
+import 'package:tracker/theme/tokens.dart';
+import 'package:tracker/ui/plan_builder_screen.dart';
+import 'package:tracker/ui/plans_view.dart';
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() => db = AppDatabase(NativeDatabase.memory()));
+  tearDown(() => db.close());
+
+  Future<void> pumpApp(WidgetTester t, Widget home) async {
+    t.view.physicalSize = const Size(1200, 8000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.runAsync(() => db.seedCatalogueIfEmpty());
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWith((ref) => db)],
+        child: MaterialApp(theme: buildTheme(), home: home),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  // A launcher so the builder can pop back to something.
+  Widget launcher() => Builder(
+    builder: (context) => Scaffold(
+      body: TextButton(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<bool>(builder: (_) => const PlanBuilderScreen()),
+        ),
+        child: const Text('open'),
+      ),
+    ),
+  );
+
+  Future<void> openBuilder(WidgetTester t) async {
+    await pumpApp(t, launcher());
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+  }
+
+  FilledButton saveButton(WidgetTester t) =>
+      t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save plan'));
+
+  group('PlanBuilderScreen', () {
+    testWidgets('Save is off until there is a name and an exercise', (t) async {
+      await openBuilder(t);
+      expect(saveButton(t).onPressed, isNull);
+
+      await t.enterText(find.byKey(const Key('planName')), 'Push A');
+      await t.pump();
+      expect(saveButton(t).onPressed, isNull);
+
+      await t.tap(find.text('Barbell bench press'));
+      await t.pump();
+      expect(saveButton(t).onPressed, isNotNull);
+    });
+
+    testWidgets('category chips filter the catalogue', (t) async {
+      await openBuilder(t);
+      expect(find.text('Barbell bench press'), findsOneWidget);
+      expect(find.text('Pull-ups'), findsOneWidget);
+
+      await t.tap(find.text('Pull').first);
+      await t.pumpAndSettle();
+      expect(find.text('Pull-ups'), findsOneWidget);
+      expect(find.text('Barbell bench press'), findsNothing);
+    });
+
+    testWidgets('tapping a picked exercise again removes it', (t) async {
+      await openBuilder(t);
+      await t.enterText(find.byKey(const Key('planName')), 'Push A');
+      await t.tap(find.text('Barbell bench press'));
+      await t.pump();
+      expect(saveButton(t).onPressed, isNotNull);
+
+      // Now listed in "Your plan" and in the catalogue: tap the catalogue one.
+      await t.tap(find.text('Barbell bench press').last);
+      await t.pump();
+      expect(saveButton(t).onPressed, isNull);
+    });
+
+    testWidgets('saves the plan with the exercises in the order shown', (
+      t,
+    ) async {
+      await openBuilder(t);
+      await t.enterText(find.byKey(const Key('planName')), '  Push A ');
+      await t.tap(find.text('Barbell bench press'));
+      await t.pump();
+      await t.tap(find.text('Incline barbell bench press').last);
+      await t.pump();
+
+      // Drag the second row's handle above the first row.
+      final g = await t.startGesture(
+        t.getCenter(find.byType(ReorderableDragStartListener).last),
+      );
+      await t.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 8; i++) {
+        await g.moveBy(const Offset(0, -12));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await g.up();
+      await t.pumpAndSettle();
+
+      await t.tap(find.widgetWithText(FilledButton, 'Save plan'));
+      await t.pumpAndSettle();
+
+      final plans = await t.runAsync(() => db.allDayPlans());
+      expect(plans!.map((p) => p.name), ['Push A']);
+      final ex = await t.runAsync(() => db.exercisesOfPlan(plans.single.id));
+      expect(ex!.map((e) => e.name), [
+        'Incline barbell bench press',
+        'Barbell bench press',
+      ]);
+      // Back on the launcher.
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a name that is already used shows a message and saves nothing',
+      (t) async {
+        await t.runAsync(() async {
+          await db.seedCatalogueIfEmpty();
+          final ex = (await db.catalogue()).first;
+          await db.createPlan('Push A', [ex.id]);
+        });
+        await openBuilder(t);
+        await t.enterText(find.byKey(const Key('planName')), 'push a');
+        await t.tap(find.text('Barbell bench press'));
+        await t.pump();
+        await t.tap(find.widgetWithText(FilledButton, 'Save plan'));
+        await t.pumpAndSettle();
+
+        expect(
+          find.text('A plan with that name already exists.'),
+          findsOneWidget,
+        );
+        final plans = await t.runAsync(() => db.allDayPlans());
+        expect(plans!.length, 1);
+      },
+    );
+  });
+
+  group('PlansView', () {
+    testWidgets('empty state offers a New plan button', (t) async {
+      await pumpApp(t, const Scaffold(body: PlansView()));
+      expect(find.text('No plans yet'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'New plan'), findsOneWidget);
+    });
+
+    testWidgets('lists each plan with its exercise count', (t) async {
+      await t.runAsync(() async {
+        await db.seedCatalogueIfEmpty();
+        final all = await db.catalogue();
+        await db.createPlan('Push A', [all[0].id, all[1].id, all[2].id]);
+        await db.createPlan('Pull A', [all[40].id]);
+      });
+      await pumpApp(t, const Scaffold(body: PlansView()));
+      expect(find.text('Push A'), findsOneWidget);
+      expect(find.text('3 exercises'), findsOneWidget);
+      expect(find.text('Pull A'), findsOneWidget);
+      expect(find.text('1 exercise'), findsOneWidget);
+    });
+  });
+}

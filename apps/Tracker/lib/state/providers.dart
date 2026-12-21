@@ -1,0 +1,288 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/auto_backup.dart';
+import '../data/file_tools.dart';
+import '../db/connection.dart';
+import '../db/database.dart';
+import '../logic/backup.dart';
+import '../logic/stats.dart';
+import '../logic/suggestion.dart';
+
+final databaseProvider = FutureProvider<AppDatabase>((ref) async {
+  final db = await openAppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final catalogueProvider = FutureProvider<List<Exercise>>((ref) async {
+  final db = await ref.watch(databaseProvider.future);
+  return db.catalogue();
+});
+
+/// Settings of this phone, kept in the database.
+class AppPrefs {
+  const AppPrefs({
+    this.restTimer = true,
+    this.backupReminder = true,
+    this.autoBackup = true,
+    this.keepAwake = false,
+    this.lastBackupAt,
+    this.sessionsAtBackup = 0,
+  });
+
+  /// Show the rest count-up on the workout screen.
+  final bool restTimer;
+
+  /// Show the "back up your data" note on Today when it is due.
+  final bool backupReminder;
+
+  /// Save a copy inside the app after each finished workout.
+  final bool autoBackup;
+
+  /// Keep the screen on while the workout screen is open.
+  final bool keepAwake;
+  final DateTime? lastBackupAt;
+
+  /// How many sessions existed when the last backup was made.
+  final int sessionsAtBackup;
+
+  AppPrefs copyWith({
+    bool? restTimer,
+    bool? backupReminder,
+    bool? autoBackup,
+    bool? keepAwake,
+    DateTime? lastBackupAt,
+    int? sessionsAtBackup,
+  }) => AppPrefs(
+    restTimer: restTimer ?? this.restTimer,
+    backupReminder: backupReminder ?? this.backupReminder,
+    autoBackup: autoBackup ?? this.autoBackup,
+    keepAwake: keepAwake ?? this.keepAwake,
+    lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+    sessionsAtBackup: sessionsAtBackup ?? this.sessionsAtBackup,
+  );
+}
+
+class PrefsNotifier extends AsyncNotifier<AppPrefs> {
+  @override
+  Future<AppPrefs> build() async {
+    final db = await ref.watch(databaseProvider.future);
+    final last = await db.setting('lastBackupAt');
+    return AppPrefs(
+      restTimer: await db.setting('restTimer') != 'off',
+      backupReminder: await db.setting('backupReminder') != 'off',
+      autoBackup: await db.setting('autoBackup') != 'off',
+      keepAwake: await db.setting('keepAwake') == 'on',
+      lastBackupAt: last == null ? null : DateTime.tryParse(last),
+      sessionsAtBackup:
+          int.tryParse(await db.setting('sessionsAtBackup') ?? '') ?? 0,
+    );
+  }
+
+  Future<void> setRestTimer(bool on) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('restTimer', on ? 'on' : 'off');
+    state = AsyncData((state.value ?? const AppPrefs()).copyWith(restTimer: on));
+  }
+
+  Future<void> setBackupReminder(bool on) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('backupReminder', on ? 'on' : 'off');
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(backupReminder: on),
+    );
+  }
+
+  Future<void> setKeepAwake(bool on) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('keepAwake', on ? 'on' : 'off');
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(keepAwake: on),
+    );
+  }
+
+  Future<void> setAutoBackup(bool on) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('autoBackup', on ? 'on' : 'off');
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(autoBackup: on),
+    );
+  }
+
+  /// Notes that a backup was just made, with [sessions] sessions in it.
+  Future<void> markBackedUp(DateTime at, int sessions) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('lastBackupAt', at.toIso8601String());
+    await db.putSetting('sessionsAtBackup', '$sessions');
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(
+        lastBackupAt: at,
+        sessionsAtBackup: sessions,
+      ),
+    );
+  }
+}
+
+final prefsProvider = AsyncNotifierProvider<PrefsNotifier, AppPrefs>(
+  PrefsNotifier.new,
+);
+
+/// The day of the newest automatic copy, or null if there is none.
+final autoCopyDayProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
+  final docs = await ref.watch(fileToolsProvider).documentsFolder();
+  final files = listAutoBackups(docs);
+  return files.isEmpty ? null : autoBackupDay(files.first);
+});
+
+/// Whether the data is backed up. Re-reads when Today's numbers do, which is
+/// whenever a session is logged, edited or deleted.
+final backupStatusProvider = FutureProvider.autoDispose<BackupStatus>((
+  ref,
+) async {
+  final prefs = await ref.watch(prefsProvider.future);
+  await ref.watch(todayStatsProvider.future);
+  final db = await ref.watch(databaseProvider.future);
+  final now = ref.watch(clockProvider)();
+  return backupStatus(
+    lastBackupAt: prefs.lastBackupAt,
+    sessionsAtBackup: prefs.sessionsAtBackup,
+    sessionsNow: (await db.workoutStartDates()).length,
+    now: now,
+  );
+});
+
+/// The workout timers. Tests turn them off: a ticking timer keeps a test
+/// from ever settling.
+final timersEnabledProvider = Provider<bool>((ref) => true);
+
+/// The current time. Tests replace it.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+typedef TodayRow = ({
+  String name,
+  bool bodyweight,
+  List<SetLog> last,
+  Target? target,
+});
+typedef TodayPlan = ({DayPlan plan, List<TodayRow> rows});
+
+typedef TodayStats = ({
+  Set<int> daysTrained, // weekday numbers, Monday = 1
+  int sessionsThisWeek,
+  double volume, // kg lifted this week
+  double? shareAtLeast8, // null when no sets this week
+  int streak,
+  TodayPlan? next, // null when there are no plans
+});
+
+final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
+  final db = await ref.watch(databaseProvider.future);
+  final now = ref.watch(clockProvider)();
+  final start = weekStart(now);
+  final dates = await db.workoutStartDates();
+  final thisWeek = dates.where((d) => !d.isBefore(start)).toList();
+  final sets = await db.setsSince(start);
+
+  // No fixed routine: suggest the plan trained longest ago. A plan never
+  // trained comes first.
+  TodayPlan? next;
+  final plans = await db.allDayPlans();
+  if (plans.isNotEmpty) {
+    final trained = await db.lastTrainedByPlan();
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    final pick = plans.reduce(
+      (a, b) =>
+          (trained[b.id] ?? epoch).isBefore(trained[a.id] ?? epoch) ? b : a,
+    );
+    final rows = <TodayRow>[];
+    for (final e in await db.exercisesOfPlan(pick.id)) {
+      final last = await db.lastSessionSetsBefore(e.id, now);
+      rows.add((
+        name: e.name,
+        bodyweight: e.equipment == 'Bodyweight',
+        last: last,
+        target: nextTarget(last, step: stepForEquipment(e.equipment)),
+      ));
+    }
+    next = (plan: pick, rows: rows);
+  }
+
+  return (
+    daysTrained: thisWeek.map((d) => d.weekday).toSet(),
+    sessionsThisWeek: thisWeek.length,
+    volume: volumeKg(sets),
+    shareAtLeast8: sets.isEmpty ? null : shareOfSetsAtLeast8(sets),
+    streak: weekStreak(dates, now),
+    next: next,
+  );
+});
+
+typedef ContinueInfo = ({
+  int workoutId,
+  int planId,
+  String planName,
+  int sets,
+});
+
+/// The session started earlier today, so Today can offer to continue it.
+/// Re-reads when Today's numbers do.
+final continueProvider = FutureProvider.autoDispose<ContinueInfo?>((ref) async {
+  await ref.watch(todayStatsProvider.future);
+  final db = await ref.watch(databaseProvider.future);
+  final latest = await db.latestWorkoutOn(ref.watch(clockProvider)());
+  if (latest == null) return null;
+  return (
+    workoutId: latest.workout.id,
+    planId: latest.workout.planId!,
+    planName: latest.planName,
+    sets: latest.sets,
+  );
+});
+
+typedef PlanSummary = ({
+  DayPlan plan,
+  int count,
+  List<String> names, // exercise names, in plan order
+  DateTime? lastTrained,
+});
+
+final plansProvider = FutureProvider.autoDispose<List<PlanSummary>>((
+  ref,
+) async {
+  final db = await ref.watch(databaseProvider.future);
+  final plans = await db.allDayPlans();
+  final trained = await db.lastTrainedByPlan();
+  final out = <PlanSummary>[];
+  for (final p in plans) {
+    final names = [for (final e in await db.exercisesOfPlan(p.id)) e.name];
+    out.add((
+      plan: p,
+      count: names.length,
+      names: names,
+      lastTrained: trained[p.id],
+    ));
+  }
+  return out;
+});
+
+final historyProvider = FutureProvider.autoDispose<List<WorkoutDetail>>((
+  ref,
+) async {
+  final db = await ref.watch(databaseProvider.future);
+  return db.history();
+});
+
+final loggedExercisesProvider = FutureProvider.autoDispose<List<Exercise>>((
+  ref,
+) async {
+  final db = await ref.watch(databaseProvider.future);
+  return db.loggedExercises();
+});
+
+typedef ExerciseSession = ({DateTime date, List<SetLog> sets});
+
+final exerciseSessionsProvider = FutureProvider.autoDispose
+    .family<List<ExerciseSession>, int>((ref, exerciseId) async {
+      final db = await ref.watch(databaseProvider.future);
+      return db.sessionsOf(exerciseId);
+    });

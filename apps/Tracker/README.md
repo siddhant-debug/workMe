@@ -1,0 +1,43 @@
+# Tracker
+
+A simple iPhone lift tracker: log sets, see the last session, get an overload target. Flutter, local SQLite, no backend. Standalone (decision 0013): it imports nothing from `core/` or `adapters/`, and nothing imports it. Not part of the recording or benchmark work.
+
+## Screens
+- **Today**: week row, streak, volume ring, targets to beat, Start workout. A "Continue" card appears for a session started earlier today and opens it where it stopped. A gear opens Settings. A note asks for a backup when none was made, or the last one is 14+ days old and there are new sessions.
+- **Settings**: Backup (status line, Back up now, Export CSV, Restore, Restore from an automatic copy, reminder switch, automatic copy switch) and Workout (rest timer on or off, keep screen on while a workout is open; off by default, `wakelock_plus`, decision 0014). Each exercise in a workout has a one-line note ("seat 4"), saved per exercise and part of backups (table `exercise_notes`, schema 3). See "Backup and restore" below.
+- **Workout**: plans (build from the catalogue, edit, delete; drag the handle to reorder a plan's exercises; "Add your own exercise" makes one with a name, day, equipment and main and helping muscles; each exercise names the muscles it works, and a body icon opens a front and back diagram with main and helping muscles, from `lib/data/muscles.dart`; a "Muscle guide" screen shows every muscle, including upper and lower chest, the three triceps heads, the two biceps heads, quads and hamstrings; the diagram is drawn in code, not a photograph) and the workout screen (one exercise per page, set table, steppers, rest and elapsed timers; "Same as last time" fills the steppers from the last session; the ... menu swaps the exercise for this workout, or for the plan too, before its first set).
+- **Progress**: exercise picker, 1W/1M/3M/6M/1Y, top-set chart with the next target, best set, est. 1RM, volume, overload card, and a weekly card (volume, sets or sessions per week, Monday to Sunday; per day for 1W).
+- **History**: sessions by week, filters, edit a session (change weight and reps, add a set, add an exercise, delete sets; saved at once), continue it in the workout screen, or delete it. Finishing a workout (Back or Finish) asks first; a continued session keeps its start time and its sets, and the timer restarts at 00:00. The app icon is drawn by `tool/make_icon.py`.
+
+## Backup and restore
+- The data is one file, `tracker.sqlite`, in the app's Documents folder. iCloud Backup of the whole phone includes it, when the user has that on.
+- Back up now writes a copy (`tracker-backup-YYYY-MM-DD.sqlite`) and opens the share sheet. Only a completed action in the sheet counts as a backup (the date and session count are stored); closing the sheet does not. The app cannot check where the file went.
+- Automatic copy (switch in Settings, on by default): when a workout is finished, the app saves `auto-backups/auto-YYYY-MM-DD.sqlite` in Documents (one per day, the last 7 kept). A failure never blocks finishing. It does not count as a backup in the status line, because it stays on the phone (iCloud Backup of the phone carries it). "Restore from an automatic copy" lists them. Deleting the app deletes them.
+- Export CSV writes every set (`date,time,plan,exercise,set,weight_kg,reps`). It is not a backup.
+- Restore reads a backup file, checks it, keeps a copy of the current data as `before-restore.sqlite` in Documents, then replaces plans, sessions, sets, exercises and exercise notes in one step. A bad file changes nothing. Settings of the phone (rest timer, reminder, last backup) are kept. A backup from an older build is upgraded.
+- Reinstalling the app deletes the Documents folder (iOS). Only a backup file or iCloud Backup brings the data back.
+- The database is schema version 3 (build 1 was version 1). Version 2 added the settings table and the own-exercise columns; version 3 adds the exercise notes table. Upgrades keep all rows.
+
+## Rules
+- Overload: 3 x 10 at a weight, then one step up and restart at 8 reps (range 8 to 10). The step is 5 kg for Cable and Machine exercises and 2.5 kg for the rest (decision 0014); the weight buttons use the same step.
+- Weekly goal 5 sessions. Weeks start on Monday.
+- kg only. Bodyweight exercises log extra weight (0 shows as BW and adds no volume).
+
+## Run
+- Phone: `flutter devices`, then `flutter run -d <device-id>`.
+- Simulator: `flutter run -d <simulator-id>`.
+- Unit and widget tests: `flutter test`.
+- Taps through the real app (uses the real database, run on a simulator only): `flutter test integration_test/app_test.dart -d <simulator-id>`.
+- After changing tables: `dart run build_runner build --delete-conflicting-outputs`.
+
+## Layout
+- `lib/logic/`: pure Dart rules (suggestion, stats, format). Tested first.
+- `lib/db/`, `lib/state/`: Drift database and Riverpod providers.
+- `lib/ui/`: screens and widgets.
+- `lib/data/exercise_catalogue.dart`: the exercise catalogue.
+- `lib/data/muscles.dart`: main and helping muscles per exercise. `lib/ui/muscle_views.dart` and `lib/ui/widgets/body_diagram.dart`: the muscle sheet, the Muscle guide and the drawn body figure.
+- `lib/logic/backup.dart`: backup status, CSV and file names. `lib/data/auto_backup.dart`: the automatic copy (save after a finished workout, keep the last 7, list for restore). `lib/data/file_tools.dart`: the share sheet and file picker (`share_plus`, `file_selector`), replaced by a fake in tests. `lib/ui/settings_screen.dart`, `lib/ui/custom_exercise_screen.dart`: Settings and the own-exercise form.
+- `tool/make_icon.py`: draws the app icon.
+- `integration_test/`: taps through the real app on a simulator (it uses the real database).
+
+Open questions are in `docs/notes/parked.md` under "Tracker app".
