@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('Start workout opens the suggested plan', (t) async {
     await pumpToday(t);
-    await t.tap(find.text('Start workout'));
+    await t.tap(find.byKey(const Key('start-workout')));
     await t.pumpAndSettle();
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -161,7 +161,7 @@ void main() {
     var started = false;
     await pumpToday(t, onStart: () => started = true);
     expect(find.text('No plans yet'), findsOneWidget);
-    await t.tap(find.text('Start workout'));
+    await t.tap(find.byKey(const Key('start-workout')));
     expect(started, isTrue);
   });
 }

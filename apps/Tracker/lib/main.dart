@@ -42,11 +42,14 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _index = 0;
+  bool _collapsed = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
+      body: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: Stack(
         fit: StackFit.expand,
         children: [
           SafeArea(
@@ -71,7 +74,12 @@ class _ShellState extends State<Shell> {
                 // still empty.
                 if (_index == 0)
                   Expanded(
-                    child: TodayView(onStart: () => setState(() => _index = 1)),
+                    child: TodayView(
+                      onStart: () => setState(() {
+                        _index = 1;
+                        _collapsed = false;
+                      }),
+                    ),
                   ),
                 if (_index == 1) const Expanded(child: PlansView()),
                 if (_index == 2) const Expanded(child: ProgressView()),
@@ -79,18 +87,57 @@ class _ShellState extends State<Shell> {
               ],
             ),
           ),
+          // Full bar at the top of a list.
           Positioned(
             left: 16,
             right: 16,
             bottom: 24,
-            child: FloatingTabBar(
-              items: _tabs,
-              index: _index,
-              onTap: (i) => setState(() => _index = i),
+            child: IgnorePointer(
+              ignoring: _collapsed,
+              child: AnimatedOpacity(
+                key: const Key('tab-bar-fade'),
+                opacity: _collapsed ? 0 : 1,
+                duration: const Duration(milliseconds: 200),
+                child: FloatingTabBar(
+                  items: _tabs,
+                  index: _index,
+                  onTap: (i) => setState(() {
+                    _index = i;
+                    _collapsed = false;
+                  }),
+                ),
+              ),
+            ),
+          ),
+          // One round button with the current tab while a list is scrolled.
+          Positioned(
+            left: 16,
+            bottom: 24,
+            child: IgnorePointer(
+              ignoring: !_collapsed,
+              child: AnimatedOpacity(
+                key: const Key('tab-circle-fade'),
+                opacity: _collapsed ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: CollapsedTabButton(
+                  item: _tabs[_index],
+                  onTap: () => setState(() => _collapsed = false),
+                ),
+              ),
             ),
           ),
         ],
       ),
+    ),
     );
+  }
+
+  /// Any list in the current tab: collapsed once it is scrolled away from the
+  /// top, expanded again at the top.
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final collapsed = n.metrics.pixels > 24;
+    if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
+    return false;
   }
 }

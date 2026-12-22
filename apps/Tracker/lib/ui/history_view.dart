@@ -10,7 +10,6 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'edit_session_screen.dart';
 import 'widgets/glass_card.dart';
-import 'workout_screen.dart';
 
 List<SetLog> _logs(LoggedExercise e) => [
   for (final s in e.sets) SetLog(s.weightKg, s.reps),
@@ -54,19 +53,6 @@ class HistoryView extends ConsumerStatefulWidget {
 
 class _HistoryViewState extends ConsumerState<HistoryView> {
   ExerciseCategory? _filter; // null = All
-
-  Future<void> _continue(WorkoutDetail w) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => WorkoutScreen(
-          planId: w.workout.planId!,
-          resumeWorkoutId: w.workout.id,
-        ),
-      ),
-    );
-    ref.invalidate(historyProvider);
-    ref.invalidate(todayStatsProvider);
-  }
 
   Future<void> _edit(WorkoutDetail w) async {
     await Navigator.of(context).push(
@@ -161,9 +147,6 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               session: w,
               onDelete: () => _delete(w),
               onEdit: () => _edit(w),
-              onContinue: w.workout.planId == null || w.planName == null
-                  ? null
-                  : () => _continue(w),
             ),
           ),
       ],
@@ -192,16 +175,22 @@ class _Filters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
+    final pills = [
+      _Pill('All', selected == null, () => onSelect(null)),
+      for (final c in ExerciseCategory.values)
+        _Pill(
+          '${c.name[0].toUpperCase()}${c.name.substring(1)}',
+          selected == c,
+          () => onSelect(c),
+        ),
+    ];
+    // Equal widths and equal gaps across the whole row.
+    return Row(
       children: [
-        _Pill('All', selected == null, () => onSelect(null)),
-        for (final c in ExerciseCategory.values)
-          _Pill(
-            '${c.name[0].toUpperCase()}${c.name.substring(1)}',
-            selected == c,
-            () => onSelect(c),
-          ),
+        for (final (i, pill) in pills.indexed) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(child: pill),
+        ],
       ],
     );
   }
@@ -220,17 +209,21 @@ class _Pill extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: on ? Tokens.green.withValues(alpha: 0.22) : Tokens.glassFill,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: on ? Tokens.green : Tokens.glassBorder),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: on ? Tokens.green : Tokens.soft,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: on ? Tokens.green : Tokens.soft,
+            ),
           ),
         ),
       ),
@@ -243,15 +236,11 @@ class _SessionCard extends StatelessWidget {
     required this.session,
     required this.onDelete,
     required this.onEdit,
-    required this.onContinue,
   });
 
   final WorkoutDetail session;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
-
-  /// Null when the plan is gone: there is nothing to continue with.
-  final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -301,23 +290,11 @@ class _SessionCard extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 onSelected: (v) => switch (v) {
                   'edit' => onEdit(),
-                  'continue' => onContinue?.call(),
                   _ => onDelete(),
                 },
-                itemBuilder: (_) => [
-                  if (onContinue != null)
-                    const PopupMenuItem(
-                      value: 'continue',
-                      child: Text('Continue this session'),
-                    ),
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: Text('Edit session'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Delete session'),
-                  ),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit session')),
+                  PopupMenuItem(value: 'delete', child: Text('Delete session')),
                 ],
               ),
             ],
@@ -329,16 +306,10 @@ class _SessionCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      e.exercise.name,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  // The name wraps; it is never cut off.
+                  Expanded(child: Text(e.exercise.name)),
                   const SizedBox(width: 12),
                   Expanded(
-                    flex: 3,
                     child: Text(
                       fmtSets(
                         _logs(e),

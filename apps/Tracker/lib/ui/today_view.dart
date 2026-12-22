@@ -230,16 +230,25 @@ class TodayView extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                FilledButton.icon(
+                  key: const Key('start-workout'),
+                  onPressed: () => _start(context, ref, s.next?.plan.id),
+                  icon: const Icon(Icons.play_arrow, size: 20),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: Tokens.red,
+                    foregroundColor: Colors.white,
+                  ),
+                  label: const Text(
+                    'Start workout',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 if (s.next == null)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 14),
-                    child: Text(
-                      'No plans yet',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  const Text(
+                    'No plans yet',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                   )
                 else ...[
                   Row(
@@ -266,21 +275,7 @@ class TodayView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   for (final r in s.next!.rows) _TargetRow(row: r),
-                  const SizedBox(height: 10),
                 ],
-                FilledButton.icon(
-                  onPressed: () => _start(context, ref, s.next?.plan.id),
-                  icon: const Icon(Icons.play_arrow, size: 20),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    backgroundColor: Tokens.red,
-                    foregroundColor: Colors.white,
-                  ),
-                  label: const Text(
-                    'Start workout',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                ),
               ],
             ),
           ),

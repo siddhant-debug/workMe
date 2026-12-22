@@ -66,6 +66,8 @@ class FloatingTabBar extends StatelessWidget {
                             const SizedBox(height: 3),
                             Text(
                               items[i].label,
+                              maxLines: 1,
+                              softWrap: false,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: i == index
@@ -81,6 +83,44 @@ class FloatingTabBar extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the tab bar turns into while a list is scrolled: one round button with
+/// the icon of the current tab. Tapping it brings the full bar back.
+class CollapsedTabButton extends StatelessWidget {
+  const CollapsedTabButton({super.key, required this.item, required this.onTap});
+
+  final TabItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Show tabs, now on ${item.label}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(33),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: Container(
+              width: 66,
+              height: 66,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0x8C0C1410),
+                borderRadius: BorderRadius.circular(33),
+                border: Border.all(color: Tokens.glassBorder),
+              ),
+              child: Icon(item.icon, size: 26, color: Tokens.green),
+            ),
           ),
         ),
       ),

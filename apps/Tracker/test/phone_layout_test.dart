@@ -7,12 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/file_tools.dart';
+import 'package:tracker/main.dart';
 import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/custom_exercise_screen.dart';
 import 'package:tracker/ui/plan_builder_screen.dart';
+import 'package:tracker/ui/progress_view.dart';
 import 'package:tracker/ui/settings_screen.dart';
+import 'package:tracker/ui/widgets/floating_tab_bar.dart';
+import 'package:tracker/ui/widgets/glass_card.dart';
 import 'package:tracker/ui/today_view.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
@@ -125,6 +129,90 @@ void main() {
       testWidgets('Your own exercise form', (t) async {
         await pumpPhone(t, const CustomExerciseScreen(), scale);
         expect(find.byKey(const Key('custom-name')), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('Progress list and exercise screen, long names and values', (
+        t,
+      ) async {
+        final all = await db.catalogue();
+        final long = all.firstWhere(
+          (e) => e.name == 'Overhead cable triceps extension',
+        );
+        final w = await db.startWorkout(planId, DateTime(2026, 12, 10, 9));
+        await db.logSet(w, long.id, 102.5, 12, DateTime(2026, 12, 10, 9, 5));
+        await pumpPhone(t, const Scaffold(body: ProgressView()), scale);
+        expect(find.byKey(Key('progress-row-${long.id}')), findsOneWidget);
+        expect(t.takeException(), isNull);
+
+        await t.tap(find.byKey(Key('progress-row-${long.id}')));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        );
+        await t.pumpAndSettle();
+        double tileHeight(String label) => t
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.text(label),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            )
+            .height;
+        expect(tileHeight('EST. 1RM'), tileHeight('BEST SET'));
+        expect(tileHeight('VOLUME'), tileHeight('BEST SET'));
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('Progress group tabs and range tabs line up', (t) async {
+        await pumpPhone(t, const Scaffold(body: ProgressView()), scale);
+        final bars = find.byType(GlassCard);
+        final group = bars.at(0);
+        final range = bars.at(1);
+        expect(t.getSize(group), t.getSize(range));
+        expect(t.getTopLeft(group).dx, t.getTopLeft(range).dx);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('bottom bar collapses when scrolled, expands at the top', (
+        t,
+      ) async {
+        final all = await db.catalogue();
+        final w = await db.startWorkout(planId, DateTime(2026, 12, 12, 9));
+        for (final e in all.take(14)) {
+          await db.logSet(w, e.id, 40, 10, DateTime(2026, 12, 12, 9, 5));
+        }
+        await pumpPhone(t, const Shell(), scale);
+        await t.tap(find.text('Progress'));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        );
+        await t.pumpAndSettle();
+        double fade(String key) =>
+            t.widget<AnimatedOpacity>(find.byKey(Key(key))).opacity;
+        // At the top: the full bar.
+        expect(fade('tab-bar-fade'), 1);
+        expect(fade('tab-circle-fade'), 0);
+
+        // Scrolled: only the round button, with the Progress icon.
+        await t.drag(find.byType(ListView).first, const Offset(0, -400));
+        await t.pumpAndSettle();
+        expect(fade('tab-bar-fade'), 0);
+        expect(fade('tab-circle-fade'), 1);
+        expect(find.byType(CollapsedTabButton), findsOneWidget);
+
+        // Tapping the button brings the full bar back.
+        await t.tap(find.byType(CollapsedTabButton));
+        await t.pumpAndSettle();
+        expect(fade('tab-bar-fade'), 1);
+
+        // Back at the top: still the full bar.
+        await t.drag(find.byType(ListView).first, const Offset(0, -400));
+        await t.pumpAndSettle();
+        await t.drag(find.byType(ListView).first, const Offset(0, 800));
+        await t.pumpAndSettle();
+        expect(fade('tab-bar-fade'), 1);
         expect(t.takeException(), isNull);
       });
 

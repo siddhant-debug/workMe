@@ -59,24 +59,135 @@ void main() {
     await settle(t);
   }
 
+  /// The list, then a tap on the row of [ex]: its own screen.
+  Future<void> pumpDetail(WidgetTester t, Exercise ex) async {
+    await pumpProgress(t);
+    await t.tap(find.byKey(Key('progress-row-${ex.id}')));
+    await settle(t);
+  }
+
   testWidgets('nothing logged yet', (t) async {
     await pumpProgress(t);
     expect(find.text('Log a workout to see your progress.'), findsOneWidget);
   });
 
-  testWidgets('shows the most recently trained exercise first', (t) async {
+  testWidgets('the list shows the most recently trained exercise first', (
+    t,
+  ) async {
     await t.runAsync(() async {
       await log(DateTime(2026, 12, 5, 9), other, 20, [10]);
       await log(DateTime(2026, 12, 11, 9), bench, 50, [6]);
     });
     await pumpProgress(t);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('exercise-picker')),
-        matching: find.text(bench.name),
-      ),
-      findsOneWidget,
-    );
+    final benchRow = t.getTopLeft(find.byKey(Key('progress-row-${bench.id}')));
+    final otherRow = t.getTopLeft(find.byKey(Key('progress-row-${other.id}')));
+    expect(benchRow.dy, lessThan(otherRow.dy));
+    expect(find.text('50 kg × 6'), findsOneWidget);
+    expect(find.text('20 kg × 10'), findsOneWidget);
+  });
+
+  testWidgets('a row opens the exercise, back returns to the list', (t) async {
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 11, 9), bench, 50, [6]);
+    });
+    await pumpDetail(t, bench);
+    expect(find.byKey(const Key('detail-title')), findsOneWidget);
+    expect(find.byKey(const Key('progress-chart')), findsOneWidget);
+    await t.tap(find.byKey(const Key('detail-back')));
+    await settle(t);
+    expect(find.byKey(const Key('detail-title')), findsNothing);
+    expect(find.byKey(Key('progress-row-${bench.id}')), findsOneWidget);
+  });
+
+  group('overview by group', () {
+    late Exercise pull;
+    late Exercise legs;
+
+    setUp(() async {
+      final all = await db.catalogue();
+      pull = all.firstWhere((e) => e.category == 'pull');
+      legs = all.firstWhere((e) => e.category == 'legs');
+      bench = all.firstWhere((e) => e.category == 'push');
+    });
+
+    Future<void> logThree(WidgetTester t) async {
+      await t.runAsync(() async {
+        await log(DateTime(2026, 12, 4, 9), bench, 50, [8]);
+        await log(DateTime(2026, 12, 11, 9), bench, 55, [8]);
+        await log(DateTime(2026, 12, 5, 9), pull, 40, [10]);
+        await log(DateTime(2026, 12, 12, 9), legs, 80, [8]);
+      });
+      await pumpProgress(t);
+    }
+
+    testWidgets('All shows Push, Pull and Legs headers in order', (t) async {
+      await logThree(t);
+      final push = t.getTopLeft(find.byKey(const Key('section-push')));
+      final pullAt = t.getTopLeft(find.byKey(const Key('section-pull')));
+      final legsAt = t.getTopLeft(find.byKey(const Key('section-legs')));
+      expect(push.dy, lessThan(pullAt.dy));
+      expect(pullAt.dy, lessThan(legsAt.dy));
+    });
+
+    testWidgets('a group tab lists only that group, without headers', (
+      t,
+    ) async {
+      await logThree(t);
+      await t.tap(find.byKey(const Key('group-pull')));
+      await t.pump();
+      expect(find.byKey(Key('progress-row-${pull.id}')), findsOneWidget);
+      expect(find.byKey(Key('progress-row-${bench.id}')), findsNothing);
+      expect(find.byKey(Key('progress-row-${legs.id}')), findsNothing);
+      expect(find.byKey(const Key('section-pull')), findsNothing);
+      await t.tap(find.byKey(const Key('group-all')));
+      await t.pump();
+      expect(find.byKey(Key('progress-row-${bench.id}')), findsOneWidget);
+    });
+
+    testWidgets('the row shows the change over the range', (t) async {
+      await logThree(t);
+      expect(find.text('+5 kg'), findsOneWidget); // bench 50 -> 55
+      expect(find.text('1 session'), findsNWidgets(2)); // pull and legs
+    });
+
+    testWidgets('same weight reads "same"', (t) async {
+      await t.runAsync(() async {
+        await log(DateTime(2026, 12, 4, 9), bench, 50, [8]);
+        await log(DateTime(2026, 12, 11, 9), bench, 50, [9]);
+      });
+      await pumpProgress(t);
+      expect(find.text('same'), findsOneWidget);
+    });
+
+    testWidgets('an exercise outside the range is hidden and counted', (
+      t,
+    ) async {
+      await t.runAsync(() async {
+        await log(DateTime(2026, 12, 11, 9), bench, 55, [8]);
+        await log(DateTime(2026, 6, 5, 9), pull, 40, [10]);
+      });
+      await pumpProgress(t);
+      expect(find.byKey(Key('progress-row-${pull.id}')), findsNothing);
+      expect(
+        find.text('1 more exercise not trained in this range.'),
+        findsOneWidget,
+      );
+      await t.tap(find.text('1Y'));
+      await t.pump();
+      expect(find.byKey(Key('progress-row-${pull.id}')), findsOneWidget);
+      expect(find.byKey(const Key('hidden-note')), findsNothing);
+    });
+
+    testWidgets('a group with nothing in the range says so', (t) async {
+      await t.runAsync(() async {
+        await log(DateTime(2026, 12, 11, 9), bench, 55, [8]);
+        await log(DateTime(2026, 12, 5, 9), legs, 80, [8]);
+      });
+      await pumpProgress(t);
+      await t.tap(find.byKey(const Key('group-pull')));
+      await t.pump();
+      expect(find.text('Nothing logged in Pull in this range.'), findsOneWidget);
+    });
   });
 
   testWidgets('tiles: best set, est. 1RM and volume of the range', (t) async {
@@ -84,7 +195,7 @@ void main() {
       await log(DateTime(2026, 12, 4, 9), bench, 50, [6, 6, 6]);
       await log(DateTime(2026, 12, 11, 9), bench, 52.5, [6]);
     });
-    await pumpProgress(t);
+    await pumpDetail(t, bench);
     expect(find.byKey(const Key('progress-chart')), findsOneWidget);
     expect(find.text('52.5 kg × 6'), findsOneWidget); // best set
     expect(find.text('63 kg'), findsOneWidget); // 52.5 x (1 + 6 / 30)
@@ -96,7 +207,7 @@ void main() {
       await log(DateTime(2026, 6, 10, 9), bench, 40, [10]);
       await log(DateTime(2026, 12, 11, 9), bench, 50, [6]);
     });
-    await pumpProgress(t);
+    await pumpDetail(t, bench);
     expect(find.text('300 kg'), findsOneWidget); // 3M: only December
     await t.tap(find.text('1Y'));
     await settle(t);
@@ -119,7 +230,7 @@ void main() {
     await t.runAsync(() async {
       await log(DateTime(2026, 12, 11, 9), bench, 52.5, [8, 9, 8]);
     });
-    await pumpProgress(t);
+    await pumpDetail(t, bench);
     expect(find.text('52.5 kg × 10'), findsOneWidget);
     expect(
       find.text('Keep 52.5 kg and aim for 10 reps on every set.'),
@@ -131,7 +242,7 @@ void main() {
     await t.runAsync(() async {
       await log(DateTime(2026, 12, 11, 9), bench, 50, [10, 10, 10]);
     });
-    await pumpProgress(t);
+    await pumpDetail(t, bench);
     expect(find.text('52.5 kg × 8'), findsOneWidget);
     expect(
       find.text('You hit 3 × 10 at 50 kg. Add 2.5 kg and restart at 8 reps.'),
@@ -144,15 +255,48 @@ void main() {
       await log(DateTime(2026, 12, 5, 9), other, 20, [8]);
       await log(DateTime(2026, 12, 11, 9), bench, 50, [6]);
     });
-    await pumpProgress(t);
-    expect(find.text('50 kg × 6'), findsOneWidget);
-
-    await t.tap(find.byKey(const Key('exercise-picker')));
-    await t.pumpAndSettle();
-    await t.tap(find.text(other.name).last);
-    await settle(t);
+    await pumpDetail(t, other);
     expect(find.text('20 kg × 8'), findsOneWidget);
     expect(find.text('50 kg × 6'), findsNothing);
+  });
+
+  testWidgets('cable exercises add 5 kg on the card', (t) async {
+    final cable = (await db.catalogue()).firstWhere(
+      (e) => e.equipment == 'Cable',
+    );
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 11, 9), cable, 35, [10, 10, 10]);
+    });
+    await pumpDetail(t, cable);
+    expect(find.text('40 kg × 8'), findsOneWidget);
+    expect(
+      find.text('You hit 3 × 10 at 35 kg. Add 5 kg and restart at 8 reps.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the three boxes have the same height, also with a long value', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 11, 9), bench, 102.5, [12]);
+    });
+    await pumpDetail(t, bench);
+    final heights = [
+      for (final label in ['BEST SET', 'EST. 1RM', 'VOLUME'])
+        t
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.text(label),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            )
+            .height,
+    ];
+    expect(heights[1], heights[0]);
+    expect(heights[2], heights[0]);
   });
 
   group('weekly card', () {
@@ -165,7 +309,7 @@ void main() {
         await log(DateTime(2026, 12, 8, 9), bench, 50, [10, 10, 10]);
         await log(DateTime(2026, 12, 15, 9), bench, 50, [10, 8]);
       });
-      await pumpProgress(t);
+      await pumpDetail(t, bench);
     }
 
     Future<void> scrollToCard(WidgetTester t) async {
@@ -232,7 +376,7 @@ void main() {
       await t.runAsync(() async {
         await log(DateTime(2026, 12, 15, 9), bench, 50, [10]);
       });
-      await pumpProgress(t);
+      await pumpDetail(t, bench);
       await scrollToCard(t);
       expect(text(t, 'weekly-readout'), '500 kg');
       expect(

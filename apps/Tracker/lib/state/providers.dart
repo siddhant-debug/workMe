@@ -281,6 +281,21 @@ final loggedExercisesProvider = FutureProvider.autoDispose<List<Exercise>>((
 
 typedef ExerciseSession = ({DateTime date, List<SetLog> sets});
 
+/// One logged exercise with all its sessions, oldest first.
+typedef ExerciseProgress = ({Exercise exercise, List<ExerciseSession> sessions});
+
+/// Every exercise that has a logged set, most recently trained first, with
+/// its sessions. The Progress list is built from this.
+final progressOverviewProvider =
+    FutureProvider.autoDispose<List<ExerciseProgress>>((ref) async {
+      final db = await ref.watch(databaseProvider.future);
+      final out = <ExerciseProgress>[];
+      for (final e in await db.loggedExercises()) {
+        out.add((exercise: e, sessions: await db.sessionsOf(e.id)));
+      }
+      return out;
+    });
+
 final exerciseSessionsProvider = FutureProvider.autoDispose
     .family<List<ExerciseSession>, int>((ref, exerciseId) async {
       final db = await ref.watch(databaseProvider.future);

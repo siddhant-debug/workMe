@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/exercise_catalogue.dart';
 import '../db/database.dart';
 import '../logic/format.dart';
 import '../logic/stats.dart';
@@ -21,39 +22,43 @@ class ProgressView extends ConsumerStatefulWidget {
   ConsumerState<ProgressView> createState() => _ProgressViewState();
 }
 
+const _groupNames = <ExerciseCategory, String>{
+  ExerciseCategory.push: 'Push',
+  ExerciseCategory.pull: 'Pull',
+  ExerciseCategory.legs: 'Legs',
+};
+
+ExerciseCategory _categoryOf(Exercise e) => ExerciseCategory.values.firstWhere(
+  (c) => c.name == e.category,
+  orElse: () => ExerciseCategory.push,
+);
+
+/// An exercise and its sessions inside the chosen range.
+typedef _Entry = ({Exercise exercise, List<ExerciseSession> sessions});
+
+/// The overview: every exercise you trained, by Push, Pull and Legs. A row
+/// opens the exercise's own screen.
 class _ProgressViewState extends ConsumerState<ProgressView> {
-  int? _exerciseId; // null = the most recently trained
+  ExerciseCategory? _group; // null = All
   String _range = '3M';
 
-  Future<void> _pick(List<Exercise> logged) async {
-    final id = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: const Color(0xFF101412),
-      builder: (sheet) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final e in logged)
-              ListTile(
-                title: Text(e.name),
-                subtitle: Text(e.muscle),
-                onTap: () => Navigator.of(sheet).pop(e.id),
-              ),
-          ],
-        ),
+  void _open(Exercise e) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _ExerciseDetail(exercise: e, range: _range),
       ),
     );
-    if (id != null) setState(() => _exerciseId = id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final logged = ref.watch(loggedExercisesProvider);
-    return logged.when(
+    final overview = ref.watch(progressOverviewProvider);
+    final now = ref.watch(clockProvider)();
+    return overview.when(
       loading: () => const SizedBox.shrink(),
       error: (e, _) => Center(child: Text('Could not load progress: $e')),
-      data: (list) {
-        if (list.isEmpty) {
+      data: (all) {
+        if (all.isEmpty) {
           return const Center(
             child: Text(
               'Log a workout to see your progress.',
@@ -61,55 +66,345 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
             ),
           );
         }
-        final current = list.firstWhere(
-          (e) => e.id == _exerciseId,
-          orElse: () => list.first,
-        );
+        final from = now.subtract(Duration(days: _ranges[_range]!));
+        final shown = <_Entry>[];
+        var hidden = 0;
+        for (final p in all) {
+          if (_group != null && _categoryOf(p.exercise) != _group) continue;
+          final inRange = [
+            for (final s in p.sessions)
+              if (!s.date.isBefore(from)) s,
+          ];
+          if (inRange.isEmpty) {
+            hidden++;
+          } else {
+            shown.add((exercise: p.exercise, sessions: inRange));
+          }
+        }
+        final groups = _group == null ? ExerciseCategory.values : [_group!];
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
           children: [
-            _Picker(name: current.name, onTap: () => _pick(list)),
+            _GroupTabs(
+              selected: _group,
+              onSelect: (g) => setState(() => _group = g),
+            ),
+            const SizedBox(height: 12),
+            _RangeChips(
+              selected: _range,
+              onSelect: (r) => setState(() => _range = r),
+            ),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: Center(
+                  child: Text(
+                    _group == null
+                        ? 'No sessions in this range.'
+                        : 'Nothing logged in ${_groupNames[_group]} in this range.',
+                    style: const TextStyle(color: Tokens.muted),
+                  ),
+                ),
+              ),
+            for (final g in groups)
+              ..._section(g, [
+                for (final e in shown)
+                  if (_categoryOf(e.exercise) == g) e,
+              ]),
+            if (hidden > 0 && shown.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
+                child: Text(
+                  hidden == 1
+                      ? '1 more exercise not trained in this range.'
+                      : '$hidden more exercises not trained in this range.',
+                  key: const Key('hidden-note'),
+                  style: const TextStyle(color: Tokens.muted, fontSize: 13),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  List<Widget> _section(ExerciseCategory g, List<_Entry> rows) {
+    if (rows.isEmpty) return const [];
+    return [
+      if (_group == null)
+        Padding(
+          key: Key('section-${g.name}'),
+          padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                _groupNames[g]!,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              ),
+              Text(
+                rows.length == 1 ? '1 exercise' : '${rows.length} exercises',
+                style: const TextStyle(color: Tokens.muted, fontSize: 13),
+              ),
+            ],
+          ),
+        )
+      else
+        const SizedBox(height: 14),
+      GlassCard(
+        radius: 22,
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Container(height: 1, color: Tokens.hairline),
+              _ExerciseRow(entry: rows[i], onTap: () => _open(rows[i].exercise)),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+}
+
+/// The weight change over the range: "+5 kg", "same", or "1 session".
+String _changeText(List<ExerciseSession> sessions) {
+  if (sessions.length < 2) return '1 session';
+  final first = bestSet(sessions.first.sets)!.weightKg;
+  final last = bestSet(sessions.last.sets)!.weightKg;
+  final d = last - first;
+  if (d == 0) return 'same';
+  return '${d > 0 ? '+' : '−'}${fmtKg(d.abs())} kg';
+}
+
+/// All, Push, Pull, Legs.
+class _GroupTabs extends StatelessWidget {
+  const _GroupTabs({required this.selected, required this.onSelect});
+
+  final ExerciseCategory? selected;
+  final ValueChanged<ExerciseCategory?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Segmented<ExerciseCategory?>(
+      values: [null, ...ExerciseCategory.values],
+      selected: selected,
+      label: (g) => g == null ? 'All' : _groupNames[g]!,
+      keyOf: (g) => Key('group-${g?.name ?? 'all'}'),
+      onSelect: onSelect,
+    );
+  }
+}
+
+/// One pill with equal-width segments. The group tabs and the range tabs both
+/// use it, so they have the same height, corners and gaps.
+class _Segmented<T> extends StatelessWidget {
+  const _Segmented({
+    required this.values,
+    required this.selected,
+    required this.label,
+    required this.onSelect,
+    this.keyOf,
+  });
+
+  final List<T> values;
+  final T selected;
+  final String Function(T) label;
+  final ValueChanged<T> onSelect;
+  final Key Function(T)? keyOf;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      radius: 16,
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        children: [
+          for (final v in values)
+            Expanded(
+              child: GestureDetector(
+                key: keyOf?.call(v),
+                onTap: () => onSelect(v),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: v == selected
+                        ? Tokens.green.withValues(alpha: 0.22)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    label(v),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: v == selected ? Tokens.green : Tokens.soft,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One exercise on the overview: name, muscle and estimated 1RM, the best set
+/// and the change. The row has the same height for every exercise.
+class _ExerciseRow extends StatelessWidget {
+  const _ExerciseRow({required this.entry, required this.onTap});
+
+  final _Entry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry.exercise;
+    final bw = e.equipment == 'Bodyweight';
+    final best = bestSet([for (final s in entry.sessions) ...s.sets])!;
+    final change = _changeText(entry.sessions);
+    final oneRm = estimatedOneRepMax(best);
+    final detail = bw || oneRm <= 0
+        ? '${e.muscle} · ${entry.sessions.fold<int>(0, (n, s) => n + s.sets.length)} sets'
+        : '${e.muscle} · 1RM ${fmtKg((oneRm * 2).round() / 2)} kg';
+    return GestureDetector(
+      key: Key('progress-row-${e.id}'),
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      e.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Tokens.muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 100,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${fmtLoad(best.weightKg, bodyweight: bw)} × ${best.reps}',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      change,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: change.startsWith('+')
+                            ? Tokens.green
+                            : change.startsWith('−')
+                            ? Tokens.coral
+                            : Tokens.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExerciseDetail extends StatefulWidget {
+  const _ExerciseDetail({required this.exercise, required this.range});
+
+  final Exercise exercise;
+  final String range;
+
+  @override
+  State<_ExerciseDetail> createState() => _ExerciseDetailState();
+}
+
+class _ExerciseDetailState extends State<_ExerciseDetail> {
+  late String _range = widget.range;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.exercise;
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('detail-back'),
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.chevron_left, color: Tokens.green),
+                label: const Text(
+                  'Progress',
+                  style: TextStyle(
+                    color: Tokens.green,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            Text(
+              e.name,
+              key: const Key('detail-title'),
+              style: const TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.8,
+              ),
+            ),
+            Text(
+              '${e.muscle} · ${e.equipment} · step ${fmtKg(stepForEquipment(e.equipment))} kg',
+              style: const TextStyle(color: Tokens.muted, fontSize: 14),
+            ),
             const SizedBox(height: 14),
             _RangeChips(
               selected: _range,
               onSelect: (r) => setState(() => _range = r),
             ),
             const SizedBox(height: 14),
-            _Body(exercise: current, days: _ranges[_range]!),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Picker extends StatelessWidget {
-  const _Picker({required this.name, required this.onTap});
-
-  final String name;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      key: const Key('exercise-picker'),
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: GlassCard(
-        radius: 22,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const Icon(Icons.keyboard_arrow_down, color: Tokens.muted),
+            _Body(exercise: e, days: _ranges[_range]!),
           ],
         ),
       ),
@@ -124,42 +419,12 @@ class _RangeChips extends StatelessWidget {
   final ValueChanged<String> onSelect;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (final r in _ranges.keys)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () => onSelect(r),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: r == selected
-                      ? Tokens.green.withValues(alpha: 0.22)
-                      : Tokens.glassFill,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: r == selected ? Tokens.green : Tokens.glassBorder,
-                  ),
-                ),
-                child: Text(
-                  r,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: r == selected ? Tokens.green : Tokens.soft,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => _Segmented<String>(
+    values: _ranges.keys.toList(),
+    selected: selected,
+    label: (r) => r,
+    onSelect: onSelect,
+  );
 }
 
 class _Body extends ConsumerWidget {
@@ -237,20 +502,24 @@ class _Body extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                _Tile(
-                  'BEST SET',
-                  '${fmtLoad(best.weightKg, bodyweight: bw)} × ${best.reps}',
-                ),
-                const SizedBox(width: 10),
-                _Tile(
-                  'EST. 1RM',
-                  oneRm <= 0 ? '—' : '${fmtKg((oneRm * 2).round() / 2)} kg',
-                ),
-                const SizedBox(width: 10),
-                _Tile('VOLUME', '${fmtThousands(volumeKg(sets))} kg'),
-              ],
+            // Stretch, so the three boxes are as tall as the tallest.
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Tile(
+                    'BEST SET',
+                    '${fmtLoad(best.weightKg, bodyweight: bw)} × ${best.reps}',
+                  ),
+                  const SizedBox(width: 10),
+                  _Tile(
+                    'EST. 1RM',
+                    oneRm <= 0 ? '—' : '${fmtKg((oneRm * 2).round() / 2)} kg',
+                  ),
+                  const SizedBox(width: 10),
+                  _Tile('VOLUME', '${fmtThousands(volumeKg(sets))} kg'),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -285,7 +554,7 @@ class _Body extends ConsumerWidget {
                     child: Text(
                       hitTop
                           ? 'You hit 3 × 10 at ${fmtLoad(lastWeight, bodyweight: bw)}. '
-                                'Add 2.5 kg and restart at 8 reps.'
+                                'Add ${fmtKg(step)} kg and restart at 8 reps.'
                           : 'Keep ${fmtLoad(lastWeight, bodyweight: bw)} and aim for 10 reps on every set.',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -646,10 +915,18 @@ class _Tile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              value,
-              maxLines: 2,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            // One line: a long value shrinks instead of wrapping.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),

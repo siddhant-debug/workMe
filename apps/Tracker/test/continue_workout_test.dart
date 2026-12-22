@@ -173,22 +173,13 @@ void main() {
   });
 
   group('History', () {
-    testWidgets('the menu continues the session', (t) async {
+    testWidgets('the menu offers edit and delete, not continue', (t) async {
       await pump(t, const Scaffold(body: HistoryView()));
       await t.tap(find.byTooltip('Options for Push session'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Continue this session'));
-      await settle(t);
-      expect(find.text('Exercise 2 of 2'), findsOneWidget);
-    });
-
-    testWidgets('no Continue once the plan is deleted', (t) async {
-      await db.deletePlan(plan);
-      await pump(t, const Scaffold(body: HistoryView()));
-      await t.tap(find.byTooltip('Options for Workout session'));
-      await t.pumpAndSettle();
       expect(find.text('Continue this session'), findsNothing);
       expect(find.text('Edit session'), findsOneWidget);
+      expect(find.text('Delete session'), findsOneWidget);
     });
   });
 
