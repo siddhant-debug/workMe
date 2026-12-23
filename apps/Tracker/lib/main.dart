@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'state/providers.dart';
 import 'theme/tokens.dart';
 import 'ui/history_view.dart';
 import 'ui/plans_view.dart';
@@ -21,6 +23,11 @@ class TrackerApp extends StatelessWidget {
       title: 'Tracker',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
+      // The app is always dark, so the clock and battery are always light.
+      builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: child!,
+      ),
       home: const Shell(),
     );
   }
@@ -33,16 +40,49 @@ const _tabs = [
   TabItem('History', Icons.history),
 ];
 
-class Shell extends StatefulWidget {
+class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
 
   @override
-  State<Shell> createState() => _ShellState();
+  ConsumerState<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends ConsumerState<Shell> {
   int _index = 0;
   bool _collapsed = false;
+  late final AppLifecycleListener _lifecycle;
+  late DateTime _day;
+
+  DateTime _today() {
+    final now = ref.read(clockProvider)();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _day = _today();
+    _lifecycle = AppLifecycleListener(onResume: _refreshOnNewDay);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Back in the app on another day: the date, the week and "3 days ago"
+  /// texts are all out of date.
+  void _refreshOnNewDay() {
+    final today = _today();
+    if (today == _day) return;
+    _day = today;
+    ref
+      ..invalidate(todayStatsProvider)
+      ..invalidate(plansProvider)
+      ..invalidate(progressOverviewProvider)
+      ..invalidate(historyProvider);
+  }
 
   @override
   Widget build(BuildContext context) {

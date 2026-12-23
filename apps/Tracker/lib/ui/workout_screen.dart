@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/auto_backup.dart';
@@ -13,6 +14,8 @@ import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/glass_card.dart';
+import 'widgets/round_back_button.dart';
+import 'widgets/weight_dialog.dart';
 
 class _Done {
   _Done(this.id, this.weightKg, this.reps);
@@ -23,11 +26,21 @@ class _Done {
 }
 
 class _Row {
-  _Row(this.exercise, this.last, this.target, {this.note = ''})
-    : weight = target?.weightKg ?? 0,
-      reps = target?.reps ?? minReps;
+  _Row(
+    this.exercise,
+    this.last,
+    this.target, {
+    this.note = '',
+    required this.planExerciseId,
+  }) : weight = target?.weightKg ?? 0,
+       reps = target?.reps ?? minReps;
 
   final Exercise exercise;
+
+  /// The plan's exercise this page stands for. It differs from [exercise]
+  /// after a swap for this workout only, and is null when the page is not
+  /// from the plan.
+  final int? planExerciseId;
 
   /// What one tap on the weight buttons changes, by equipment.
   double get step => stepForEquipment(exercise.equipment);
@@ -99,9 +112,14 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   String _planName = '';
   late int? _workoutId = widget.resumeWorkoutId;
   int _page = 0;
-  int _elapsed = 0;
-  int? _restSeconds; // null until the first set is logged
-  Timer? _timer;
+  // Both counts are read from the clock, not counted up: iOS pauses the app
+  // while the phone is locked.
+  late final DateTime _openedAt;
+  DateTime? _restFrom; // null until the first set is logged
+  Timer? _timer; // only redraws
+
+  bool _writing = false;
+  DateTime? _lastTap;
   // A continued session keeps its own start, so "last time" stays the
   // session before it.
   DateTime _startedAt = DateTime.now();
@@ -113,19 +131,42 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     if (prefs.keepAwake && mounted) await _awake.set(true);
   }
 
+  DateTime _now() => ref.read(clockProvider)();
+
+  int _secondsSince(DateTime t) {
+    final s = _now().difference(t).inSeconds;
+    return s < 0 ? 0 : s;
+  }
+
+  /// Runs one tap's work. A second tap while it runs, or right after it, is
+  /// a double tap and does nothing.
+  Future<void> _once(Future<void> Function() action) async {
+    final now = _now();
+    final last = _lastTap;
+    if (_writing) return;
+    if (last != null &&
+        now.difference(last).abs() < ref.read(tapGapProvider)) {
+      return;
+    }
+    _lastTap = now;
+    _writing = true;
+    try {
+      await action();
+    } finally {
+      _writing = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _openedAt = _now();
     _awake = ref.read(screenAwakeProvider);
     _keepAwakeIfWanted();
     _load();
     if (ref.read(timersEnabledProvider)) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        setState(() {
-          _elapsed++;
-          if (_restSeconds != null) _restSeconds = _restSeconds! + 1;
-        });
+        if (mounted) setState(() {});
       });
     }
   }
@@ -143,6 +184,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     final plans = await db.allDayPlans();
     final plan = plans.firstWhere((p) => p.id == widget.planId);
     final exercises = await db.exercisesOfPlan(widget.planId);
+    final inPlan = {for (final e in exercises) e.id};
     final resumeId = widget.resumeWorkoutId;
     final logged = <SetEntry>[];
     if (resumeId != null) {
@@ -163,6 +205,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         last,
         nextTarget(last, step: stepForEquipment(e.equipment)),
         note: await db.noteOf(e.id),
+        planExerciseId: inPlan.contains(e.id) ? e.id : null,
       );
       for (final s in logged) {
         if (s.exerciseId == e.id) row.done.add(_Done(s.id, s.weightKg, s.reps));
@@ -201,10 +244,12 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       row.reps,
       DateTime.now(),
     );
+    // Felt without looking: the set is saved.
+    unawaited(HapticFeedback.lightImpact());
     if (!mounted) return;
     setState(() {
       row.done.add(_Done(id, row.weight, row.reps));
-      _restSeconds = 0;
+      _restFrom = _now();
     });
   }
 
@@ -255,11 +300,21 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     );
     if (pick == null || !mounted) return;
     final last = await db.lastSessionSetsBefore(pick.exercise.id, _startedAt);
+    var planExerciseId = rows[i].planExerciseId;
     if (pick.updatePlan) {
-      await db.setPlanExercises(widget.planId, [
-        for (var k = 0; k < rows.length; k++)
-          k == i ? pick.exercise.id : rows[k].exercise.id,
-      ]);
+      // Change this one exercise in the plan as it is stored. The other pages
+      // may hold swaps meant for this workout only.
+      final ids = [
+        for (final e in await db.exercisesOfPlan(widget.planId)) e.id,
+      ];
+      final at = planExerciseId == null ? -1 : ids.indexOf(planExerciseId);
+      if (!ids.contains(pick.exercise.id)) {
+        at < 0 ? ids.add(pick.exercise.id) : ids[at] = pick.exercise.id;
+      } else if (at >= 0 && ids[at] != pick.exercise.id) {
+        ids.removeAt(at); // the new one is already in the plan
+      }
+      await db.setPlanExercises(widget.planId, ids);
+      planExerciseId = pick.exercise.id;
       ref
         ..invalidate(plansProvider)
         ..invalidate(todayStatsProvider);
@@ -273,6 +328,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         last,
         nextTarget(last, step: stepForEquipment(pick.exercise.equipment)),
         note: note,
+        planExerciseId: planExerciseId,
       ),
     );
   }
@@ -336,6 +392,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
+        // Only dialogs and sheets take text here, and they make their own
+        // room for the keyboard.
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: rows == null
               ? const Center(child: CircularProgressIndicator())
@@ -344,7 +403,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                     _Header(
                       plan: _planName,
                       position: 'Exercise ${_page + 1} of ${rows.length}',
-                      elapsed: _mmss(_elapsed),
+                      elapsed: _mmss(_secondsSince(_openedAt)),
                       onBack: _leave,
                     ),
                     Expanded(
@@ -355,7 +414,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                         itemBuilder: (_, i) => _ExercisePage(
                           key: ValueKey('page-${rows[i].exercise.id}'),
                           row: rows[i],
-                          rest: _restSeconds,
+                          rest: _restFrom == null
+                              ? null
+                              : _secondsSince(_restFrom!),
                           showRest:
                               ref.watch(prefsProvider).value?.restTimer ?? true,
                           onSwap: () => _swap(i),
@@ -365,9 +426,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                               : null,
                           onNext: _next,
                           onFinish: _leave,
-                          onLog: () => _logSet(rows[i]),
-                          onRemove: (s) => _removeSet(rows[i], s),
-                          onUpdate: () => _updateSet(rows[i]),
+                          onLog: () => _once(() => _logSet(rows[i])),
+                          onRemove: (s) =>
+                              _once(() => _removeSet(rows[i], s)),
+                          onUpdate: () => _once(() => _updateSet(rows[i])),
+                          onCancel: () => _once(
+                            () async => setState(rows[i].endEdit),
+                          ),
                         ),
                       ),
                     ),
@@ -398,11 +463,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          IconButton.filledTonal(
-            tooltip: 'Back',
-            onPressed: onBack,
-            icon: const Icon(Icons.chevron_left),
-          ),
+          RoundBackButton(onPressed: onBack),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -596,6 +657,7 @@ class _ExercisePage extends StatefulWidget {
     required this.onLog,
     required this.onRemove,
     required this.onUpdate,
+    required this.onCancel,
   });
 
   final _Row row;
@@ -611,6 +673,7 @@ class _ExercisePage extends StatefulWidget {
   final Future<void> Function() onLog;
   final Future<void> Function(_Done) onRemove;
   final Future<void> Function() onUpdate;
+  final VoidCallback onCancel;
 
   @override
   State<_ExercisePage> createState() => _ExercisePageState();
@@ -623,6 +686,16 @@ class _ExercisePageState extends State<_ExercisePage> {
       builder: (_) => _NoteDialog(initial: widget.row.note),
     );
     if (text != null) await widget.onNote(text);
+  }
+
+  Future<void> _typeWeight() async {
+    final row = r;
+    final kg = await askWeight(
+      context,
+      initial: row.weight,
+      bodyweight: row.bodyweight,
+    );
+    if (kg != null && mounted) setState(() => row.weight = kg);
   }
 
   _Row get r => widget.row;
@@ -767,52 +840,19 @@ class _ExercisePageState extends State<_ExercisePage> {
                     style: const TextStyle(fontSize: 12, color: Tokens.muted),
                   ),
                 ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _StepperCard(
-                      label: r.bodyweight ? 'Extra weight (kg)' : 'Weight (kg)',
-                      valueKey: const Key('weight-value'),
-                      value: r.bodyweight && r.weight == 0
-                          ? 'BW'
-                          : fmtKg(r.weight),
-                      upTip: 'Weight up',
-                      downTip: 'Weight down',
-                      onUp: () => setState(() => r.weight += r.step),
-                      onDown: () => setState(() {
-                        if (r.weight >= r.step) r.weight -= r.step;
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _StepperCard(
-                      label: 'Reps',
-                      valueKey: const Key('reps-value'),
-                      value: '${r.reps}',
-                      upTip: 'Reps up',
-                      downTip: 'Reps down',
-                      onUp: () => setState(() => r.reps += 1),
-                      onDown: () => setState(() {
-                        if (r.reps > 1) r.reps -= 1;
-                      }),
-                    ),
-                  ),
-                ],
-              ),
             ],
           ),
         ),
+        // Always on screen, however long the set table is.
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: Column(
             children: [
               GlassCard(
                 radius: 18,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 10,
+                  vertical: 2,
                 ),
                 child: Row(
                   children: [
@@ -841,14 +881,53 @@ class _ExercisePageState extends State<_ExercisePage> {
                             widget.nextName == null
                                 ? 'Finish'
                                 : 'Next: ${widget.nextName}',
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
                           ),
                         ),
                       ),
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StepperCard(
+                      label: r.bodyweight ? 'Extra weight (kg)' : 'Weight (kg)',
+                      valueKey: const Key('weight-value'),
+                      value: r.bodyweight && r.weight == 0
+                          ? 'BW'
+                          : fmtKg(r.weight),
+                      upTip: 'Weight up',
+                      downTip: 'Weight down',
+                      onType: _typeWeight,
+                      onUp: () =>
+                          setState(() => r.weight = roundKg(r.weight + r.step)),
+                      onDown: () => setState(
+                        () => r.weight = r.weight > r.step
+                            ? roundKg(r.weight - r.step)
+                            : 0,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StepperCard(
+                      label: 'Reps',
+                      valueKey: const Key('reps-value'),
+                      value: '${r.reps}',
+                      upTip: 'Reps up',
+                      downTip: 'Reps down',
+                      onUp: () => setState(() => r.reps += 1),
+                      onDown: () => setState(() {
+                        if (r.reps > 1) r.reps -= 1;
+                      }),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               FilledButton(
@@ -893,7 +972,7 @@ class _ExercisePageState extends State<_ExercisePage> {
                     ),
                     Expanded(
                       child: TextButton(
-                        onPressed: () => setState(r.endEdit),
+                        onPressed: widget.onCancel,
                         child: const Text('Cancel'),
                       ),
                     ),
@@ -975,52 +1054,44 @@ class _TargetCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "TODAY'S TARGET",
-                  style: TextStyle(
-                    fontSize: 10,
-                    letterSpacing: 0.6,
-                    fontWeight: FontWeight.w700,
-                    color: Tokens.green,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  t == null
-                      ? 'No history yet'
-                      : '${fmtLoad(t.weightKg, bodyweight: row.bodyweight)} × ${t.reps}',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+          const Text(
+            "TODAY'S TARGET",
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: 0.6,
+              fontWeight: FontWeight.w700,
+              color: Tokens.green,
             ),
           ),
-          if (row.last.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          const SizedBox(height: 4),
+          Text(
+            t == null
+                ? 'No history yet'
+                : '${fmtLoad(t.weightKg, bodyweight: row.bodyweight)} × ${t.reps}',
+            key: const Key('target-value'),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          ),
+          // On its own line: sets at different weights make a long text.
+          if (row.last.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
                 const Text(
                   'Last time',
-                  style: TextStyle(fontSize: 11, color: Tokens.muted),
+                  style: TextStyle(fontSize: 13, color: Tokens.muted),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  fmtSets(row.last, bodyweight: row.bodyweight),
-                  style: const TextStyle(fontSize: 13),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    fmtSets(row.last, bodyweight: row.bodyweight),
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ),
               ],
             ),
-        ],
-      ),
+          ],
           if (onSame != null)
             TextButton.icon(
               key: const Key('same-as-last'),
@@ -1045,7 +1116,7 @@ class _TableHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const style = TextStyle(
-      fontSize: 10,
+      fontSize: 11,
       letterSpacing: 0.6,
       fontWeight: FontWeight.w700,
       color: Tokens.muted,
@@ -1054,7 +1125,7 @@ class _TableHead extends StatelessWidget {
       padding: EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          SizedBox(width: 34, child: Text('SET', style: style)),
+          SizedBox(width: 34, child: Text('SET', softWrap: false, style: style)),
           Expanded(flex: 3, child: Text('PREVIOUS', style: style)),
           Expanded(flex: 2, child: Text('KG', style: style)),
           Expanded(flex: 2, child: Text('REPS', style: style)),
@@ -1186,6 +1257,7 @@ class _StepperCard extends StatelessWidget {
     required this.downTip,
     required this.onUp,
     required this.onDown,
+    this.onType,
   });
 
   final String label;
@@ -1195,6 +1267,9 @@ class _StepperCard extends StatelessWidget {
   final String downTip;
   final VoidCallback onUp;
   final VoidCallback onDown;
+
+  /// Set when the number can be tapped to type it. It is then underlined.
+  final VoidCallback? onType;
 
   @override
   Widget build(BuildContext context) {
@@ -1219,15 +1294,24 @@ class _StepperCard extends StatelessWidget {
                 icon: const Icon(Icons.remove_circle_outline),
               ),
               Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    value,
-                    key: valueKey,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
+                child: GestureDetector(
+                  onTap: onType,
+                  behavior: HitTestBehavior.opaque,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      value,
+                      key: valueKey,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        decoration: onType == null
+                            ? null
+                            : TextDecoration.underline,
+                        decorationStyle: TextDecorationStyle.dotted,
+                        decorationColor: Tokens.muted,
+                      ),
                     ),
                   ),
                 ),

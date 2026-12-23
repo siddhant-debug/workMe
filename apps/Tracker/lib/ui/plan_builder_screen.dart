@@ -8,7 +8,9 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'custom_exercise_screen.dart';
 import 'muscle_views.dart';
+import 'widgets/day_filters.dart';
 import 'widgets/glass_card.dart';
+import 'widgets/round_back_button.dart';
 
 class PlanBuilderScreen extends ConsumerStatefulWidget {
   /// Builds a new plan, or edits [editing].
@@ -24,6 +26,8 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   final _name = TextEditingController();
   final _picked = <Exercise>[];
   ExerciseCategory? _filter;
+  String _query = '';
+  bool _searching = false;
   String? _error;
 
   @override
@@ -62,6 +66,12 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
         _picked.add(e);
       }
     });
+  }
+
+  /// The search matches the name, the muscles or the equipment.
+  bool _matches(Exercise e) {
+    final q = _query.trim().toLowerCase();
+    return '${e.name} ${_muscles(e)} ${e.equipment}'.toLowerCase().contains(q);
   }
 
   /// Drag and drop: [to] is the index after the dragged row is taken out.
@@ -146,10 +156,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   Widget build(BuildContext context) {
     final catalogue = ref.watch(catalogueProvider);
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: Text(widget.editing == null ? 'New plan' : 'Edit plan'),
-      ),
+      appBar: backAppBar(widget.editing == null ? 'New plan' : 'Edit plan'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
@@ -203,21 +210,52 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
           const SizedBox(height: 20),
           _sectionTitle('Exercises'),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
+          Row(
             children: [
-              _chip(
-                'All',
-                _filter == null,
-                () => setState(() => _filter = null),
+              IconButton.outlined(
+                key: const Key('plan-search-button'),
+                tooltip: _searching ? 'Close search' : 'Search exercises',
+                onPressed: () => setState(() {
+                  _searching = !_searching;
+                  _query = '';
+                }),
+                icon: Icon(_searching ? Icons.close : Icons.search),
               ),
-              for (final c in ExerciseCategory.values)
-                _chip(
-                  c.name[0].toUpperCase() + c.name.substring(1),
-                  _filter == c,
-                  () => setState(() => _filter = c),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('add-own-exercise'),
+                  onPressed: _addOwn,
+                  icon: const Icon(Icons.add),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Add your own exercise'),
+                  ),
                 ),
+              ),
             ],
+          ),
+          if (_searching) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('plan-search'),
+              autofocus: true,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Name, muscle or equipment',
+                filled: true,
+                fillColor: Tokens.glassFill,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          DayFilters(
+            selected: _filter,
+            onSelect: (c) => setState(() => _filter = c),
           ),
           const SizedBox(height: 8),
           catalogue.when(
@@ -227,11 +265,22 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
             ),
             error: (e, _) => Text('Could not load exercises: $e'),
             data: (all) {
-              final shown = _filter == null
-                  ? all
-                  : all.where((e) => e.category == _filter!.name).toList();
+              final shown = [
+                for (final e in all)
+                  if ((_filter == null || e.category == _filter!.name) &&
+                      _matches(e))
+                    e,
+              ];
               return Column(
                 children: [
+                  if (shown.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No exercise matches.',
+                        style: TextStyle(color: Tokens.muted),
+                      ),
+                    ),
                   for (final e in shown)
                     _CatalogueRow(
                       exercise: e,
@@ -242,13 +291,6 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
                 ],
               );
             },
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const Key('add-own-exercise'),
-            onPressed: _addOwn,
-            icon: const Icon(Icons.add),
-            label: const Text('Add your own exercise'),
           ),
         ],
       ),
@@ -279,17 +321,6 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
       fontWeight: FontWeight.w700,
       letterSpacing: 1,
       color: Tokens.muted,
-    ),
-  );
-
-  Widget _chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
-    label: Text(label),
-    selected: selected,
-    onSelected: (_) => onTap(),
-    selectedColor: Tokens.green,
-    labelStyle: TextStyle(
-      color: selected ? const Color(0xFF04110A) : Tokens.soft,
-      fontWeight: FontWeight.w600,
     ),
   );
 }

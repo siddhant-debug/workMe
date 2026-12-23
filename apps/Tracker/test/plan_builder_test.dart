@@ -63,6 +63,36 @@ void main() {
       expect(saveButton(t).onPressed, isNotNull);
     });
 
+    testWidgets('search narrows the catalogue and keeps what is picked', (
+      t,
+    ) async {
+      await openBuilder(t);
+      await t.tap(find.text('Barbell bench press'));
+      await t.pump();
+
+      expect(find.byKey(const Key('plan-search')), findsNothing);
+      await t.tap(find.byKey(const Key('plan-search-button')));
+      await t.pump();
+      await t.enterText(find.byKey(const Key('plan-search')), 'PULL-UP');
+      await t.pump();
+      expect(find.text('Pull-ups'), findsOneWidget);
+      // Only the row in "Your plan" is left of the bench press.
+      expect(find.text('Barbell bench press'), findsOneWidget);
+      expect(find.byTooltip('Remove Barbell bench press'), findsOneWidget);
+      expect(find.byTooltip('Muscles for Barbell bench press'), findsNothing);
+
+      await t.enterText(find.byKey(const Key('plan-search')), 'zzz');
+      await t.pump();
+      expect(find.text('No exercise matches.'), findsOneWidget);
+
+      // Closing the search brings the whole list back.
+      await t.tap(find.byKey(const Key('plan-search-button')));
+      await t.pump();
+      expect(find.byKey(const Key('plan-search')), findsNothing);
+      expect(find.text('No exercise matches.'), findsNothing);
+      expect(find.text('Pull-ups'), findsOneWidget);
+    });
+
     testWidgets('category chips filter the catalogue', (t) async {
       await openBuilder(t);
       expect(find.text('Barbell bench press'), findsOneWidget);

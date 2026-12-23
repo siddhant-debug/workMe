@@ -121,6 +121,16 @@ class PrefsNotifier extends AsyncNotifier<AppPrefs> {
       ),
     );
   }
+
+  /// After a restore that left [sessions] sessions: with fewer than at the
+  /// last backup, new ones must count as new from here on.
+  Future<void> restoredTo(int sessions) async {
+    final now = await future;
+    if (sessions >= now.sessionsAtBackup) return;
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('sessionsAtBackup', '$sessions');
+    state = AsyncData(now.copyWith(sessionsAtBackup: sessions));
+  }
 }
 
 final prefsProvider = AsyncNotifierProvider<PrefsNotifier, AppPrefs>(
@@ -154,6 +164,14 @@ final backupStatusProvider = FutureProvider.autoDispose<BackupStatus>((
 /// The workout timers. Tests turn them off: a ticking timer keeps a test
 /// from ever settling.
 final timersEnabledProvider = Provider<bool>((ref) => true);
+
+/// How soon after a tap on Log, Update, Delete or Cancel the next tap counts.
+/// Anything faster is a double tap. Zero where the timers are off (tests).
+final tapGapProvider = Provider<Duration>(
+  (ref) => ref.watch(timersEnabledProvider)
+      ? const Duration(milliseconds: 800)
+      : Duration.zero,
+);
 
 /// The current time. Tests replace it.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

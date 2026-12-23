@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/muscles.dart';
 import '../theme/tokens.dart';
 import 'widgets/body_diagram.dart';
+import 'widgets/round_back_button.dart';
 
 /// A sheet for one exercise: the body diagram with its muscles coloured, and
 /// the main and helping muscles listed.
@@ -149,11 +150,7 @@ class _MuscleGuideScreenState extends State<MuscleGuideScreen> {
           children: [
             Row(
               children: [
-                IconButton.filledTonal(
-                  tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.chevron_left),
-                ),
+                const RoundBackButton(),
                 const SizedBox(width: 10),
                 const Text(
                   'Muscle guide',

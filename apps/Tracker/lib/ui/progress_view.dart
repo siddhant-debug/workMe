@@ -12,6 +12,7 @@ import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/glass_card.dart';
+import 'widgets/round_back_button.dart';
 
 const _ranges = <String, int>{'1W': 7, '1M': 30, '3M': 90, '6M': 182, '1Y': 365};
 
@@ -229,7 +230,7 @@ class _Segmented<T> extends StatelessWidget {
                 onTap: () => onSelect(v),
                 behavior: HitTestBehavior.opaque,
                 child: Container(
-                  height: 40,
+                  height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: v == selected
@@ -256,7 +257,7 @@ class _Segmented<T> extends StatelessWidget {
 }
 
 /// One exercise on the overview: name, muscle and estimated 1RM, the best set
-/// and the change. The row has the same height for every exercise.
+/// and the change. A long name takes a second line.
 class _ExerciseRow extends StatelessWidget {
   const _ExerciseRow({required this.entry, required this.onTap});
 
@@ -267,9 +268,10 @@ class _ExerciseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = entry.exercise;
     final bw = e.equipment == 'Bodyweight';
-    final best = bestSet([for (final s in entry.sessions) ...s.sets])!;
+    final sets = [for (final s in entry.sessions) ...s.sets];
+    final best = bestSet(sets)!;
     final change = _changeText(entry.sessions);
-    final oneRm = estimatedOneRepMax(best);
+    final oneRm = bestOneRepMax(sets);
     final detail = bw || oneRm <= 0
         ? '${e.muscle} · ${entry.sessions.fold<int>(0, (n, s) => n + s.sets.length)} sets'
         : '${e.muscle} · 1RM ${fmtKg((oneRm * 2).round() / 2)} kg';
@@ -289,7 +291,7 @@ class _ExerciseRow extends StatelessWidget {
                   children: [
                     Text(
                       e.name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 15,
@@ -369,22 +371,11 @@ class _ExerciseDetailState extends State<_ExerciseDetail> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
           children: [
-            Align(
+            const Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('detail-back'),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.chevron_left, color: Tokens.green),
-                label: const Text(
-                  'Progress',
-                  style: TextStyle(
-                    color: Tokens.green,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              child: RoundBackButton(key: Key('detail-back')),
             ),
+            const SizedBox(height: 4),
             Text(
               e.name,
               key: const Key('detail-title'),
@@ -460,7 +451,7 @@ class _Body extends ConsumerWidget {
         }
         final sets = [for (final s in inRange) ...s.sets];
         final best = bestSet(sets)!;
-        final oneRm = sets.map(estimatedOneRepMax).reduce(math.max);
+        final oneRm = bestOneRepMax(sets);
         final step = stepForEquipment(exercise.equipment);
         final target = nextTarget(all.last.sets, step: step)!;
         final hitTop = target.reps == minReps;
@@ -493,11 +484,20 @@ class _Body extends ConsumerWidget {
                     child: _Chart(
                       key: const Key('progress-chart'),
                       sessions: inRange,
-                      start: from,
-                      days: days,
+                      today: now,
                       target: target,
                     ),
                   ),
+                  if (inRange.length == 1)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12, top: 8),
+                      child: Text(
+                        'Only one session in this range. '
+                        'The line starts with the second.',
+                        key: Key('one-session-hint'),
+                        style: TextStyle(color: Tokens.muted, fontSize: 13),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -514,7 +514,11 @@ class _Body extends ConsumerWidget {
                   const SizedBox(width: 10),
                   _Tile(
                     'EST. 1RM',
-                    oneRm <= 0 ? '—' : '${fmtKg((oneRm * 2).round() / 2)} kg',
+                    // Bodyweight sets store only the added weight, so a 1RM
+                    // from them would be far too low.
+                    bw || oneRm <= 0
+                        ? '—'
+                        : '${fmtKg((oneRm * 2).round() / 2)} kg',
                   ),
                   const SizedBox(width: 10),
                   _Tile('VOLUME', '${fmtThousands(volumeKg(sets))} kg'),
@@ -622,8 +626,9 @@ class _WeeklyCardState extends State<_WeeklyCard> {
     _Metric.sessions => v == 1 ? '1 session' : '$v sessions',
   };
 
+  /// Whole numbers only: half a session gets no label.
   String _axis(num v) =>
-      _metric == _Metric.volume ? fmtThousands(v.toDouble()) : '$v';
+      v == v.roundToDouble() ? fmtThousands(v.toDouble()) : '';
 
   /// A round number at or above [max] for the top of the chart.
   num _top(num max) {
@@ -689,6 +694,7 @@ class _WeeklyCardState extends State<_WeeklyCard> {
                   onTap: () => setState(() => _metric = m),
                   behavior: HitTestBehavior.opaque,
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 6,
@@ -697,19 +703,23 @@ class _WeeklyCardState extends State<_WeeklyCard> {
                       color: m == _metric
                           ? Tokens.green.withValues(alpha: 0.22)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(
                         color: m == _metric
                             ? Tokens.green
                             : const Color(0x2EFFFFFF),
                       ),
                     ),
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: m == _metric ? Tokens.green : Tokens.soft,
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: m == _metric ? Tokens.green : Tokens.soft,
+                        ),
                       ),
                     ),
                   ),
@@ -935,46 +945,68 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Top-set weight per session, plus a dashed point for the next target.
+/// The weight axis for values from [low] to [high]: ends on whole steps, with
+/// room above and below, and at most five steps.
+({double min, double max, double step}) weightAxis(double low, double high) {
+  for (final step in const [2.5, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0, 250.0]) {
+    var min = (low / step).floor() * step;
+    if (min == low && min > 0) min -= step;
+    var max = (high / step).ceil() * step;
+    if (max == high) max += step;
+    if ((max - min) / step <= 5) return (min: min, max: max, step: step);
+  }
+  return (min: 0, max: (high / 500).ceil() * 500, step: 500);
+}
+
+/// Top-set weight per session, plus a dashed point for the next target. The
+/// chart starts at the first session shown and ends just after today.
 class _Chart extends StatelessWidget {
   const _Chart({
     super.key,
     required this.sessions,
-    required this.start,
-    required this.days,
+    required this.today,
     required this.target,
   });
 
   final List<ExerciseSession> sessions;
-  final DateTime start;
-  final int days;
+  final DateTime today;
   final Target target;
 
-  double _x(DateTime d) => d.difference(start).inMinutes / 1440.0;
+  DateTime get _start => sessions.first.date;
+
+  double _x(DateTime d) => d.difference(_start).inMinutes / 1440.0;
+
+  String _dateAt(double x) {
+    final d = _start.add(Duration(minutes: (x * 1440).round()));
+    return '${d.day} ${months[d.month - 1]}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final spots = [
       for (final s in sessions) FlSpot(_x(s.date), bestSet(s.sets)!.weightKg),
     ];
+    final now = math.max(_x(today), spots.last.x);
     // The next session sits a little after today.
-    final next = FlSpot(days + 3.0, target.weightKg);
+    final gap = math.max(1.0, now * 0.06);
+    final next = FlSpot(now + gap, target.weightKg);
+    // Up to four dates, at least a day apart, none after today.
+    final dateStep = math.max(1.0, now / 3);
     final weights = [...spots.map((s) => s.y), next.y];
-    final low = weights.reduce(math.min);
-    final high = weights.reduce(math.max);
-    final pad = math.max(2.5, (high - low) * 0.2);
-    final minY = math.max(0.0, low - pad);
-    final maxY = high + pad;
+    final axis = weightAxis(
+      weights.reduce(math.min),
+      weights.reduce(math.max),
+    );
 
     return LineChart(
       LineChartData(
-        minX: 0,
-        maxX: days + 4.0,
-        minY: minY,
-        maxY: maxY,
+        minX: -gap / 2,
+        maxX: next.x + gap / 2,
+        minY: axis.min,
+        maxY: axis.max,
         gridData: FlGridData(
           drawVerticalLine: false,
-          horizontalInterval: (maxY - minY) / 4,
+          horizontalInterval: axis.step,
           getDrawingHorizontalLine: (_) =>
               const FlLine(color: Tokens.hairline, strokeWidth: 1),
         ),
@@ -983,16 +1015,37 @@ class _Chart extends StatelessWidget {
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
           rightTitles: const AxisTitles(),
-          bottomTitles: const AxisTitles(),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: MediaQuery.textScalerOf(context).scale(11) + 16,
+              interval: dateStep,
+              minIncluded: false,
+              maxIncluded: false,
+              getTitlesWidget: (v, meta) => v < -0.01 || v > now + 0.01
+                  ? const SizedBox.shrink()
+                  : SideTitleWidget(
+                      meta: meta,
+                      fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                      child: Text(
+                        _dateAt(v),
+                        style: const TextStyle(
+                          color: Tokens.muted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 40,
-              interval: (maxY - minY) / 4,
+              interval: axis.step,
               getTitlesWidget: (v, meta) => SideTitleWidget(
                 meta: meta,
                 child: Text(
-                  fmtKg((v * 2).round() / 2),
+                  fmtKg(v),
                   style: const TextStyle(color: Tokens.muted, fontSize: 11),
                 ),
               ),

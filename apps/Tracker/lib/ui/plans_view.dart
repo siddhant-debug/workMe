@@ -73,6 +73,21 @@ class PlansView extends ConsumerWidget {
       data: (list) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
+          FilledButton.icon(
+            onPressed: () => _push(context, ref, const PlanBuilderScreen()),
+            icon: const Icon(Icons.add),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              backgroundColor: Tokens.glassFill,
+              foregroundColor: Tokens.text,
+              side: const BorderSide(color: Tokens.glassBorder),
+            ),
+            label: const Text(
+              'New plan',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 12),
           if (list.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
@@ -225,21 +240,6 @@ class PlansView extends ConsumerWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 4),
-          FilledButton(
-            onPressed: () => _push(context, ref, const PlanBuilderScreen()),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              backgroundColor: Tokens.glassFill,
-              foregroundColor: Tokens.text,
-              side: const BorderSide(color: Tokens.glassBorder),
-            ),
-            child: const Text(
-              'New plan',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 10),
           TextButton.icon(
             onPressed: () => _push(context, ref, const MuscleGuideScreen()),
             icon: const Icon(Icons.accessibility_new),

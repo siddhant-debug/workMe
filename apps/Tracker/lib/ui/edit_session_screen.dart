@@ -7,6 +7,8 @@ import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/glass_card.dart';
+import 'widgets/round_back_button.dart';
+import 'widgets/weight_dialog.dart';
 
 class _EditSet {
   _EditSet(this.id, this.weight, this.reps);
@@ -52,9 +54,20 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
 
   void _change(_EditSet s, {double weight = 0, int reps = 0}) {
     setState(() {
-      s.weight = (s.weight + weight).clamp(0, 1000).toDouble();
+      s.weight = roundKg((s.weight + weight).clamp(0, 1000).toDouble());
       s.reps = (s.reps + reps).clamp(1, 999);
     });
+    _save(s);
+  }
+
+  Future<void> _typeWeight(_EditSet s, bool bodyweight) async {
+    final kg = await askWeight(
+      context,
+      initial: s.weight,
+      bodyweight: bodyweight,
+    );
+    if (kg == null || !mounted) return;
+    setState(() => s.weight = kg);
     _save(s);
   }
 
@@ -111,7 +124,33 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
     await _insert(group, target?.weightKg ?? 0, target?.reps ?? minReps);
   }
 
-  void _delete(List<_EditSet> sets, _EditSet s) {
+  Future<void> _delete((Exercise, List<_EditSet>) g, _EditSet s) async {
+    final sets = g.$2;
+    final onlySet = _groups.every((o) => o.$2.every((x) => x == s));
+    final load = fmtLoad(s.weight, bodyweight: g.$1.equipment == 'Bodyweight');
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Delete set ${sets.indexOf(s) + 1}?'),
+        content: Text(
+          '${g.$1.name}, $load × ${s.reps}.'
+          '${onlySet ? ' It is the last set, so the session is deleted too.' : ''}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('delete-set-confirm'),
+            onPressed: () => Navigator.of(dialog).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Tokens.coral),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
     setState(() => sets.remove(s));
     final gone = !_groups.any((g) => g.$2.isNotEmpty);
     _queue = _queue.then((_) async {
@@ -134,11 +173,7 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
           children: [
             Row(
               children: [
-                IconButton.filledTonal(
-                  tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.chevron_left),
-                ),
+                const RoundBackButton(),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -186,9 +221,14 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
                             number: i + 1,
                             set: g.$2[i],
                             step: stepForEquipment(g.$1.equipment),
+                            bodyweight: g.$1.equipment == 'Bodyweight',
                             onWeight: (d) => _change(g.$2[i], weight: d),
+                            onType: () => _typeWeight(
+                              g.$2[i],
+                              g.$1.equipment == 'Bodyweight',
+                            ),
                             onReps: (d) => _change(g.$2[i], reps: d),
-                            onDelete: () => _delete(g.$2, g.$2[i]),
+                            onDelete: () => _delete(g, g.$2[i]),
                           ),
                         Align(
                           alignment: Alignment.centerLeft,
@@ -312,7 +352,9 @@ class _SetRow extends StatelessWidget {
     required this.number,
     required this.set,
     required this.step,
+    required this.bodyweight,
     required this.onWeight,
+    required this.onType,
     required this.onReps,
     required this.onDelete,
   });
@@ -320,7 +362,9 @@ class _SetRow extends StatelessWidget {
   final int number;
   final _EditSet set;
   final double step;
+  final bool bodyweight;
   final void Function(double delta) onWeight;
+  final VoidCallback onType;
   final void Function(int delta) onReps;
   final VoidCallback onDelete;
 
@@ -341,8 +385,13 @@ class _SetRow extends StatelessWidget {
           Expanded(
             child: _Stepper(
               keyPrefix: '$k-weight',
-              value: fmtKg(set.weight),
+              value: !bodyweight
+                  ? fmtKg(set.weight)
+                  : set.weight == 0
+                  ? 'BW'
+                  : '+${fmtKg(set.weight)}',
               unit: 'kg',
+              onType: onType,
               onDown: () => onWeight(-step),
               onUp: () => onWeight(step),
             ),
@@ -356,6 +405,8 @@ class _SetRow extends StatelessWidget {
               onUp: () => onReps(1),
             ),
           ),
+          // Keeps the bin away from the reps + button.
+          const SizedBox(width: 10),
           IconButton(
             key: Key('$k-delete'),
             tooltip: 'Delete set $number',
@@ -376,6 +427,7 @@ class _Stepper extends StatelessWidget {
     required this.unit,
     required this.onDown,
     required this.onUp,
+    this.onType,
   });
 
   final String keyPrefix;
@@ -383,6 +435,9 @@ class _Stepper extends StatelessWidget {
   final String unit;
   final VoidCallback onDown;
   final VoidCallback onUp;
+
+  /// Set when the number can be tapped to type it. It is then underlined.
+  final VoidCallback? onType;
 
   @override
   Widget build(BuildContext context) {
@@ -397,12 +452,31 @@ class _Stepper extends StatelessWidget {
           icon: const Icon(Icons.remove_circle_outline),
         ),
         Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              key: Key(keyPrefix),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          child: GestureDetector(
+            onTap: onType,
+            behavior: HitTestBehavior.opaque,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    key: Key(keyPrefix),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      decoration: onType == null
+                          ? null
+                          : TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.dotted,
+                      decorationColor: Tokens.muted,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

@@ -35,6 +35,7 @@ void main() {
     WidgetTester t, {
     Widget? home,
     bool timers = false,
+    DateTime Function() clock = DateTime.now,
   }) async {
     t.view.physicalSize = const Size(1200, 8000);
     t.view.devicePixelRatio = 1;
@@ -44,6 +45,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWith((ref) => db),
           timersEnabledProvider.overrideWithValue(timers),
+          clockProvider.overrideWithValue(clock),
         ],
         child: MaterialApp(
           theme: buildTheme(),
@@ -364,19 +366,27 @@ void main() {
   });
 
   testWidgets('elapsed and rest timers count up', (t) async {
-    await pumpScreen(t, timers: true);
+    var now = DateTime(2026, 12, 23, 18);
+    Future<void> pass(int seconds) async {
+      now = now.add(Duration(seconds: seconds));
+      await t.pump(const Duration(seconds: 1)); // one redraw
+    }
+
+    await pumpScreen(t, timers: true, clock: () => now);
     expect(find.text('00:00'), findsOneWidget);
     expect(find.text('Rest ready'), findsOneWidget);
 
-    await t.pump(const Duration(seconds: 3));
+    await pass(3);
     expect(find.text('00:03'), findsOneWidget);
 
     await t.tap(find.text('Log set 1'));
     await wait(t);
     await t.pump();
     expect(find.text('Rest 00:00'), findsOneWidget);
-    await t.pump(const Duration(seconds: 5));
-    expect(find.text('Rest 00:05'), findsOneWidget);
+    // The phone was locked for 90 s: one redraw later the rest is right.
+    await pass(90);
+    expect(find.text('Rest 01:30'), findsOneWidget);
+    expect(find.text('01:33'), findsOneWidget);
 
     // Leave the screen so its timers stop.
     await t.pumpWidget(const SizedBox());

@@ -53,49 +53,66 @@ void main() {
       t.widget<FilledButton>(find.byKey(const Key('custom-save'))).onPressed !=
       null;
 
-  testWidgets('Save needs a name and a main muscle', (t) async {
+  /// Opens the [list] drop-down, ticks or unticks [muscle], closes it.
+  Future<void> pick(WidgetTester t, String list, String muscle) async {
+    await t.tap(find.byKey(Key('custom-$list')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('custom-$list-$muscle')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('custom-$list')));
+    await t.pumpAndSettle();
+  }
+
+  bool ticked(WidgetTester t, String list, String muscle) => t
+      .widget<CheckboxListTile>(find.byKey(Key('custom-$list-$muscle')))
+      .value!;
+
+  testWidgets('Save needs a name and a main muscle, and says so', (t) async {
     await openOwnForm(t);
     expect(saveEnabled(t), isFalse);
+    expect(find.text('Add a name and a main muscle to save.'), findsOneWidget);
 
     await t.enterText(find.byKey(const Key('custom-name')), 'Landmine press');
     await t.pump();
     expect(saveEnabled(t), isFalse);
+    expect(find.text('Pick a main muscle to save.'), findsOneWidget);
 
-    await t.tap(find.byKey(const Key('custom-muscle-upperChest')));
-    await t.pump();
+    await pick(t, 'main', 'upperChest');
     expect(saveEnabled(t), isTrue);
+    expect(find.textContaining('to save.'), findsNothing);
   });
 
-  testWidgets('tapping a muscle cycles main, helping, none', (t) async {
+  testWidgets('one tap picks a muscle, and it is main or helping', (t) async {
     await openOwnForm(t);
-    final chip = find.byKey(const Key('custom-muscle-lats'));
-    ChoiceChip read() => t.widget<ChoiceChip>(chip);
+    await pick(t, 'main', 'lats');
+    await t.tap(find.byKey(const Key('custom-helping')));
+    await t.pumpAndSettle();
+    expect(ticked(t, 'helping', 'lats'), isFalse);
 
-    expect(read().selected, isFalse);
-    await t.tap(chip);
-    await t.pump();
-    expect(read().selected, isTrue);
-    expect(read().selectedColor, Tokens.coral); // main
+    // Ticking it as helping takes it out of main.
+    await t.tap(find.byKey(const Key('custom-helping-lats')));
+    await t.pumpAndSettle();
+    expect(ticked(t, 'helping', 'lats'), isTrue);
+    expect(saveEnabled(t), isFalse);
 
-    await t.tap(chip);
-    await t.pump();
-    expect(read().selected, isTrue);
-    expect(read().selectedColor, Tokens.green); // helping
-
-    await t.tap(chip);
-    await t.pump();
-    expect(read().selected, isFalse);
+    await t.tap(find.byKey(const Key('custom-helping-lats')));
+    await t.pumpAndSettle();
+    expect(ticked(t, 'helping', 'lats'), isFalse);
   });
 
   testWidgets('saves the exercise and adds it to the plan', (t) async {
     await openOwnForm(t);
     await t.enterText(find.byKey(const Key('custom-name')), 'Landmine press');
-    await t.tap(find.byKey(const Key('custom-category-push')));
-    await t.tap(find.byKey(const Key('custom-equipment-Barbell')));
-    await t.tap(find.byKey(const Key('custom-muscle-upperChest')));
-    await t.tap(find.byKey(const Key('custom-muscle-frontDelt')));
-    await t.tap(find.byKey(const Key('custom-muscle-frontDelt'))); // helping
-    await t.pump();
+    await t.tap(find.byKey(const Key('custom-category')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Pull').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('custom-equipment')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dumbbell').last);
+    await t.pumpAndSettle();
+    await pick(t, 'main', 'upperChest');
+    await pick(t, 'helping', 'frontDelt');
 
     await t.tap(find.byKey(const Key('custom-save')));
     await settle(t);
@@ -108,6 +125,8 @@ void main() {
     final saved = (await t.runAsync(() => db.catalogue()))!.last;
     expect(saved.name, 'Landmine press');
     expect(saved.isCustom, isTrue);
+    expect(saved.category, 'pull');
+    expect(saved.equipment, 'Dumbbell');
     expect(muscleInfo('Landmine press').primary, [Muscle.upperChest]);
     expect(muscleInfo('Landmine press').secondary, [Muscle.frontDelt]);
   });
@@ -118,8 +137,7 @@ void main() {
       find.byKey(const Key('custom-name')),
       'barbell bench press',
     );
-    await t.tap(find.byKey(const Key('custom-muscle-upperChest')));
-    await t.pump();
+    await pick(t, 'main', 'upperChest');
     await t.tap(find.byKey(const Key('custom-save')));
     await settle(t);
 

@@ -265,7 +265,7 @@ class TodayView extends ConsumerWidget {
                       const Text(
                         'TARGETS TO BEAT',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           letterSpacing: 0.6,
                           fontWeight: FontWeight.w700,
                           color: Tokens.muted,

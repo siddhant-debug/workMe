@@ -11,6 +11,7 @@ import '../logic/backup.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/glass_card.dart';
+import 'widgets/round_back_button.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -82,9 +83,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// Lists the automatic copies and restores the one the user taps.
   Future<void> _restoreAuto() async {
     final tools = ref.read(fileToolsProvider);
-    final files = listAutoBackups(await tools.documentsFolder());
+    final docs = await tools.documentsFolder();
+    final files = listAutoBackups(docs);
+    final undo = File(beforeRestorePath(docs));
+    final canUndo = undo.existsSync();
     if (!mounted) return;
-    if (files.isEmpty) {
+    if (files.isEmpty && !canUndo) {
       _say('No automatic copies yet. One is made when you finish a workout.');
       return;
     }
@@ -96,6 +100,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
+            if (canUndo)
+              ListTile(
+                key: const Key('undo-restore'),
+                title: const Text('Before the last restore'),
+                subtitle: Text(
+                  'Your data as it was, saved '
+                  '${agoText(undo.lastModifiedSync(), now)}',
+                ),
+                onTap: () => Navigator.of(sheet).pop(undo.path),
+              ),
             for (final f in files)
               ListTile(
                 key: Key('auto-${p.basename(f)}'),
@@ -119,8 +133,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: const Text('Replace everything?'),
         content: Text(
           'Your plans, sessions and exercises will be replaced by those in '
-          '${p.basename(picked)}. A copy of what is here now is kept first, '
-          'as before-restore.sqlite in the app.',
+          '${p.basename(picked)}. A copy of what is here now is kept first. '
+          'To go back to it, tap "Restore from an automatic copy" and choose '
+          '"Before the last restore".',
         ),
         actions: [
           TextButton(
@@ -141,8 +156,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       final r = await db.restoreFrom(
         picked,
-        safetyCopyPath: p.join(docs, 'before-restore.sqlite'),
+        safetyCopyPath: beforeRestorePath(docs),
       );
+      await ref.read(prefsProvider.notifier).restoredTo(r.sessions);
       ref
         ..invalidate(catalogueProvider)
         ..invalidate(plansProvider)
@@ -166,10 +182,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final autoDay = ref.watch(autoCopyDayProvider).value;
     final now = ref.watch(clockProvider)();
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: const Text('Settings'),
-      ),
+      appBar: backAppBar('Settings'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [

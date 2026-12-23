@@ -101,10 +101,42 @@ void main() {
     expect(now[0].reps, 1);
   });
 
+  /// Taps the bin, then Delete in the question.
+  Future<void> deleteSet(WidgetTester t, int id) async {
+    await t.tap(find.byKey(Key('set-$id-delete')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('delete-set-confirm')));
+    await settle(t);
+  }
+
+  testWidgets('the bin asks first, and Cancel keeps the set', (t) async {
+    await openEditor(t);
+    await t.tap(find.byKey(Key('set-${sets[1].id}-delete')));
+    await t.pumpAndSettle();
+    expect(find.text('Delete set 2?'), findsOneWidget);
+    expect(find.text('${push.name}, 40 kg × 9.'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    final now = (await t.runAsync(() => db.setsOf(workout, push.id)))!;
+    expect(now.length, 2);
+    expect(find.byKey(Key('set-${sets[1].id}-weight')), findsOneWidget);
+  });
+
+  testWidgets('tapping the weight types it', (t) async {
+    await openEditor(t);
+    await t.tap(find.byKey(Key('set-${sets[0].id}-weight')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('weight-field')), '62,5');
+    await t.tap(find.byKey(const Key('weight-save')));
+    await settle(t);
+    final now = (await t.runAsync(() => db.setsOf(workout, push.id)))!;
+    expect(now[0].weightKg, 62.5);
+    expect(now[1].weightKg, 40);
+  });
+
   testWidgets('deleting a set renumbers the rest', (t) async {
     await openEditor(t);
-    await t.tap(find.byKey(Key('set-${sets[0].id}-delete')));
-    await settle(t);
+    await deleteSet(t, sets[0].id);
     final now = (await t.runAsync(() => db.setsOf(workout, push.id)))!;
     expect(now.length, 1);
     expect(now.single.id, sets[1].id);
@@ -116,9 +148,11 @@ void main() {
     t,
   ) async {
     await openEditor(t);
-    await t.tap(find.byKey(Key('set-${sets[0].id}-delete')));
-    await settle(t);
+    await deleteSet(t, sets[0].id);
     await t.tap(find.byKey(Key('set-${sets[1].id}-delete')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('the session is deleted too'), findsOneWidget);
+    await t.tap(find.byKey(const Key('delete-set-confirm')));
     await settle(t);
     expect(find.text('Edit session'), findsNothing);
     expect(find.text('No sessions yet'), findsOneWidget);

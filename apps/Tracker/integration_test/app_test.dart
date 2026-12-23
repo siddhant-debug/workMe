@@ -223,8 +223,10 @@ void main() {
     );
     await tap(find.byKey(const Key('add-own-exercise')));
     await t.enterText(find.byKey(const Key('custom-name')), own);
-    await scrollClear(find.byKey(const Key('custom-muscle-lats')));
-    await tap(find.byKey(const Key('custom-muscle-lats')));
+    await scrollClear(find.byKey(const Key('custom-main')));
+    await tap(find.byKey(const Key('custom-main')));
+    await scrollClear(find.byKey(const Key('custom-main-lats')));
+    await tap(find.byKey(const Key('custom-main-lats')));
     await tap(find.byKey(const Key('custom-save')));
 
     // Drag the second row's handle above the first.

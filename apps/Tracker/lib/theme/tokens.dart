@@ -22,7 +22,16 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: Tokens.bg,
     colorScheme: const ColorScheme.dark(
       primary: Tokens.green,
+      onPrimary: Tokens.bg,
+      // Without these, Flutter uses its own bright teal and pink.
+      secondary: Tokens.green,
+      onSecondary: Tokens.bg,
+      secondaryContainer: Tokens.greenDeep,
+      onSecondaryContainer: Tokens.text,
+      error: Tokens.coral,
+      onError: Tokens.bg,
       surface: Tokens.bg,
+      onSurface: Tokens.text,
     ),
     textTheme: ThemeData.dark().textTheme.apply(
       bodyColor: Tokens.text,

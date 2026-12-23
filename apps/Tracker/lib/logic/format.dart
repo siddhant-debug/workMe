@@ -3,6 +3,17 @@ import 'suggestion.dart';
 String fmtKg(double v) =>
     v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
+/// Two decimals at most, so steps on a typed weight do not add rounding noise.
+double roundKg(double v) => (v * 100).round() / 100;
+
+/// A typed weight, with a dot or a comma. Null when it is not a number from
+/// 0 to 1000.
+double? parseKg(String text) {
+  final v = double.tryParse(text.trim().replaceAll(',', '.'));
+  if (v == null || v.isNaN || v < 0 || v > 1000) return null;
+  return roundKg(v);
+}
+
 /// A bodyweight exercise logs the extra weight: 0 is "BW", 10 is "+10 kg".
 String fmtLoad(double kg, {bool bodyweight = false}) {
   if (!bodyweight) return '${fmtKg(kg)} kg';

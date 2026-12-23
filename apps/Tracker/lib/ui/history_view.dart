@@ -9,6 +9,7 @@ import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'edit_session_screen.dart';
+import 'widgets/day_filters.dart';
 import 'widgets/glass_card.dart';
 
 List<SetLog> _logs(LoggedExercise e) => [
@@ -103,7 +104,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
           children: [
-            _Filters(
+            DayFilters(
               selected: _filter,
               onSelect: (c) => setState(() => _filter = c),
             ),
@@ -167,70 +168,6 @@ class _Empty extends StatelessWidget {
   );
 }
 
-class _Filters extends StatelessWidget {
-  const _Filters({required this.selected, required this.onSelect});
-
-  final ExerciseCategory? selected;
-  final ValueChanged<ExerciseCategory?> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final pills = [
-      _Pill('All', selected == null, () => onSelect(null)),
-      for (final c in ExerciseCategory.values)
-        _Pill(
-          '${c.name[0].toUpperCase()}${c.name.substring(1)}',
-          selected == c,
-          () => onSelect(c),
-        ),
-    ];
-    // Equal widths and equal gaps across the whole row.
-    return Row(
-      children: [
-        for (final (i, pill) in pills.indexed) ...[
-          if (i > 0) const SizedBox(width: 12),
-          Expanded(child: pill),
-        ],
-      ],
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill(this.label, this.on, this.onTap);
-
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? Tokens.green.withValues(alpha: 0.22) : Tokens.glassFill,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: on ? Tokens.green : Tokens.glassBorder),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: on ? Tokens.green : Tokens.soft,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SessionCard extends StatelessWidget {
   const _SessionCard({
     required this.session,
@@ -247,7 +184,12 @@ class _SessionCard extends StatelessWidget {
     final w = session.workout;
     final name = session.planName ?? 'Workout';
     final end = w.endedAt;
-    final minutes = end?.difference(w.startedAt).inMinutes.clamp(1, 1 << 30);
+    final minutes = end == null
+        ? null
+        : sessionMinutes(w.startedAt, end, [
+            for (final e in session.exercises)
+              for (final s in e.sets) s.createdAt,
+          ]);
     final when = minutes == null
         ? fmtDayDate(w.startedAt)
         : '${fmtDayDate(w.startedAt)} · $minutes min';

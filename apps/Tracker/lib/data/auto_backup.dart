@@ -9,6 +9,10 @@ const autoBackupKeep = 7;
 
 String autoBackupFolder(String documents) => p.join(documents, 'auto-backups');
 
+/// The copy of the data made just before the last restore.
+String beforeRestorePath(String documents) =>
+    p.join(documents, 'before-restore.sqlite');
+
 String _two(int n) => n.toString().padLeft(2, '0');
 
 /// One file per day: a second workout the same day replaces that day's copy.

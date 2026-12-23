@@ -68,8 +68,12 @@ class FloatingTabBar extends StatelessWidget {
                               items[i].label,
                               maxLines: 1,
                               softWrap: false,
+                              // The bar has a fixed height.
+                              textScaler: MediaQuery.textScalerOf(
+                                context,
+                              ).clamp(maxScaleFactor: 1.4),
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: i == index
                                     ? FontWeight.w600
                                     : FontWeight.w500,

@@ -26,6 +26,31 @@ SetLog? bestSet(List<SetLog> sets) {
 /// Epley estimate of the heaviest single: weight × (1 + reps / 30).
 double estimatedOneRepMax(SetLog s) => s.weightKg * (1 + s.reps / 30);
 
+/// The best estimate over all [sets], 0 when there are none.
+double bestOneRepMax(List<SetLog> sets) =>
+    sets.map(estimatedOneRepMax).fold(0.0, (a, b) => a > b ? a : b);
+
+/// A longer pause than this is time away from the gym, not a rest.
+const longestPause = Duration(minutes: 60);
+
+/// How long a session took, in whole minutes, at least 1. Pauses longer than
+/// [longestPause] are left out, so a session that was continued in the evening
+/// does not count the whole day.
+int sessionMinutes(DateTime start, DateTime end, Iterable<DateTime> setTimes) {
+  final points = [
+    start,
+    for (final t in setTimes)
+      if (t.isAfter(start) && t.isBefore(end)) t,
+    end,
+  ]..sort();
+  var total = Duration.zero;
+  for (var i = 1; i < points.length; i++) {
+    final gap = points[i].difference(points[i - 1]);
+    if (gap <= longestPause) total += gap;
+  }
+  return total.inMinutes < 1 ? 1 : total.inMinutes;
+}
+
 /// Monday 00:00 of the week that contains [d].
 DateTime weekStart(DateTime d) =>
     DateTime(d.year, d.month, d.day - (d.weekday - DateTime.monday));
