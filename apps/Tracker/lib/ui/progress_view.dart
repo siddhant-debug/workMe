@@ -170,14 +170,18 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   }
 }
 
-/// The weight change over the range: "+5 kg", "same", or "1 session".
+/// The change of the best set over the range: "+5 kg", or at the same weight
+/// "+3 reps" or "same". "1 session" when there is nothing to compare.
 String _changeText(List<ExerciseSession> sessions) {
   if (sessions.length < 2) return '1 session';
-  final first = bestSet(sessions.first.sets)!.weightKg;
-  final last = bestSet(sessions.last.sets)!.weightKg;
-  final d = last - first;
-  if (d == 0) return 'same';
-  return '${d > 0 ? '+' : '−'}${fmtKg(d.abs())} kg';
+  final first = bestSet(sessions.first.sets)!;
+  final last = bestSet(sessions.last.sets)!;
+  String sign(num d) => d > 0 ? '+' : '−';
+  final kg = last.weightKg - first.weightKg;
+  if (kg != 0) return '${sign(kg)}${fmtKg(kg.abs())} kg';
+  final reps = last.reps - first.reps;
+  if (reps == 0) return 'same';
+  return '${sign(reps)}${reps.abs()} ${reps.abs() == 1 ? 'rep' : 'reps'}';
 }
 
 /// All, Push, Pull, Legs.
@@ -438,15 +442,21 @@ class _Body extends ConsumerWidget {
           for (final s in all)
             if (!s.date.isBefore(from)) s,
         ];
+        final history = _HistoryCard(sessions: all, today: now, bodyweight: bw);
         if (inRange.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.only(top: 40),
-            child: Center(
-              child: Text(
-                'No sessions in this range.',
-                style: TextStyle(color: Tokens.muted),
+          return Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Text(
+                    'No sessions in this range.',
+                    style: TextStyle(color: Tokens.muted),
+                  ),
+                ),
               ),
-            ),
+              history,
+            ],
           );
         }
         final sets = [for (final s in inRange) ...s.sets];
@@ -574,6 +584,8 @@ class _Body extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
+            history,
+            const SizedBox(height: 12),
             _WeeklyCard(
               key: ValueKey(days),
               sessions: all,
@@ -583,6 +595,63 @@ class _Body extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Every session of the exercise, newest first, whatever range is chosen.
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({
+    required this.sessions,
+    required this.today,
+    required this.bodyweight,
+  });
+
+  /// Oldest first.
+  final List<ExerciseSession> sessions;
+  final DateTime today;
+  final bool bodyweight;
+
+  /// "Fri 11 Dec", with the year when it is not this one.
+  String _date(DateTime d) => d.year == today.year
+      ? fmtDayDate(d)
+      : '${fmtDayDate(d)} ${d.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      key: const Key('history-card'),
+      width: double.infinity,
+      child: GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'PAST SESSIONS',
+              style: TextStyle(
+                color: Tokens.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+              ),
+            ),
+            for (final s in sessions.reversed) ...[
+              const SizedBox(height: 12),
+              Text(
+                _date(s.date),
+                style: const TextStyle(color: Tokens.muted, fontSize: 13),
+              ),
+              Text(
+                fmtSets(s.sets, bodyweight: bodyweight),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

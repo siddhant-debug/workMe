@@ -150,13 +150,44 @@ void main() {
       expect(find.text('1 session'), findsNWidgets(2)); // pull and legs
     });
 
-    testWidgets('same weight reads "same"', (t) async {
+    /// The overview after two sessions, a week apart.
+    Future<void> twoBench(
+      WidgetTester t,
+      (double, List<int>) first,
+      (double, List<int>) last,
+    ) async {
       await t.runAsync(() async {
-        await log(DateTime(2026, 12, 4, 9), bench, 50, [8]);
-        await log(DateTime(2026, 12, 11, 9), bench, 50, [9]);
+        await log(DateTime(2026, 12, 4, 9), bench, first.$1, first.$2);
+        await log(DateTime(2026, 12, 11, 9), bench, last.$1, last.$2);
       });
       await pumpProgress(t);
+    }
+
+    testWidgets('same weight and reps reads "same"', (t) async {
+      await twoBench(t, (50, [8]), (50, [8]));
       expect(find.text('same'), findsOneWidget);
+    });
+
+    testWidgets('same weight, more reps in the best set, reads the gain', (
+      t,
+    ) async {
+      await twoBench(t, (15, [7, 7]), (15, [10, 10, 8]));
+      expect(find.text('+3 reps'), findsOneWidget);
+      expect(
+        t.widget<Text>(find.text('+3 reps')).style!.color,
+        Tokens.green,
+      );
+    });
+
+    testWidgets('one rep fewer reads "−1 rep"', (t) async {
+      await twoBench(t, (50, [9]), (50, [8]));
+      expect(find.text('−1 rep'), findsOneWidget);
+      expect(t.widget<Text>(find.text('−1 rep')).style!.color, Tokens.coral);
+    });
+
+    testWidgets('a weight change is shown in kg, whatever the reps', (t) async {
+      await twoBench(t, (50, [10]), (52.5, [6]));
+      expect(find.text('+2.5 kg'), findsOneWidget);
     });
 
     testWidgets('an exercise outside the range is hidden and counted', (
@@ -188,6 +219,30 @@ void main() {
       await t.pump();
       expect(find.text('Nothing logged in Pull in this range.'), findsOneWidget);
     });
+  });
+
+  testWidgets('every past session is listed, newest first, whatever the range', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      await log(DateTime(2025, 11, 3, 9), bench, 40, [10]);
+      await log(DateTime(2026, 12, 4, 9), bench, 50, [10, 7, 7]);
+      await log(DateTime(2026, 12, 8, 9), bench, 52.5, [6]);
+    });
+    await pumpDetail(t, bench);
+    // The 2025 session is outside 3M but still listed.
+    expect(find.text('Mon 3 Nov 2025'), findsOneWidget);
+    expect(find.text('40 × 10'), findsOneWidget);
+    expect(find.text('50 × 10, 7, 7'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text('Tue 8 Dec')).dy,
+      lessThan(t.getTopLeft(find.text('Fri 4 Dec')).dy),
+    );
+    // Also listed when the range holds no session at all.
+    await t.tap(find.text('1W'));
+    await settle(t);
+    expect(find.text('No sessions in this range.'), findsOneWidget);
+    expect(find.byKey(const Key('history-card')), findsOneWidget);
   });
 
   testWidgets('tiles: best set, est. 1RM and volume of the range', (t) async {
