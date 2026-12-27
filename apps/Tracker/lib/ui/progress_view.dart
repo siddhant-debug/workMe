@@ -176,12 +176,10 @@ String _changeText(List<ExerciseSession> sessions) {
   if (sessions.length < 2) return '1 session';
   final first = bestSet(sessions.first.sets)!;
   final last = bestSet(sessions.last.sets)!;
-  String sign(num d) => d > 0 ? '+' : '−';
-  final kg = last.weightKg - first.weightKg;
-  if (kg != 0) return '${sign(kg)}${fmtKg(kg.abs())} kg';
-  final reps = last.reps - first.reps;
-  if (reps == 0) return 'same';
-  return '${sign(reps)}${reps.abs()} ${reps.abs() == 1 ? 'rep' : 'reps'}';
+  final kg = roundKg(last.weightKg - first.weightKg);
+  return kg != 0
+      ? fmtChange(kg: kg)
+      : fmtChange(reps: last.reps - first.reps);
 }
 
 /// All, Push, Pull, Legs.

@@ -40,6 +40,31 @@ String fmtSets(List<SetLog> sets, {bool bodyweight = false}) {
   return parts.join(', ');
 }
 
+/// "1,160" or "1,160.5": thousands with a comma, decimals only when needed.
+/// For amounts of 0 and up.
+String fmtAmount(double v) {
+  final parts = fmtKg(roundKg(v)).split('.');
+  final whole = fmtThousands(double.parse(parts[0]));
+  return parts.length == 1 ? whole : '$whole.${parts[1]}';
+}
+
+/// "+3", "−2" or "0", with a real minus sign.
+String fmtSigned(num d) {
+  final size = fmtAmount(d.abs().toDouble());
+  if (d == 0) return size;
+  return d > 0 ? '+$size' : '−$size';
+}
+
+/// "+2.5 kg, −2 reps". Parts that did not change are left out; "same" when
+/// nothing did.
+String fmtChange({double kg = 0, int reps = 0}) {
+  final parts = [
+    if (kg != 0) '${fmtSigned(kg)} kg',
+    if (reps != 0) '${fmtSigned(reps)} ${reps.abs() == 1 ? 'rep' : 'reps'}',
+  ];
+  return parts.isEmpty ? 'same' : parts.join(', ');
+}
+
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const months = [
   'Jan',

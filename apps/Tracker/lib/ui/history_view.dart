@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/exercise_catalogue.dart';
 import '../db/database.dart';
+import '../logic/compare.dart';
 import '../logic/format.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'compare_screen.dart';
 import 'edit_session_screen.dart';
 import 'widgets/day_filters.dart';
 import 'widgets/glass_card.dart';
@@ -55,6 +57,36 @@ class HistoryView extends ConsumerStatefulWidget {
 class _HistoryViewState extends ConsumerState<HistoryView> {
   ExerciseCategory? _filter; // null = All
 
+  /// The ticked sessions while two are being picked, null otherwise.
+  List<WorkoutDetail>? _picked;
+
+  bool _isPicked(WorkoutDetail w) =>
+      _picked?.any((p) => p.workout.id == w.workout.id) ?? false;
+
+  /// Ticks or unticks [w]. The second tick opens the comparison.
+  void _tick(WorkoutDetail w) {
+    final picked = _picked;
+    if (picked == null) return;
+    if (_isPicked(w)) {
+      setState(() => _picked = const []);
+      return;
+    }
+    if (picked.isEmpty) {
+      setState(() => _picked = [w]);
+      return;
+    }
+    setState(() => _picked = null);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CompareScreen(
+          first: picked.first,
+          second: w,
+          now: ref.read(clockProvider)(),
+        ),
+      ),
+    );
+  }
+
   Future<void> _edit(WorkoutDetail w) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => EditSessionScreen(session: w)),
@@ -101,20 +133,44 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           for (final w in all)
             if (_filter == null || _kind(w) == _filter) w,
         ];
-        return ListView(
+        final canPick = all.where(_hasSets).length >= 2;
+        final picked = _picked;
+        final list = ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
           children: [
             DayFilters(
               selected: _filter,
               onSelect: (c) => setState(() => _filter = c),
             ),
-            const SizedBox(height: 16),
+            if (canPick && picked == null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const Key('compare-start'),
+                  onPressed: () => setState(() => _picked = const []),
+                  icon: const Icon(Icons.compare_arrows, size: 20),
+                  label: const Text('Compare'),
+                ),
+              )
+            else
+              const SizedBox(height: 16),
             if (all.isEmpty)
               const _Empty('No sessions yet')
             else if (shown.isEmpty)
               const _Empty('No sessions here')
             else
               ..._weeks(shown, now),
+          ],
+        );
+        // Above the list, so it stays in view while scrolling.
+        return Column(
+          children: [
+            if (picked != null)
+              _PickBar(
+                count: picked.length,
+                onCancel: () => setState(() => _picked = null),
+              ),
+            Expanded(child: list),
           ],
         );
       },
@@ -144,15 +200,94 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         for (final w in e.value)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: _SessionCard(
-              session: w,
-              onDelete: () => _delete(w),
-              onEdit: () => _edit(w),
-            ),
+            child: _picked == null
+                ? _SessionCard(
+                    session: w,
+                    onDelete: () => _delete(w),
+                    onEdit: () => _edit(w),
+                  )
+                : _Pickable(
+                    key: Key('pick-session-${w.workout.id}'),
+                    picked: _isPicked(w),
+                    onTap: _hasSets(w) ? () => _tick(w) : null,
+                    child: _SessionCard(
+                      session: w,
+                      trailing: _hasSets(w)
+                          ? Icon(
+                              _isPicked(w)
+                                  ? Icons.check_circle
+                                  : Icons.circle_outlined,
+                              color: _isPicked(w)
+                                  ? Tokens.green
+                                  : Tokens.muted,
+                            )
+                          : const Text(
+                              'No sets',
+                              style: TextStyle(color: Tokens.muted),
+                            ),
+                    ),
+                  ),
           ),
       ],
     ];
   }
+}
+
+bool _hasSets(WorkoutDetail w) => canCompare(toCompareSession(w));
+
+/// "Pick two sessions" with a way out.
+class _PickBar extends StatelessWidget {
+  const _PickBar({required this.count, required this.onCancel});
+
+  final int count;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 0, 12, 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            count == 0 ? 'Pick two sessions' : '$count of 2 picked',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+        TextButton(
+          key: const Key('compare-cancel'),
+          onPressed: onCancel,
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A session card that can be ticked. [onTap] is null when it cannot be.
+class _Pickable extends StatelessWidget {
+  const _Pickable({
+    super.key,
+    required this.picked,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool picked;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      checked: onTap == null ? null : picked,
+      enabled: onTap != null,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: child,
+      ),
+    ),
+  );
 }
 
 class _Empty extends StatelessWidget {
@@ -171,13 +306,17 @@ class _Empty extends StatelessWidget {
 class _SessionCard extends StatelessWidget {
   const _SessionCard({
     required this.session,
-    required this.onDelete,
-    required this.onEdit,
+    this.onDelete,
+    this.onEdit,
+    this.trailing,
   });
 
   final WorkoutDetail session;
-  final VoidCallback onDelete;
-  final VoidCallback onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
+
+  /// Shown in place of the menu while sessions are being picked.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -219,26 +358,40 @@ class _SessionCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                '${fmtThousands(_volume(session))} kg',
-                style: const TextStyle(
-                  color: Tokens.green,
-                  fontWeight: FontWeight.w700,
+              // Wraps at a large text size; the name keeps the other space.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 110),
+                child: Text(
+                  '${fmtThousands(_volume(session))} kg',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    color: Tokens.green,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Options for $name session',
-                icon: const Icon(Icons.more_horiz, color: Tokens.muted),
-                padding: EdgeInsets.zero,
-                onSelected: (v) => switch (v) {
-                  'edit' => onEdit(),
-                  _ => onDelete(),
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit session')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete session')),
-                ],
-              ),
+              if (trailing != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: trailing,
+                )
+              else
+                PopupMenuButton<String>(
+                  tooltip: 'Options for $name session',
+                  icon: const Icon(Icons.more_horiz, color: Tokens.muted),
+                  padding: EdgeInsets.zero,
+                  onSelected: (v) => switch (v) {
+                    'edit' => onEdit?.call(),
+                    _ => onDelete?.call(),
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit session')),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Delete session'),
+                    ),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 10),
