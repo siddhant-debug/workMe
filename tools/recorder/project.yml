@@ -1,0 +1,71 @@
+name: Recorder
+options:
+  bundleIdPrefix: com.siddhanttomar
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "8"
+    DEVELOPMENT_TEAM: TN4SR7S5J8
+    CODE_SIGN_STYLE: Automatic
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+targets:
+  RecorderPhone:
+    type: application
+    platform: iOS
+    sources:
+      - Phone
+      - Shared
+    dependencies:
+      - target: RecorderWatch
+    info:
+      path: Phone/Info.plist
+      properties:
+        CFBundleDisplayName: Recorder
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSMotionUsageDescription: Recorder logs the watch motion sensors during a gym session. The phone only receives the files.
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.siddhanttomar.recorder
+        TARGETED_DEVICE_FAMILY: "1"
+
+  RecorderWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - Shared
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Recorder
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.siddhanttomar.recorder
+        WKRunsIndependentlyOfCompanionApp: false
+        WKBackgroundModes:
+          - workout-processing
+        NSHealthShareUsageDescription: Recorder reads nothing from Health. It needs access to run a workout session while recording.
+        NSHealthUpdateUsageDescription: Recorder saves each recording as a strength training workout so the app keeps running with the screen off.
+        NSMotionUsageDescription: Recorder logs the watch motion sensors during a gym session.
+    entitlements:
+      path: Watch/Recorder.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.siddhanttomar.recorder.watchkitapp
