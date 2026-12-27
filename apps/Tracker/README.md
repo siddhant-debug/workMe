@@ -39,6 +39,6 @@ A simple iPhone lift tracker: log sets, see the last session, get an overload ta
 - `lib/data/muscles.dart`: main and helping muscles per exercise. `lib/ui/muscle_views.dart` and `lib/ui/widgets/body_diagram.dart`: the muscle sheet, the Muscle guide and the drawn body figure.
 - `lib/logic/backup.dart`: backup status, CSV and file names. `lib/data/auto_backup.dart`: the automatic copy (save after a finished workout, keep the last 7, list for restore). `lib/data/file_tools.dart`: the share sheet and file picker (`share_plus`, `file_selector`), replaced by a fake in tests. `lib/ui/settings_screen.dart`, `lib/ui/custom_exercise_screen.dart`: Settings and the own-exercise form.
 - `tool/make_icon.py`: draws the app icon.
-- `integration_test/`: taps through the real app on a simulator (it uses the real database).
+- `integration_test/`: run on a simulator only, both use the real database. `app_test.dart` taps through the real app; `seed_ppl_test.dart` makes Push, Pull and Legs plans, logs one session of each and leaves them there.
 
 Open questions are in `docs/notes/parked.md` under "Tracker app".

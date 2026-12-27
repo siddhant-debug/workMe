@@ -24,6 +24,29 @@ class _RecordingTools extends DeviceFileTools {
   Future<String?> pickBackup() async => pick;
 }
 
+/// Scrolls [f] into view and taps it. The wait afterwards is longer than the
+/// app's double-tap guard, so the next tap counts.
+Future<void> tapOn(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+  await t.tap(f);
+  await t.pumpAndSettle();
+  await t.pump(const Duration(milliseconds: 900));
+  await t.pumpAndSettle();
+}
+
+/// Opens a tab. While a list is scrolled the bar is one round button, which
+/// brings the full bar back.
+Future<void> goTab(WidgetTester t, String name) async {
+  final circle = find.byKey(const Key('tab-circle-fade'));
+  if (t.widget<AnimatedOpacity>(circle).opacity == 1) {
+    await t.tap(circle);
+    await t.pumpAndSettle();
+  }
+  await t.tap(find.text(name).last);
+  await t.pumpAndSettle(const Duration(milliseconds: 500));
+}
+
 /// Taps through the real app on a simulator or phone. It uses the real
 /// database, so run it on a simulator, not on the phone with your data.
 void main() {
@@ -33,16 +56,12 @@ void main() {
     await t.pumpWidget(const ProviderScope(child: TrackerApp()));
     await t.pumpAndSettle(const Duration(seconds: 2));
 
-    Future<void> tap(Finder f) async {
-      await t.ensureVisible(f);
-      await t.tap(f);
-      await t.pumpAndSettle(const Duration(milliseconds: 500));
-    }
+    Future<void> tap(Finder f) => tapOn(t, f);
 
     final plan = 'Test ${DateTime.now().millisecondsSinceEpoch % 100000}';
 
     // Workout tab: make a plan.
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await t.scrollUntilVisible(find.text('New plan'), 200);
     await tap(find.text('New plan'));
     await t.enterText(find.byKey(const Key('planName')), plan);
@@ -65,10 +84,13 @@ void main() {
     await tap(find.byKey(const Key('finish-confirm')));
 
     // Progress: every range chip.
-    await tap(find.text('Progress').last);
+    await goTab(t, 'Progress');
     for (final r in ['1W', '1M', '3M', '6M', '1Y']) {
       await tap(find.text(r));
     }
+
+    // A row opens the exercise's own screen.
+    await tap(find.text('Barbell bench press'));
 
     // Weekly card: metrics, ranges and a bar, at real phone size.
     await t.scrollUntilVisible(
@@ -88,13 +110,19 @@ void main() {
       );
       await tap(find.text(r));
     }
+    await t.scrollUntilVisible(
+      find.byKey(const Key('detail-back')),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tap(find.byKey(const Key('detail-back')));
 
     // History: the session we just logged.
-    await tap(find.text('History').last);
+    await goTab(t, 'History');
     expect(find.textContaining('Barbell bench press'), findsWidgets);
 
     // Today.
-    await tap(find.text('Today').last);
+    await goTab(t, 'Today');
   });
 
   testWidgets('edit a plan, edit and delete sets, two exercises, delete all', (
@@ -103,18 +131,14 @@ void main() {
     await t.pumpWidget(const ProviderScope(child: TrackerApp()));
     await t.pumpAndSettle(const Duration(seconds: 2));
 
-    Future<void> tap(Finder f) async {
-      await t.ensureVisible(f);
-      await t.tap(f);
-      await t.pumpAndSettle(const Duration(milliseconds: 500));
-    }
+    Future<void> tap(Finder f) => tapOn(t, f);
 
     final id = DateTime.now().millisecondsSinceEpoch % 100000;
     final plan = 'Two $id';
     final renamed = 'Renamed $id';
 
     // Make a plan of two exercises.
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await t.scrollUntilVisible(find.text('New plan'), 200);
     await tap(find.text('New plan'));
     await t.enterText(find.byKey(const Key('planName')), plan);
@@ -152,15 +176,25 @@ void main() {
     expect(find.text('Log set 1'), findsOneWidget);
     await tap(find.text('Log set 1'));
 
-    // Next exercise, log a bodyweight set, finish.
-    await tap(find.text('Next: Pull-ups'));
+    // Next exercise, log a bodyweight set, finish. Next and Finish are at the
+    // end of the exercise's scrolling list, below the set table.
+    Future<void> tapAtEnd(Finder f) async {
+      for (var i = 0; i < 3; i++) {
+        await t.drag(find.byType(ListView).first, const Offset(0, -400));
+        await t.pumpAndSettle();
+      }
+      await t.tap(f);
+      await t.pumpAndSettle(const Duration(milliseconds: 500));
+    }
+
+    await tapAtEnd(find.text('Next: Pull-ups'));
     expect(find.text('Exercise 2 of 2'), findsOneWidget);
     await tap(find.text('Log set 1'));
-    await tap(find.text('Finish'));
+    await tapAtEnd(find.text('Finish'));
     await tap(find.byKey(const Key('finish-confirm')));
 
     // History: delete the session.
-    await tap(find.text('History').last);
+    await goTab(t, 'History');
     expect(find.textContaining('Pull-ups'), findsWidgets);
     await tap(find.byTooltip('Options for $renamed session'));
     await tap(find.text('Delete session').last);
@@ -168,7 +202,7 @@ void main() {
     expect(find.byTooltip('Options for $renamed session'), findsNothing);
 
     // Delete the plan.
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await tap(find.byTooltip('Options for $renamed'));
     await tap(find.text('Delete').last);
     await tap(find.text('Delete plan'));
@@ -181,11 +215,7 @@ void main() {
     await t.pumpWidget(const ProviderScope(child: TrackerApp()));
     await t.pumpAndSettle(const Duration(seconds: 2));
 
-    Future<void> tap(Finder f) async {
-      await t.ensureVisible(f);
-      await t.tap(f);
-      await t.pumpAndSettle(const Duration(milliseconds: 500));
-    }
+    Future<void> tap(Finder f) => tapOn(t, f);
 
     /// Scrolls until [f] is built, then a little more, so it is clear of the
     /// bar at the bottom of the screen.
@@ -211,7 +241,7 @@ void main() {
     await tap(find.byTooltip('Back'));
 
     // A plan with the bench press and an exercise of our own.
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await t.scrollUntilVisible(find.text('New plan'), 200);
     await tap(find.text('New plan'));
     await t.enterText(find.byKey(const Key('planName')), plan);
@@ -268,11 +298,11 @@ void main() {
     await tap(find.byKey(const Key('finish-confirm')));
 
     // Clean up: the session, the plan, then our exercise.
-    await tap(find.text('History').last);
+    await goTab(t, 'History');
     await tap(find.byTooltip('Options for $plan session'));
     await tap(find.text('Delete session').last);
     await tap(find.text('Delete session').last);
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await tap(find.byTooltip('Options for $plan'));
     await tap(find.text('Delete').last);
     await tap(find.text('Delete plan'));
@@ -294,15 +324,11 @@ void main() {
     );
     await t.pumpAndSettle(const Duration(seconds: 2));
 
-    Future<void> tap(Finder f) async {
-      await t.ensureVisible(f);
-      await t.tap(f);
-      await t.pumpAndSettle(const Duration(milliseconds: 800));
-    }
+    Future<void> tap(Finder f) => tapOn(t, f);
 
     // Make something to find again: a plan.
     final plan = 'Backup ${DateTime.now().millisecondsSinceEpoch % 100000}';
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await t.scrollUntilVisible(find.text('New plan'), 200);
     await tap(find.text('New plan'));
     await t.enterText(find.byKey(const Key('planName')), plan);
@@ -311,7 +337,7 @@ void main() {
     expect(find.text(plan), findsWidgets);
 
     // Back up: a real file with the plan in it.
-    await tap(find.text('Today').last);
+    await goTab(t, 'Today');
     await tap(find.byKey(const Key('settings-button')));
     await tap(find.byKey(const Key('backup-now')));
     expect(find.text('Backed up today'), findsOneWidget);
@@ -333,7 +359,7 @@ void main() {
       isTrue,
     );
     await tap(find.byTooltip('Back'));
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     expect(find.byTooltip('Options for $plan'), findsOneWidget);
 
     // Clean up.
@@ -349,14 +375,10 @@ void main() {
     await t.pumpWidget(const ProviderScope(child: TrackerApp()));
     await t.pumpAndSettle(const Duration(seconds: 2));
 
-    Future<void> tap(Finder f) async {
-      await t.ensureVisible(f);
-      await t.tap(f);
-      await t.pumpAndSettle(const Duration(milliseconds: 500));
-    }
+    Future<void> tap(Finder f) => tapOn(t, f);
 
     final plan = 'Resume ${DateTime.now().millisecondsSinceEpoch % 100000}';
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await t.scrollUntilVisible(find.text('New plan'), 200);
     await tap(find.text('New plan'));
     await t.enterText(find.byKey(const Key('planName')), plan);
@@ -375,7 +397,7 @@ void main() {
     await tap(find.byKey(const Key('finish-confirm')));
 
     // Today offers to carry on; the set is still there.
-    await tap(find.text('Today').last);
+    await goTab(t, 'Today');
     expect(find.text('Continue $plan'), findsOneWidget);
     expect(find.text('1 set logged today'), findsOneWidget);
     await tap(find.byKey(const Key('continue-workout')));
@@ -385,11 +407,11 @@ void main() {
     await tap(find.byKey(const Key('finish-confirm')));
 
     // One session, two sets.
-    await tap(find.text('Today').last);
+    await goTab(t, 'Today');
     expect(find.text('2 sets logged today'), findsOneWidget);
 
     // History: add a set and an exercise to it.
-    await tap(find.text('History').last);
+    await goTab(t, 'History');
     await tap(find.byTooltip('Options for $plan session'));
     await tap(find.text('Edit session'));
     await tap(find.text('Add set').first);
@@ -398,15 +420,15 @@ void main() {
     await t.pumpAndSettle();
     await tap(find.widgetWithText(ListTile, 'Pull-ups'));
     await tap(find.byTooltip('Back'));
-    await tap(find.text('Today').last);
+    await goTab(t, 'Today');
     expect(find.text('4 sets logged today'), findsOneWidget);
 
     // Clean up.
-    await tap(find.text('History').last);
+    await goTab(t, 'History');
     await tap(find.byTooltip('Options for $plan session'));
     await tap(find.text('Delete session').last);
     await tap(find.text('Delete session').last);
-    await tap(find.text('Workout').last);
+    await goTab(t, 'Workout');
     await tap(find.byTooltip('Options for $plan'));
     await tap(find.text('Delete').last);
     await tap(find.text('Delete plan'));
