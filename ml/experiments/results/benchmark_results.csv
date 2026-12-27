@@ -1,0 +1,65 @@
+run_at,label,method,group,sets,within1,mae
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks,"memory, in scope",14,0.6428571428571429,2.0714285714285716
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks,"memory, all",38,0.47368421052631576,2.6315789473684212
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period,"memory, in scope",14,0.5,3.9285714285714284
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period,"memory, all",38,0.3157894736842105,4.921052631578948
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks,"memory, in scope",14,0.5,2.2142857142857144
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks,"memory, all",38,0.2894736842105263,3.210526315789474
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period,"memory, in scope",14,0.5,1.9285714285714286
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period,"memory, all",38,0.3157894736842105,4.184210526315789
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks,"memory, in scope",14,0.5,2.642857142857143
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks,"memory, all",38,0.39473684210526316,3.4210526315789473
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period,"memory, in scope",14,0.5,2.5
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period,"memory, all",38,0.3157894736842105,3.9210526315789473
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks,"memory, in scope",14,0.2857142857142857,5.071428571428571
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks,"memory, all",38,0.34210526315789475,3.736842105263158
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period,"memory, in scope",14,0.35714285714285715,6.071428571428571
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period,"memory, all",38,0.2894736842105263,4.894736842105263
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks_baseline,"memory, in scope",14,0.42857142857142855,3.5
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_peaks_baseline,"memory, all",38,0.2894736842105263,3.5
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period_baseline,"memory, in scope",14,0.42857142857142855,4.5
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",gyro_period_baseline,"memory, all",38,0.3157894736842105,5.184210526315789
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks_baseline,"memory, in scope",14,0.21428571428571427,3.2857142857142856
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_peaks_baseline,"memory, all",38,0.21052631578947367,4.447368421052632
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period_baseline,"memory, in scope",14,0.35714285714285715,2.857142857142857
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",uacc_period_baseline,"memory, all",38,0.23684210526315788,5.2631578947368425
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks_baseline,"memory, in scope",14,0.35714285714285715,3.5714285714285716
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_peaks_baseline,"memory, all",38,0.34210526315789475,3.736842105263158
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period_baseline,"memory, in scope",14,0.2857142857142857,3.7142857142857144
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",grav_period_baseline,"memory, all",38,0.23684210526315788,4.526315789473684
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks_baseline,"memory, in scope",14,0.14285714285714285,5.642857142857143
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_peaks_baseline,"memory, all",38,0.10526315789473684,5.131578947368421
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period_baseline,"exact, in scope",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period_baseline,"exact, all",0,,
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period_baseline,"memory, in scope",14,0.14285714285714285,5.714285714285714
+2026-11-17T18:46:37,"baseline, 17 Nov (count_reps.py unchanged)",vert_period_baseline,"memory, all",38,0.18421052631578946,5.184210526315789

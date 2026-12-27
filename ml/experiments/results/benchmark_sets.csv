@@ -1,0 +1,673 @@
+session,set,exercise,in_scope,method,truth,low,high,counted,error
+20261114-110625-26f7,1,warmup,False,gyro_peaks,none,,,0,
+20261114-110625-26f7,1,warmup,False,gyro_period,none,,,0,
+20261114-110625-26f7,1,warmup,False,uacc_peaks,none,,,23,
+20261114-110625-26f7,1,warmup,False,uacc_period,none,,,29,
+20261114-110625-26f7,1,warmup,False,grav_peaks,none,,,20,
+20261114-110625-26f7,1,warmup,False,grav_period,none,,,19,
+20261114-110625-26f7,1,warmup,False,vert_peaks,none,,,18,
+20261114-110625-26f7,1,warmup,False,vert_period,none,,,20,
+20261114-110625-26f7,2,pushups,False,gyro_peaks,memory,15.0,15.0,17,2.0
+20261114-110625-26f7,2,pushups,False,gyro_period,memory,15.0,15.0,17,2.0
+20261114-110625-26f7,2,pushups,False,uacc_peaks,memory,15.0,15.0,15,0.0
+20261114-110625-26f7,2,pushups,False,uacc_period,memory,15.0,15.0,17,2.0
+20261114-110625-26f7,2,pushups,False,grav_peaks,memory,15.0,15.0,15,0.0
+20261114-110625-26f7,2,pushups,False,grav_period,memory,15.0,15.0,17,2.0
+20261114-110625-26f7,2,pushups,False,vert_peaks,memory,15.0,15.0,2,13.0
+20261114-110625-26f7,2,pushups,False,vert_period,memory,15.0,15.0,23,8.0
+20261114-110625-26f7,3,pushups,False,gyro_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,3,pushups,False,gyro_period,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,3,pushups,False,uacc_peaks,memory,10.0,10.0,2,8.0
+20261114-110625-26f7,3,pushups,False,uacc_period,memory,10.0,10.0,18,8.0
+20261114-110625-26f7,3,pushups,False,grav_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,3,pushups,False,grav_period,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,3,pushups,False,vert_peaks,memory,10.0,10.0,1,9.0
+20261114-110625-26f7,3,pushups,False,vert_period,memory,10.0,10.0,9,1.0
+20261114-110625-26f7,4,barbell shoulder press,False,gyro_peaks,memory,8.0,10.0,19,9.0
+20261114-110625-26f7,4,barbell shoulder press,False,gyro_period,memory,8.0,10.0,25,15.0
+20261114-110625-26f7,4,barbell shoulder press,False,uacc_peaks,memory,8.0,10.0,12,2.0
+20261114-110625-26f7,4,barbell shoulder press,False,uacc_period,memory,8.0,10.0,12,2.0
+20261114-110625-26f7,4,barbell shoulder press,False,grav_peaks,memory,8.0,10.0,0,8.0
+20261114-110625-26f7,4,barbell shoulder press,False,grav_period,memory,8.0,10.0,0,8.0
+20261114-110625-26f7,4,barbell shoulder press,False,vert_peaks,memory,8.0,10.0,11,1.0
+20261114-110625-26f7,4,barbell shoulder press,False,vert_period,memory,8.0,10.0,12,2.0
+20261114-110625-26f7,5,barbell shoulder press,False,gyro_peaks,memory,7.0,8.0,13,5.0
+20261114-110625-26f7,5,barbell shoulder press,False,gyro_period,memory,7.0,8.0,16,8.0
+20261114-110625-26f7,5,barbell shoulder press,False,uacc_peaks,memory,7.0,8.0,10,2.0
+20261114-110625-26f7,5,barbell shoulder press,False,uacc_period,memory,7.0,8.0,12,4.0
+20261114-110625-26f7,5,barbell shoulder press,False,grav_peaks,memory,7.0,8.0,0,7.0
+20261114-110625-26f7,5,barbell shoulder press,False,grav_period,memory,7.0,8.0,0,7.0
+20261114-110625-26f7,5,barbell shoulder press,False,vert_peaks,memory,7.0,8.0,10,2.0
+20261114-110625-26f7,5,barbell shoulder press,False,vert_period,memory,7.0,8.0,10,2.0
+20261114-110625-26f7,6,cable lateral raises,False,gyro_peaks,memory,8.0,8.0,11,3.0
+20261114-110625-26f7,6,cable lateral raises,False,gyro_period,memory,8.0,8.0,19,11.0
+20261114-110625-26f7,6,cable lateral raises,False,uacc_peaks,memory,8.0,8.0,13,5.0
+20261114-110625-26f7,6,cable lateral raises,False,uacc_period,memory,8.0,8.0,44,36.0
+20261114-110625-26f7,6,cable lateral raises,False,grav_peaks,memory,8.0,8.0,18,10.0
+20261114-110625-26f7,6,cable lateral raises,False,grav_period,memory,8.0,8.0,20,12.0
+20261114-110625-26f7,6,cable lateral raises,False,vert_peaks,memory,8.0,8.0,12,4.0
+20261114-110625-26f7,6,cable lateral raises,False,vert_period,memory,8.0,8.0,18,10.0
+20261114-110625-26f7,7,cable lateral raises,False,gyro_peaks,memory,6.0,6.0,8,2.0
+20261114-110625-26f7,7,cable lateral raises,False,gyro_period,memory,6.0,6.0,15,9.0
+20261114-110625-26f7,7,cable lateral raises,False,uacc_peaks,memory,6.0,6.0,18,12.0
+20261114-110625-26f7,7,cable lateral raises,False,uacc_period,memory,6.0,6.0,15,9.0
+20261114-110625-26f7,7,cable lateral raises,False,grav_peaks,memory,6.0,6.0,10,4.0
+20261114-110625-26f7,7,cable lateral raises,False,grav_period,memory,6.0,6.0,18,12.0
+20261114-110625-26f7,7,cable lateral raises,False,vert_peaks,memory,6.0,6.0,8,2.0
+20261114-110625-26f7,7,cable lateral raises,False,vert_period,memory,6.0,6.0,15,9.0
+20261114-110625-26f7,8,cable lateral raises,False,gyro_peaks,memory,5.0,6.0,7,1.0
+20261114-110625-26f7,8,cable lateral raises,False,gyro_period,memory,5.0,6.0,13,7.0
+20261114-110625-26f7,8,cable lateral raises,False,uacc_peaks,memory,5.0,6.0,5,0.0
+20261114-110625-26f7,8,cable lateral raises,False,uacc_period,memory,5.0,6.0,10,4.0
+20261114-110625-26f7,8,cable lateral raises,False,grav_peaks,memory,5.0,6.0,0,5.0
+20261114-110625-26f7,8,cable lateral raises,False,grav_period,memory,5.0,6.0,0,5.0
+20261114-110625-26f7,8,cable lateral raises,False,vert_peaks,memory,5.0,6.0,8,2.0
+20261114-110625-26f7,8,cable lateral raises,False,vert_period,memory,5.0,6.0,10,4.0
+20261114-110625-26f7,9,rear delt,True,gyro_peaks,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,9,rear delt,True,gyro_period,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,9,rear delt,True,uacc_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,9,rear delt,True,uacc_period,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,9,rear delt,True,grav_peaks,memory,10.0,10.0,9,1.0
+20261114-110625-26f7,9,rear delt,True,grav_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,9,rear delt,True,vert_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,9,rear delt,True,vert_period,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,10,rear delt,True,gyro_peaks,memory,13.0,13.0,12,1.0
+20261114-110625-26f7,10,rear delt,True,gyro_period,memory,13.0,13.0,13,0.0
+20261114-110625-26f7,10,rear delt,True,uacc_peaks,memory,13.0,13.0,13,0.0
+20261114-110625-26f7,10,rear delt,True,uacc_period,memory,13.0,13.0,13,0.0
+20261114-110625-26f7,10,rear delt,True,grav_peaks,memory,13.0,13.0,9,4.0
+20261114-110625-26f7,10,rear delt,True,grav_period,memory,13.0,13.0,15,2.0
+20261114-110625-26f7,10,rear delt,True,vert_peaks,memory,13.0,13.0,14,1.0
+20261114-110625-26f7,10,rear delt,True,vert_period,memory,13.0,13.0,13,0.0
+20261114-110625-26f7,11,rear delt,True,gyro_peaks,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,11,rear delt,True,gyro_period,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,11,rear delt,True,uacc_peaks,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,11,rear delt,True,uacc_period,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,11,rear delt,True,grav_peaks,memory,10.0,10.0,0,10.0
+20261114-110625-26f7,11,rear delt,True,grav_period,memory,10.0,10.0,0,10.0
+20261114-110625-26f7,11,rear delt,True,vert_peaks,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,11,rear delt,True,vert_period,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,12,shrugs,True,gyro_peaks,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,12,shrugs,True,gyro_period,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,12,shrugs,True,uacc_peaks,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,12,shrugs,True,uacc_period,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,12,shrugs,True,grav_peaks,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,12,shrugs,True,grav_period,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,12,shrugs,True,vert_peaks,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,12,shrugs,True,vert_period,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,13,shrugs,True,gyro_peaks,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,13,shrugs,True,gyro_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,13,shrugs,True,uacc_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,13,shrugs,True,uacc_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,13,shrugs,True,grav_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,13,shrugs,True,grav_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,13,shrugs,True,vert_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,13,shrugs,True,vert_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,14,shrugs,True,gyro_peaks,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,14,shrugs,True,gyro_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,14,shrugs,True,uacc_peaks,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,14,shrugs,True,uacc_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,14,shrugs,True,grav_peaks,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,14,shrugs,True,grav_period,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,14,shrugs,True,vert_peaks,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,14,shrugs,True,vert_period,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,15,bench press,False,gyro_peaks,memory,7.0,8.0,10,2.0
+20261114-110625-26f7,15,bench press,False,gyro_period,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,15,bench press,False,uacc_peaks,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,15,bench press,False,uacc_period,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,15,bench press,False,grav_peaks,memory,7.0,8.0,10,2.0
+20261114-110625-26f7,15,bench press,False,grav_period,memory,7.0,8.0,15,7.0
+20261114-110625-26f7,15,bench press,False,vert_peaks,memory,7.0,8.0,10,2.0
+20261114-110625-26f7,15,bench press,False,vert_period,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,1,warmup,False,gyro_peaks_baseline,none,,,0,
+20261114-110625-26f7,1,warmup,False,gyro_period_baseline,none,,,0,
+20261114-110625-26f7,1,warmup,False,uacc_peaks_baseline,none,,,25,
+20261114-110625-26f7,1,warmup,False,uacc_period_baseline,none,,,32,
+20261114-110625-26f7,1,warmup,False,grav_peaks_baseline,none,,,20,
+20261114-110625-26f7,1,warmup,False,grav_period_baseline,none,,,22,
+20261114-110625-26f7,1,warmup,False,vert_peaks_baseline,none,,,18,
+20261114-110625-26f7,1,warmup,False,vert_period_baseline,none,,,22,
+20261114-110625-26f7,2,pushups,False,gyro_peaks_baseline,memory,15.0,15.0,18,3.0
+20261114-110625-26f7,2,pushups,False,gyro_period_baseline,memory,15.0,15.0,21,6.0
+20261114-110625-26f7,2,pushups,False,uacc_peaks_baseline,memory,15.0,15.0,31,16.0
+20261114-110625-26f7,2,pushups,False,uacc_period_baseline,memory,15.0,15.0,26,11.0
+20261114-110625-26f7,2,pushups,False,grav_peaks_baseline,memory,15.0,15.0,15,0.0
+20261114-110625-26f7,2,pushups,False,grav_period_baseline,memory,15.0,15.0,20,5.0
+20261114-110625-26f7,2,pushups,False,vert_peaks_baseline,memory,15.0,15.0,3,12.0
+20261114-110625-26f7,2,pushups,False,vert_period_baseline,memory,15.0,15.0,15,0.0
+20261114-110625-26f7,3,pushups,False,gyro_peaks_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,3,pushups,False,gyro_period_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,3,pushups,False,uacc_peaks_baseline,memory,10.0,10.0,4,6.0
+20261114-110625-26f7,3,pushups,False,uacc_period_baseline,memory,10.0,10.0,20,10.0
+20261114-110625-26f7,3,pushups,False,grav_peaks_baseline,memory,10.0,10.0,9,1.0
+20261114-110625-26f7,3,pushups,False,grav_period_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,3,pushups,False,vert_peaks_baseline,memory,10.0,10.0,1,9.0
+20261114-110625-26f7,3,pushups,False,vert_period_baseline,memory,10.0,10.0,10,0.0
+20261114-110625-26f7,4,barbell shoulder press,False,gyro_peaks_baseline,memory,8.0,10.0,12,2.0
+20261114-110625-26f7,4,barbell shoulder press,False,gyro_period_baseline,memory,8.0,10.0,10,0.0
+20261114-110625-26f7,4,barbell shoulder press,False,uacc_peaks_baseline,memory,8.0,10.0,8,0.0
+20261114-110625-26f7,4,barbell shoulder press,False,uacc_period_baseline,memory,8.0,10.0,7,1.0
+20261114-110625-26f7,4,barbell shoulder press,False,grav_peaks_baseline,memory,8.0,10.0,0,8.0
+20261114-110625-26f7,4,barbell shoulder press,False,grav_period_baseline,memory,8.0,10.0,0,8.0
+20261114-110625-26f7,4,barbell shoulder press,False,vert_peaks_baseline,memory,8.0,10.0,14,4.0
+20261114-110625-26f7,4,barbell shoulder press,False,vert_period_baseline,memory,8.0,10.0,14,4.0
+20261114-110625-26f7,5,barbell shoulder press,False,gyro_peaks_baseline,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,5,barbell shoulder press,False,gyro_period_baseline,memory,7.0,8.0,13,5.0
+20261114-110625-26f7,5,barbell shoulder press,False,uacc_peaks_baseline,memory,7.0,8.0,13,5.0
+20261114-110625-26f7,5,barbell shoulder press,False,uacc_period_baseline,memory,7.0,8.0,14,6.0
+20261114-110625-26f7,5,barbell shoulder press,False,grav_peaks_baseline,memory,7.0,8.0,0,7.0
+20261114-110625-26f7,5,barbell shoulder press,False,grav_period_baseline,memory,7.0,8.0,0,7.0
+20261114-110625-26f7,5,barbell shoulder press,False,vert_peaks_baseline,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,5,barbell shoulder press,False,vert_period_baseline,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,6,cable lateral raises,False,gyro_peaks_baseline,memory,8.0,8.0,13,5.0
+20261114-110625-26f7,6,cable lateral raises,False,gyro_period_baseline,memory,8.0,8.0,20,12.0
+20261114-110625-26f7,6,cable lateral raises,False,uacc_peaks_baseline,memory,8.0,8.0,19,11.0
+20261114-110625-26f7,6,cable lateral raises,False,uacc_period_baseline,memory,8.0,8.0,47,39.0
+20261114-110625-26f7,6,cable lateral raises,False,grav_peaks_baseline,memory,8.0,8.0,11,3.0
+20261114-110625-26f7,6,cable lateral raises,False,grav_period_baseline,memory,8.0,8.0,20,12.0
+20261114-110625-26f7,6,cable lateral raises,False,vert_peaks_baseline,memory,8.0,8.0,14,6.0
+20261114-110625-26f7,6,cable lateral raises,False,vert_period_baseline,memory,8.0,8.0,18,10.0
+20261114-110625-26f7,7,cable lateral raises,False,gyro_peaks_baseline,memory,6.0,6.0,9,3.0
+20261114-110625-26f7,7,cable lateral raises,False,gyro_period_baseline,memory,6.0,6.0,16,10.0
+20261114-110625-26f7,7,cable lateral raises,False,uacc_peaks_baseline,memory,6.0,6.0,19,13.0
+20261114-110625-26f7,7,cable lateral raises,False,uacc_period_baseline,memory,6.0,6.0,16,10.0
+20261114-110625-26f7,7,cable lateral raises,False,grav_peaks_baseline,memory,6.0,6.0,0,6.0
+20261114-110625-26f7,7,cable lateral raises,False,grav_period_baseline,memory,6.0,6.0,0,6.0
+20261114-110625-26f7,7,cable lateral raises,False,vert_peaks_baseline,memory,6.0,6.0,11,5.0
+20261114-110625-26f7,7,cable lateral raises,False,vert_period_baseline,memory,6.0,6.0,16,10.0
+20261114-110625-26f7,8,cable lateral raises,False,gyro_peaks_baseline,memory,5.0,6.0,9,3.0
+20261114-110625-26f7,8,cable lateral raises,False,gyro_period_baseline,memory,5.0,6.0,13,7.0
+20261114-110625-26f7,8,cable lateral raises,False,uacc_peaks_baseline,memory,5.0,6.0,12,6.0
+20261114-110625-26f7,8,cable lateral raises,False,uacc_period_baseline,memory,5.0,6.0,19,13.0
+20261114-110625-26f7,8,cable lateral raises,False,grav_peaks_baseline,memory,5.0,6.0,0,5.0
+20261114-110625-26f7,8,cable lateral raises,False,grav_period_baseline,memory,5.0,6.0,0,5.0
+20261114-110625-26f7,8,cable lateral raises,False,vert_peaks_baseline,memory,5.0,6.0,9,3.0
+20261114-110625-26f7,8,cable lateral raises,False,vert_period_baseline,memory,5.0,6.0,11,5.0
+20261114-110625-26f7,9,rear delt,True,gyro_peaks_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,9,rear delt,True,gyro_period_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,9,rear delt,True,uacc_peaks_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,9,rear delt,True,uacc_period_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,9,rear delt,True,grav_peaks_baseline,memory,10.0,10.0,9,1.0
+20261114-110625-26f7,9,rear delt,True,grav_period_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,9,rear delt,True,vert_peaks_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,9,rear delt,True,vert_period_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,10,rear delt,True,gyro_peaks_baseline,memory,13.0,13.0,14,1.0
+20261114-110625-26f7,10,rear delt,True,gyro_period_baseline,memory,13.0,13.0,14,1.0
+20261114-110625-26f7,10,rear delt,True,uacc_peaks_baseline,memory,13.0,13.0,15,2.0
+20261114-110625-26f7,10,rear delt,True,uacc_period_baseline,memory,13.0,13.0,14,1.0
+20261114-110625-26f7,10,rear delt,True,grav_peaks_baseline,memory,13.0,13.0,11,2.0
+20261114-110625-26f7,10,rear delt,True,grav_period_baseline,memory,13.0,13.0,17,4.0
+20261114-110625-26f7,10,rear delt,True,vert_peaks_baseline,memory,13.0,13.0,16,3.0
+20261114-110625-26f7,10,rear delt,True,vert_period_baseline,memory,13.0,13.0,15,2.0
+20261114-110625-26f7,11,rear delt,True,gyro_peaks_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,11,rear delt,True,gyro_period_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,11,rear delt,True,uacc_peaks_baseline,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,11,rear delt,True,uacc_period_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,11,rear delt,True,grav_peaks_baseline,memory,10.0,10.0,0,10.0
+20261114-110625-26f7,11,rear delt,True,grav_period_baseline,memory,10.0,10.0,0,10.0
+20261114-110625-26f7,11,rear delt,True,vert_peaks_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,11,rear delt,True,vert_period_baseline,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,12,shrugs,True,gyro_peaks_baseline,memory,10.0,10.0,15,5.0
+20261114-110625-26f7,12,shrugs,True,gyro_period_baseline,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,12,shrugs,True,uacc_peaks_baseline,memory,10.0,10.0,15,5.0
+20261114-110625-26f7,12,shrugs,True,uacc_period_baseline,memory,10.0,10.0,15,5.0
+20261114-110625-26f7,12,shrugs,True,grav_peaks_baseline,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,12,shrugs,True,grav_period_baseline,memory,10.0,10.0,14,4.0
+20261114-110625-26f7,12,shrugs,True,vert_peaks_baseline,memory,10.0,10.0,15,5.0
+20261114-110625-26f7,12,shrugs,True,vert_period_baseline,memory,10.0,10.0,15,5.0
+20261114-110625-26f7,13,shrugs,True,gyro_peaks_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,13,shrugs,True,gyro_period_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,13,shrugs,True,uacc_peaks_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,13,shrugs,True,uacc_period_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,13,shrugs,True,grav_peaks_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,13,shrugs,True,grav_period_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,13,shrugs,True,vert_peaks_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,13,shrugs,True,vert_period_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,14,shrugs,True,gyro_peaks_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,14,shrugs,True,gyro_period_baseline,memory,10.0,10.0,12,2.0
+20261114-110625-26f7,14,shrugs,True,uacc_peaks_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,14,shrugs,True,uacc_period_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,14,shrugs,True,grav_peaks_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,14,shrugs,True,grav_period_baseline,memory,10.0,10.0,11,1.0
+20261114-110625-26f7,14,shrugs,True,vert_peaks_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,14,shrugs,True,vert_period_baseline,memory,10.0,10.0,13,3.0
+20261114-110625-26f7,15,bench press,False,gyro_peaks_baseline,memory,7.0,8.0,12,4.0
+20261114-110625-26f7,15,bench press,False,gyro_period_baseline,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,15,bench press,False,uacc_peaks_baseline,memory,7.0,8.0,13,5.0
+20261114-110625-26f7,15,bench press,False,uacc_period_baseline,memory,7.0,8.0,12,4.0
+20261114-110625-26f7,15,bench press,False,grav_peaks_baseline,memory,7.0,8.0,11,3.0
+20261114-110625-26f7,15,bench press,False,grav_period_baseline,memory,7.0,8.0,17,9.0
+20261114-110625-26f7,15,bench press,False,vert_peaks_baseline,memory,7.0,8.0,12,4.0
+20261114-110625-26f7,15,bench press,False,vert_period_baseline,memory,7.0,8.0,11,3.0
+20261116-115951-565a,1,pull ups,False,gyro_peaks,memory,5.0,5.0,3,2.0
+20261116-115951-565a,1,pull ups,False,gyro_period,memory,5.0,5.0,22,17.0
+20261116-115951-565a,1,pull ups,False,uacc_peaks,memory,5.0,5.0,19,14.0
+20261116-115951-565a,1,pull ups,False,uacc_period,memory,5.0,5.0,20,15.0
+20261116-115951-565a,1,pull ups,False,grav_peaks,memory,5.0,5.0,0,5.0
+20261116-115951-565a,1,pull ups,False,grav_period,memory,5.0,5.0,0,5.0
+20261116-115951-565a,1,pull ups,False,vert_peaks,memory,5.0,5.0,4,1.0
+20261116-115951-565a,1,pull ups,False,vert_period,memory,5.0,5.0,20,15.0
+20261116-115951-565a,2,lat pull down,True,gyro_peaks,memory,12.0,12.0,13,1.0
+20261116-115951-565a,2,lat pull down,True,gyro_period,memory,12.0,12.0,12,0.0
+20261116-115951-565a,2,lat pull down,True,uacc_peaks,memory,12.0,12.0,14,2.0
+20261116-115951-565a,2,lat pull down,True,uacc_period,memory,12.0,12.0,12,0.0
+20261116-115951-565a,2,lat pull down,True,grav_peaks,memory,12.0,12.0,13,1.0
+20261116-115951-565a,2,lat pull down,True,grav_period,memory,12.0,12.0,12,0.0
+20261116-115951-565a,2,lat pull down,True,vert_peaks,memory,12.0,12.0,14,2.0
+20261116-115951-565a,2,lat pull down,True,vert_period,memory,12.0,12.0,12,0.0
+20261116-115951-565a,3,lat pull down,True,gyro_peaks,memory,8.0,8.0,10,2.0
+20261116-115951-565a,3,lat pull down,True,gyro_period,memory,8.0,8.0,18,10.0
+20261116-115951-565a,3,lat pull down,True,uacc_peaks,memory,8.0,8.0,12,4.0
+20261116-115951-565a,3,lat pull down,True,uacc_period,memory,8.0,8.0,10,2.0
+20261116-115951-565a,3,lat pull down,True,grav_peaks,memory,8.0,8.0,10,2.0
+20261116-115951-565a,3,lat pull down,True,grav_period,memory,8.0,8.0,10,2.0
+20261116-115951-565a,3,lat pull down,True,vert_peaks,memory,8.0,8.0,10,2.0
+20261116-115951-565a,3,lat pull down,True,vert_period,memory,8.0,8.0,10,2.0
+20261116-115951-565a,4,lat pull down,True,gyro_peaks,memory,8.0,8.0,25,17.0
+20261116-115951-565a,4,lat pull down,True,gyro_period,memory,8.0,8.0,38,30.0
+20261116-115951-565a,4,lat pull down,True,uacc_peaks,memory,8.0,8.0,17,9.0
+20261116-115951-565a,4,lat pull down,True,uacc_period,memory,8.0,8.0,18,10.0
+20261116-115951-565a,4,lat pull down,True,grav_peaks,memory,8.0,8.0,0,8.0
+20261116-115951-565a,4,lat pull down,True,grav_period,memory,8.0,8.0,0,8.0
+20261116-115951-565a,4,lat pull down,True,vert_peaks,memory,8.0,8.0,35,27.0
+20261116-115951-565a,4,lat pull down,True,vert_period,memory,8.0,8.0,38,30.0
+20261116-115951-565a,5,rows,True,gyro_peaks,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,gyro_period,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,uacc_peaks,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,uacc_period,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,grav_peaks,memory,10.0,10.0,9,1.0
+20261116-115951-565a,5,rows,True,grav_period,memory,10.0,10.0,9,1.0
+20261116-115951-565a,5,rows,True,vert_peaks,memory,10.0,10.0,29,19.0
+20261116-115951-565a,5,rows,True,vert_period,memory,10.0,10.0,39,29.0
+20261116-115951-565a,6,rows,True,gyro_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,6,rows,True,gyro_period,memory,10.0,10.0,7,3.0
+20261116-115951-565a,6,rows,True,uacc_peaks,memory,10.0,10.0,7,3.0
+20261116-115951-565a,6,rows,True,uacc_period,memory,10.0,10.0,7,3.0
+20261116-115951-565a,6,rows,True,grav_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,6,rows,True,grav_period,memory,10.0,10.0,7,3.0
+20261116-115951-565a,6,rows,True,vert_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,6,rows,True,vert_period,memory,10.0,10.0,8,2.0
+20261116-115951-565a,7,rows,True,gyro_peaks,memory,8.0,8.0,8,0.0
+20261116-115951-565a,7,rows,True,gyro_period,memory,8.0,8.0,7,1.0
+20261116-115951-565a,7,rows,True,uacc_peaks,memory,8.0,8.0,7,1.0
+20261116-115951-565a,7,rows,True,uacc_period,memory,8.0,8.0,9,1.0
+20261116-115951-565a,7,rows,True,grav_peaks,memory,8.0,8.0,7,1.0
+20261116-115951-565a,7,rows,True,grav_period,memory,8.0,8.0,7,1.0
+20261116-115951-565a,7,rows,True,vert_peaks,memory,8.0,8.0,14,6.0
+20261116-115951-565a,7,rows,True,vert_period,memory,8.0,8.0,19,11.0
+20261116-115951-565a,8,v bar push down,False,gyro_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,8,v bar push down,False,gyro_period,memory,10.0,10.0,7,3.0
+20261116-115951-565a,8,v bar push down,False,uacc_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,8,v bar push down,False,uacc_period,memory,10.0,10.0,7,3.0
+20261116-115951-565a,8,v bar push down,False,grav_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,8,v bar push down,False,grav_period,memory,10.0,10.0,7,3.0
+20261116-115951-565a,8,v bar push down,False,vert_peaks,memory,10.0,10.0,9,1.0
+20261116-115951-565a,8,v bar push down,False,vert_period,memory,10.0,10.0,7,3.0
+20261116-115951-565a,9,hammer curls,False,gyro_peaks,none,,,21,
+20261116-115951-565a,9,hammer curls,False,gyro_period,none,,,25,
+20261116-115951-565a,9,hammer curls,False,uacc_peaks,none,,,25,
+20261116-115951-565a,9,hammer curls,False,uacc_period,none,,,26,
+20261116-115951-565a,9,hammer curls,False,grav_peaks,none,,,24,
+20261116-115951-565a,9,hammer curls,False,grav_period,none,,,25,
+20261116-115951-565a,9,hammer curls,False,vert_peaks,none,,,26,
+20261116-115951-565a,9,hammer curls,False,vert_period,none,,,25,
+20261116-115951-565a,10,hammer curls,False,gyro_peaks,none,,,10,
+20261116-115951-565a,10,hammer curls,False,gyro_period,none,,,11,
+20261116-115951-565a,10,hammer curls,False,uacc_peaks,none,,,11,
+20261116-115951-565a,10,hammer curls,False,uacc_period,none,,,11,
+20261116-115951-565a,10,hammer curls,False,grav_peaks,none,,,11,
+20261116-115951-565a,10,hammer curls,False,grav_period,none,,,11,
+20261116-115951-565a,10,hammer curls,False,vert_peaks,none,,,12,
+20261116-115951-565a,10,hammer curls,False,vert_period,none,,,12,
+20261116-115951-565a,11,hammer curls,False,gyro_peaks,none,,,10,
+20261116-115951-565a,11,hammer curls,False,gyro_period,none,,,13,
+20261116-115951-565a,11,hammer curls,False,uacc_peaks,none,,,11,
+20261116-115951-565a,11,hammer curls,False,uacc_period,none,,,12,
+20261116-115951-565a,11,hammer curls,False,grav_peaks,none,,,13,
+20261116-115951-565a,11,hammer curls,False,grav_period,none,,,13,
+20261116-115951-565a,11,hammer curls,False,vert_peaks,none,,,13,
+20261116-115951-565a,11,hammer curls,False,vert_period,none,,,12,
+20261116-115951-565a,12,smith machine bar curls,True,gyro_peaks,memory,10.0,10.0,10,0.0
+20261116-115951-565a,12,smith machine bar curls,True,gyro_period,memory,10.0,10.0,12,2.0
+20261116-115951-565a,12,smith machine bar curls,True,uacc_peaks,memory,10.0,10.0,11,1.0
+20261116-115951-565a,12,smith machine bar curls,True,uacc_period,memory,10.0,10.0,12,2.0
+20261116-115951-565a,12,smith machine bar curls,True,grav_peaks,memory,10.0,10.0,10,0.0
+20261116-115951-565a,12,smith machine bar curls,True,grav_period,memory,10.0,10.0,11,1.0
+20261116-115951-565a,12,smith machine bar curls,True,vert_peaks,memory,10.0,10.0,12,2.0
+20261116-115951-565a,12,smith machine bar curls,True,vert_period,memory,10.0,10.0,12,2.0
+20261116-115951-565a,13,smith machine bar curls,True,gyro_peaks,memory,10.0,10.0,9,1.0
+20261116-115951-565a,13,smith machine bar curls,True,gyro_period,memory,10.0,10.0,8,2.0
+20261116-115951-565a,13,smith machine bar curls,True,uacc_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,13,smith machine bar curls,True,uacc_period,memory,10.0,10.0,8,2.0
+20261116-115951-565a,13,smith machine bar curls,True,grav_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,13,smith machine bar curls,True,grav_period,memory,10.0,10.0,8,2.0
+20261116-115951-565a,13,smith machine bar curls,True,vert_peaks,memory,10.0,10.0,8,2.0
+20261116-115951-565a,13,smith machine bar curls,True,vert_period,memory,10.0,10.0,8,2.0
+20261116-115951-565a,14,wide grip curls,False,gyro_peaks,memory,8.0,8.0,9,1.0
+20261116-115951-565a,14,wide grip curls,False,gyro_period,memory,8.0,8.0,10,2.0
+20261116-115951-565a,14,wide grip curls,False,uacc_peaks,memory,8.0,8.0,11,3.0
+20261116-115951-565a,14,wide grip curls,False,uacc_period,memory,8.0,8.0,10,2.0
+20261116-115951-565a,14,wide grip curls,False,grav_peaks,memory,8.0,8.0,9,1.0
+20261116-115951-565a,14,wide grip curls,False,grav_period,memory,8.0,8.0,10,2.0
+20261116-115951-565a,14,wide grip curls,False,vert_peaks,memory,8.0,8.0,10,2.0
+20261116-115951-565a,14,wide grip curls,False,vert_period,memory,8.0,8.0,10,2.0
+20261116-115951-565a,1,pull ups,False,gyro_peaks_baseline,memory,5.0,5.0,6,1.0
+20261116-115951-565a,1,pull ups,False,gyro_period_baseline,memory,5.0,5.0,25,20.0
+20261116-115951-565a,1,pull ups,False,uacc_peaks_baseline,memory,5.0,5.0,8,3.0
+20261116-115951-565a,1,pull ups,False,uacc_period_baseline,memory,5.0,5.0,6,1.0
+20261116-115951-565a,1,pull ups,False,grav_peaks_baseline,memory,5.0,5.0,0,5.0
+20261116-115951-565a,1,pull ups,False,grav_period_baseline,memory,5.0,5.0,0,5.0
+20261116-115951-565a,1,pull ups,False,vert_peaks_baseline,memory,5.0,5.0,7,2.0
+20261116-115951-565a,1,pull ups,False,vert_period_baseline,memory,5.0,5.0,24,19.0
+20261116-115951-565a,2,lat pull down,True,gyro_peaks_baseline,memory,12.0,12.0,14,2.0
+20261116-115951-565a,2,lat pull down,True,gyro_period_baseline,memory,12.0,12.0,13,1.0
+20261116-115951-565a,2,lat pull down,True,uacc_peaks_baseline,memory,12.0,12.0,15,3.0
+20261116-115951-565a,2,lat pull down,True,uacc_period_baseline,memory,12.0,12.0,13,1.0
+20261116-115951-565a,2,lat pull down,True,grav_peaks_baseline,memory,12.0,12.0,21,9.0
+20261116-115951-565a,2,lat pull down,True,grav_period_baseline,memory,12.0,12.0,20,8.0
+20261116-115951-565a,2,lat pull down,True,vert_peaks_baseline,memory,12.0,12.0,17,5.0
+20261116-115951-565a,2,lat pull down,True,vert_period_baseline,memory,12.0,12.0,20,8.0
+20261116-115951-565a,3,lat pull down,True,gyro_peaks_baseline,memory,8.0,8.0,13,5.0
+20261116-115951-565a,3,lat pull down,True,gyro_period_baseline,memory,8.0,8.0,19,11.0
+20261116-115951-565a,3,lat pull down,True,uacc_peaks_baseline,memory,8.0,8.0,13,5.0
+20261116-115951-565a,3,lat pull down,True,uacc_period_baseline,memory,8.0,8.0,12,4.0
+20261116-115951-565a,3,lat pull down,True,grav_peaks_baseline,memory,8.0,8.0,0,8.0
+20261116-115951-565a,3,lat pull down,True,grav_period_baseline,memory,8.0,8.0,0,8.0
+20261116-115951-565a,3,lat pull down,True,vert_peaks_baseline,memory,8.0,8.0,12,4.0
+20261116-115951-565a,3,lat pull down,True,vert_period_baseline,memory,8.0,8.0,11,3.0
+20261116-115951-565a,4,lat pull down,True,gyro_peaks_baseline,memory,8.0,8.0,31,23.0
+20261116-115951-565a,4,lat pull down,True,gyro_period_baseline,memory,8.0,8.0,39,31.0
+20261116-115951-565a,4,lat pull down,True,uacc_peaks_baseline,memory,8.0,8.0,20,12.0
+20261116-115951-565a,4,lat pull down,True,uacc_period_baseline,memory,8.0,8.0,19,11.0
+20261116-115951-565a,4,lat pull down,True,grav_peaks_baseline,memory,8.0,8.0,0,8.0
+20261116-115951-565a,4,lat pull down,True,grav_period_baseline,memory,8.0,8.0,0,8.0
+20261116-115951-565a,4,lat pull down,True,vert_peaks_baseline,memory,8.0,8.0,40,32.0
+20261116-115951-565a,4,lat pull down,True,vert_period_baseline,memory,8.0,8.0,39,31.0
+20261116-115951-565a,5,rows,True,gyro_peaks_baseline,memory,10.0,10.0,11,1.0
+20261116-115951-565a,5,rows,True,gyro_period_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,uacc_peaks_baseline,memory,10.0,10.0,11,1.0
+20261116-115951-565a,5,rows,True,uacc_period_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,grav_peaks_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,grav_period_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,5,rows,True,vert_peaks_baseline,memory,10.0,10.0,14,4.0
+20261116-115951-565a,5,rows,True,vert_period_baseline,memory,10.0,10.0,13,3.0
+20261116-115951-565a,6,rows,True,gyro_peaks_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,6,rows,True,gyro_period_baseline,memory,10.0,10.0,7,3.0
+20261116-115951-565a,6,rows,True,uacc_peaks_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,6,rows,True,uacc_period_baseline,memory,10.0,10.0,7,3.0
+20261116-115951-565a,6,rows,True,grav_peaks_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,6,rows,True,grav_period_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,6,rows,True,vert_peaks_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,6,rows,True,vert_period_baseline,memory,10.0,10.0,9,1.0
+20261116-115951-565a,7,rows,True,gyro_peaks_baseline,memory,8.0,8.0,9,1.0
+20261116-115951-565a,7,rows,True,gyro_period_baseline,memory,8.0,8.0,8,0.0
+20261116-115951-565a,7,rows,True,uacc_peaks_baseline,memory,8.0,8.0,9,1.0
+20261116-115951-565a,7,rows,True,uacc_period_baseline,memory,8.0,8.0,10,2.0
+20261116-115951-565a,7,rows,True,grav_peaks_baseline,memory,8.0,8.0,8,0.0
+20261116-115951-565a,7,rows,True,grav_period_baseline,memory,8.0,8.0,8,0.0
+20261116-115951-565a,7,rows,True,vert_peaks_baseline,memory,8.0,8.0,20,12.0
+20261116-115951-565a,7,rows,True,vert_period_baseline,memory,8.0,8.0,20,12.0
+20261116-115951-565a,8,v bar push down,False,gyro_peaks_baseline,memory,10.0,10.0,14,4.0
+20261116-115951-565a,8,v bar push down,False,gyro_period_baseline,memory,10.0,10.0,13,3.0
+20261116-115951-565a,8,v bar push down,False,uacc_peaks_baseline,memory,10.0,10.0,9,1.0
+20261116-115951-565a,8,v bar push down,False,uacc_period_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,8,v bar push down,False,grav_peaks_baseline,memory,10.0,10.0,9,1.0
+20261116-115951-565a,8,v bar push down,False,grav_period_baseline,memory,10.0,10.0,11,1.0
+20261116-115951-565a,8,v bar push down,False,vert_peaks_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,8,v bar push down,False,vert_period_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,9,hammer curls,False,gyro_peaks_baseline,none,,,25,
+20261116-115951-565a,9,hammer curls,False,gyro_period_baseline,none,,,26,
+20261116-115951-565a,9,hammer curls,False,uacc_peaks_baseline,none,,,28,
+20261116-115951-565a,9,hammer curls,False,uacc_period_baseline,none,,,27,
+20261116-115951-565a,9,hammer curls,False,grav_peaks_baseline,none,,,25,
+20261116-115951-565a,9,hammer curls,False,grav_period_baseline,none,,,26,
+20261116-115951-565a,9,hammer curls,False,vert_peaks_baseline,none,,,28,
+20261116-115951-565a,9,hammer curls,False,vert_period_baseline,none,,,25,
+20261116-115951-565a,10,hammer curls,False,gyro_peaks_baseline,none,,,12,
+20261116-115951-565a,10,hammer curls,False,gyro_period_baseline,none,,,12,
+20261116-115951-565a,10,hammer curls,False,uacc_peaks_baseline,none,,,13,
+20261116-115951-565a,10,hammer curls,False,uacc_period_baseline,none,,,12,
+20261116-115951-565a,10,hammer curls,False,grav_peaks_baseline,none,,,12,
+20261116-115951-565a,10,hammer curls,False,grav_period_baseline,none,,,12,
+20261116-115951-565a,10,hammer curls,False,vert_peaks_baseline,none,,,13,
+20261116-115951-565a,10,hammer curls,False,vert_period_baseline,none,,,13,
+20261116-115951-565a,11,hammer curls,False,gyro_peaks_baseline,none,,,12,
+20261116-115951-565a,11,hammer curls,False,gyro_period_baseline,none,,,13,
+20261116-115951-565a,11,hammer curls,False,uacc_peaks_baseline,none,,,12,
+20261116-115951-565a,11,hammer curls,False,uacc_period_baseline,none,,,13,
+20261116-115951-565a,11,hammer curls,False,grav_peaks_baseline,none,,,13,
+20261116-115951-565a,11,hammer curls,False,grav_period_baseline,none,,,13,
+20261116-115951-565a,11,hammer curls,False,vert_peaks_baseline,none,,,14,
+20261116-115951-565a,11,hammer curls,False,vert_period_baseline,none,,,13,
+20261116-115951-565a,12,smith machine bar curls,True,gyro_peaks_baseline,memory,10.0,10.0,12,2.0
+20261116-115951-565a,12,smith machine bar curls,True,gyro_period_baseline,memory,10.0,10.0,13,3.0
+20261116-115951-565a,12,smith machine bar curls,True,uacc_peaks_baseline,memory,10.0,10.0,13,3.0
+20261116-115951-565a,12,smith machine bar curls,True,uacc_period_baseline,memory,10.0,10.0,13,3.0
+20261116-115951-565a,12,smith machine bar curls,True,grav_peaks_baseline,memory,10.0,10.0,11,1.0
+20261116-115951-565a,12,smith machine bar curls,True,grav_period_baseline,memory,10.0,10.0,12,2.0
+20261116-115951-565a,12,smith machine bar curls,True,vert_peaks_baseline,memory,10.0,10.0,14,4.0
+20261116-115951-565a,12,smith machine bar curls,True,vert_period_baseline,memory,10.0,10.0,13,3.0
+20261116-115951-565a,13,smith machine bar curls,True,gyro_peaks_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,13,smith machine bar curls,True,gyro_period_baseline,memory,10.0,10.0,9,1.0
+20261116-115951-565a,13,smith machine bar curls,True,uacc_peaks_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,13,smith machine bar curls,True,uacc_period_baseline,memory,10.0,10.0,9,1.0
+20261116-115951-565a,13,smith machine bar curls,True,grav_peaks_baseline,memory,10.0,10.0,8,2.0
+20261116-115951-565a,13,smith machine bar curls,True,grav_period_baseline,memory,10.0,10.0,9,1.0
+20261116-115951-565a,13,smith machine bar curls,True,vert_peaks_baseline,memory,10.0,10.0,10,0.0
+20261116-115951-565a,13,smith machine bar curls,True,vert_period_baseline,memory,10.0,10.0,9,1.0
+20261116-115951-565a,14,wide grip curls,False,gyro_peaks_baseline,memory,8.0,8.0,11,3.0
+20261116-115951-565a,14,wide grip curls,False,gyro_period_baseline,memory,8.0,8.0,11,3.0
+20261116-115951-565a,14,wide grip curls,False,uacc_peaks_baseline,memory,8.0,8.0,16,8.0
+20261116-115951-565a,14,wide grip curls,False,uacc_period_baseline,memory,8.0,8.0,17,9.0
+20261116-115951-565a,14,wide grip curls,False,grav_peaks_baseline,memory,8.0,8.0,9,1.0
+20261116-115951-565a,14,wide grip curls,False,grav_period_baseline,memory,8.0,8.0,11,3.0
+20261116-115951-565a,14,wide grip curls,False,vert_peaks_baseline,memory,8.0,8.0,11,3.0
+20261116-115951-565a,14,wide grip curls,False,vert_period_baseline,memory,8.0,8.0,11,3.0
+20261117-124146-ea33,1,flies,False,gyro_peaks,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,1,flies,False,gyro_period,memory,12.0,12.0,13,1.0
+20261117-124146-ea33,1,flies,False,uacc_peaks,memory,12.0,12.0,14,2.0
+20261117-124146-ea33,1,flies,False,uacc_period,memory,12.0,12.0,13,1.0
+20261117-124146-ea33,1,flies,False,grav_peaks,memory,12.0,12.0,0,12.0
+20261117-124146-ea33,1,flies,False,grav_period,memory,12.0,12.0,0,12.0
+20261117-124146-ea33,1,flies,False,vert_peaks,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,1,flies,False,vert_period,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,2,flies,False,gyro_peaks,memory,10.0,10.0,23,13.0
+20261117-124146-ea33,2,flies,False,gyro_period,memory,10.0,10.0,31,21.0
+20261117-124146-ea33,2,flies,False,uacc_peaks,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,2,flies,False,uacc_period,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,2,flies,False,grav_peaks,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,2,flies,False,grav_period,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,2,flies,False,vert_peaks,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,2,flies,False,vert_period,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,3,flies,False,gyro_peaks,memory,8.0,8.0,19,11.0
+20261117-124146-ea33,3,flies,False,gyro_period,memory,8.0,8.0,18,10.0
+20261117-124146-ea33,3,flies,False,uacc_peaks,memory,8.0,8.0,18,10.0
+20261117-124146-ea33,3,flies,False,uacc_period,memory,8.0,8.0,20,12.0
+20261117-124146-ea33,3,flies,False,grav_peaks,memory,8.0,8.0,10,2.0
+20261117-124146-ea33,3,flies,False,grav_period,memory,8.0,8.0,11,3.0
+20261117-124146-ea33,3,flies,False,vert_peaks,memory,8.0,8.0,18,10.0
+20261117-124146-ea33,3,flies,False,vert_period,memory,8.0,8.0,20,12.0
+20261117-124146-ea33,4,incline press,False,gyro_peaks,memory,8.0,8.0,5,3.0
+20261117-124146-ea33,4,incline press,False,gyro_period,memory,8.0,8.0,6,2.0
+20261117-124146-ea33,4,incline press,False,uacc_peaks,memory,8.0,8.0,12,4.0
+20261117-124146-ea33,4,incline press,False,uacc_period,memory,8.0,8.0,13,5.0
+20261117-124146-ea33,4,incline press,False,grav_peaks,memory,8.0,8.0,9,1.0
+20261117-124146-ea33,4,incline press,False,grav_period,memory,8.0,8.0,7,1.0
+20261117-124146-ea33,4,incline press,False,vert_peaks,memory,8.0,8.0,12,4.0
+20261117-124146-ea33,4,incline press,False,vert_period,memory,8.0,8.0,13,5.0
+20261117-124146-ea33,5,incline press,False,gyro_peaks,memory,7.0,7.0,6,1.0
+20261117-124146-ea33,5,incline press,False,gyro_period,memory,7.0,7.0,12,5.0
+20261117-124146-ea33,5,incline press,False,uacc_peaks,memory,7.0,7.0,12,5.0
+20261117-124146-ea33,5,incline press,False,uacc_period,memory,7.0,7.0,15,8.0
+20261117-124146-ea33,5,incline press,False,grav_peaks,memory,7.0,7.0,7,0.0
+20261117-124146-ea33,5,incline press,False,grav_period,memory,7.0,7.0,7,0.0
+20261117-124146-ea33,5,incline press,False,vert_peaks,memory,7.0,7.0,12,5.0
+20261117-124146-ea33,5,incline press,False,vert_period,memory,7.0,7.0,15,8.0
+20261117-124146-ea33,6,smith flies,False,gyro_peaks,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,6,smith flies,False,gyro_period,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,6,smith flies,False,uacc_peaks,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,6,smith flies,False,uacc_period,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,6,smith flies,False,grav_peaks,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,6,smith flies,False,grav_period,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,6,smith flies,False,vert_peaks,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,6,smith flies,False,vert_period,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,7,smith flies,False,gyro_peaks,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,7,smith flies,False,gyro_period,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,7,smith flies,False,uacc_peaks,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,7,smith flies,False,uacc_period,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,7,smith flies,False,grav_peaks,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,7,smith flies,False,grav_period,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,7,smith flies,False,vert_peaks,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,7,smith flies,False,vert_period,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,8,smith flies,False,gyro_peaks,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,8,smith flies,False,gyro_period,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,8,smith flies,False,uacc_peaks,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,8,smith flies,False,uacc_period,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,8,smith flies,False,grav_peaks,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,8,smith flies,False,grav_period,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,8,smith flies,False,vert_peaks,memory,10.0,12.0,13,1.0
+20261117-124146-ea33,8,smith flies,False,vert_period,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,9,lateral raises,False,gyro_peaks,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,9,lateral raises,False,gyro_period,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,9,lateral raises,False,uacc_peaks,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,9,lateral raises,False,uacc_period,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,9,lateral raises,False,grav_peaks,memory,10.0,10.0,10,0.0
+20261117-124146-ea33,9,lateral raises,False,grav_period,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,9,lateral raises,False,vert_peaks,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,9,lateral raises,False,vert_period,memory,10.0,10.0,13,3.0
+20261117-124146-ea33,10,lateral raises,False,gyro_peaks,memory,10.0,10.0,8,2.0
+20261117-124146-ea33,10,lateral raises,False,gyro_period,memory,10.0,10.0,9,1.0
+20261117-124146-ea33,10,lateral raises,False,uacc_peaks,memory,10.0,10.0,8,2.0
+20261117-124146-ea33,10,lateral raises,False,uacc_period,memory,10.0,10.0,9,1.0
+20261117-124146-ea33,10,lateral raises,False,grav_peaks,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,10,lateral raises,False,grav_period,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,10,lateral raises,False,vert_peaks,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,10,lateral raises,False,vert_period,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,11,lateral raises,False,gyro_peaks,memory,10.0,10.0,7,3.0
+20261117-124146-ea33,11,lateral raises,False,gyro_period,memory,10.0,10.0,6,4.0
+20261117-124146-ea33,11,lateral raises,False,uacc_peaks,memory,10.0,10.0,6,4.0
+20261117-124146-ea33,11,lateral raises,False,uacc_period,memory,10.0,10.0,6,4.0
+20261117-124146-ea33,11,lateral raises,False,grav_peaks,memory,10.0,10.0,7,3.0
+20261117-124146-ea33,11,lateral raises,False,grav_period,memory,10.0,10.0,6,4.0
+20261117-124146-ea33,11,lateral raises,False,vert_peaks,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,11,lateral raises,False,vert_period,memory,10.0,10.0,10,0.0
+20261117-124146-ea33,12,front delts,False,gyro_peaks,memory,12.0,12.0,13,1.0
+20261117-124146-ea33,12,front delts,False,gyro_period,memory,12.0,12.0,15,3.0
+20261117-124146-ea33,12,front delts,False,uacc_peaks,memory,12.0,12.0,14,2.0
+20261117-124146-ea33,12,front delts,False,uacc_period,memory,12.0,12.0,15,3.0
+20261117-124146-ea33,12,front delts,False,grav_peaks,memory,12.0,12.0,13,1.0
+20261117-124146-ea33,12,front delts,False,grav_period,memory,12.0,12.0,15,3.0
+20261117-124146-ea33,12,front delts,False,vert_peaks,memory,12.0,12.0,10,2.0
+20261117-124146-ea33,12,front delts,False,vert_period,memory,12.0,12.0,8,4.0
+20261117-124146-ea33,13,front delts,False,gyro_peaks,memory,12.0,12.0,10,2.0
+20261117-124146-ea33,13,front delts,False,gyro_period,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,13,front delts,False,uacc_peaks,memory,12.0,12.0,10,2.0
+20261117-124146-ea33,13,front delts,False,uacc_period,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,13,front delts,False,grav_peaks,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,13,front delts,False,grav_period,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,13,front delts,False,vert_peaks,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,13,front delts,False,vert_period,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,1,flies,False,gyro_peaks_baseline,memory,12.0,12.0,14,2.0
+20261117-124146-ea33,1,flies,False,gyro_period_baseline,memory,12.0,12.0,13,1.0
+20261117-124146-ea33,1,flies,False,uacc_peaks_baseline,memory,12.0,12.0,15,3.0
+20261117-124146-ea33,1,flies,False,uacc_period_baseline,memory,12.0,12.0,14,2.0
+20261117-124146-ea33,1,flies,False,grav_peaks_baseline,memory,12.0,12.0,0,12.0
+20261117-124146-ea33,1,flies,False,grav_period_baseline,memory,12.0,12.0,0,12.0
+20261117-124146-ea33,1,flies,False,vert_peaks_baseline,memory,12.0,12.0,14,2.0
+20261117-124146-ea33,1,flies,False,vert_period_baseline,memory,12.0,12.0,13,1.0
+20261117-124146-ea33,2,flies,False,gyro_peaks_baseline,memory,10.0,10.0,24,14.0
+20261117-124146-ea33,2,flies,False,gyro_period_baseline,memory,10.0,10.0,33,23.0
+20261117-124146-ea33,2,flies,False,uacc_peaks_baseline,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,2,flies,False,uacc_period_baseline,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,2,flies,False,grav_peaks_baseline,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,2,flies,False,grav_period_baseline,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,2,flies,False,vert_peaks_baseline,memory,10.0,10.0,14,4.0
+20261117-124146-ea33,2,flies,False,vert_period_baseline,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,3,flies,False,gyro_peaks_baseline,memory,8.0,8.0,21,13.0
+20261117-124146-ea33,3,flies,False,gyro_period_baseline,memory,8.0,8.0,20,12.0
+20261117-124146-ea33,3,flies,False,uacc_peaks_baseline,memory,8.0,8.0,20,12.0
+20261117-124146-ea33,3,flies,False,uacc_period_baseline,memory,8.0,8.0,21,13.0
+20261117-124146-ea33,3,flies,False,grav_peaks_baseline,memory,8.0,8.0,11,3.0
+20261117-124146-ea33,3,flies,False,grav_period_baseline,memory,8.0,8.0,12,4.0
+20261117-124146-ea33,3,flies,False,vert_peaks_baseline,memory,8.0,8.0,23,15.0
+20261117-124146-ea33,3,flies,False,vert_period_baseline,memory,8.0,8.0,22,14.0
+20261117-124146-ea33,4,incline press,False,gyro_peaks_baseline,memory,8.0,8.0,13,5.0
+20261117-124146-ea33,4,incline press,False,gyro_period_baseline,memory,8.0,8.0,14,6.0
+20261117-124146-ea33,4,incline press,False,uacc_peaks_baseline,memory,8.0,8.0,14,6.0
+20261117-124146-ea33,4,incline press,False,uacc_period_baseline,memory,8.0,8.0,14,6.0
+20261117-124146-ea33,4,incline press,False,grav_peaks_baseline,memory,8.0,8.0,7,1.0
+20261117-124146-ea33,4,incline press,False,grav_period_baseline,memory,8.0,8.0,8,0.0
+20261117-124146-ea33,4,incline press,False,vert_peaks_baseline,memory,8.0,8.0,14,6.0
+20261117-124146-ea33,4,incline press,False,vert_period_baseline,memory,8.0,8.0,14,6.0
+20261117-124146-ea33,5,incline press,False,gyro_peaks_baseline,memory,7.0,7.0,6,1.0
+20261117-124146-ea33,5,incline press,False,gyro_period_baseline,memory,7.0,7.0,7,0.0
+20261117-124146-ea33,5,incline press,False,uacc_peaks_baseline,memory,7.0,7.0,15,8.0
+20261117-124146-ea33,5,incline press,False,uacc_period_baseline,memory,7.0,7.0,16,9.0
+20261117-124146-ea33,5,incline press,False,grav_peaks_baseline,memory,7.0,7.0,7,0.0
+20261117-124146-ea33,5,incline press,False,grav_period_baseline,memory,7.0,7.0,8,1.0
+20261117-124146-ea33,5,incline press,False,vert_peaks_baseline,memory,7.0,7.0,15,8.0
+20261117-124146-ea33,5,incline press,False,vert_period_baseline,memory,7.0,7.0,16,9.0
+20261117-124146-ea33,6,smith flies,False,gyro_peaks_baseline,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,6,smith flies,False,gyro_period_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,6,smith flies,False,uacc_peaks_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,6,smith flies,False,uacc_period_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,6,smith flies,False,grav_peaks_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,6,smith flies,False,grav_period_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,6,smith flies,False,vert_peaks_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,6,smith flies,False,vert_period_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,7,smith flies,False,gyro_peaks_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,7,smith flies,False,gyro_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,7,smith flies,False,uacc_peaks_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,7,smith flies,False,uacc_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,7,smith flies,False,grav_peaks_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,7,smith flies,False,grav_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,7,smith flies,False,vert_peaks_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,7,smith flies,False,vert_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,8,smith flies,False,gyro_peaks_baseline,memory,10.0,12.0,15,3.0
+20261117-124146-ea33,8,smith flies,False,gyro_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,8,smith flies,False,uacc_peaks_baseline,memory,10.0,12.0,14,2.0
+20261117-124146-ea33,8,smith flies,False,uacc_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,8,smith flies,False,grav_peaks_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,8,smith flies,False,grav_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,8,smith flies,False,vert_peaks_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,8,smith flies,False,vert_period_baseline,memory,10.0,12.0,16,4.0
+20261117-124146-ea33,9,lateral raises,False,gyro_peaks_baseline,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,9,lateral raises,False,gyro_period_baseline,memory,10.0,10.0,13,3.0
+20261117-124146-ea33,9,lateral raises,False,uacc_peaks_baseline,memory,10.0,10.0,12,2.0
+20261117-124146-ea33,9,lateral raises,False,uacc_period_baseline,memory,10.0,10.0,13,3.0
+20261117-124146-ea33,9,lateral raises,False,grav_peaks_baseline,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,9,lateral raises,False,grav_period_baseline,memory,10.0,10.0,13,3.0
+20261117-124146-ea33,9,lateral raises,False,vert_peaks_baseline,memory,10.0,10.0,19,9.0
+20261117-124146-ea33,9,lateral raises,False,vert_period_baseline,memory,10.0,10.0,18,8.0
+20261117-124146-ea33,10,lateral raises,False,gyro_peaks_baseline,memory,10.0,10.0,10,0.0
+20261117-124146-ea33,10,lateral raises,False,gyro_period_baseline,memory,10.0,10.0,10,0.0
+20261117-124146-ea33,10,lateral raises,False,uacc_peaks_baseline,memory,10.0,10.0,9,1.0
+20261117-124146-ea33,10,lateral raises,False,uacc_period_baseline,memory,10.0,10.0,10,0.0
+20261117-124146-ea33,10,lateral raises,False,grav_peaks_baseline,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,10,lateral raises,False,grav_period_baseline,memory,10.0,10.0,0,10.0
+20261117-124146-ea33,10,lateral raises,False,vert_peaks_baseline,memory,10.0,10.0,14,4.0
+20261117-124146-ea33,10,lateral raises,False,vert_period_baseline,memory,10.0,10.0,13,3.0
+20261117-124146-ea33,11,lateral raises,False,gyro_peaks_baseline,memory,10.0,10.0,9,1.0
+20261117-124146-ea33,11,lateral raises,False,gyro_period_baseline,memory,10.0,10.0,7,3.0
+20261117-124146-ea33,11,lateral raises,False,uacc_peaks_baseline,memory,10.0,10.0,9,1.0
+20261117-124146-ea33,11,lateral raises,False,uacc_period_baseline,memory,10.0,10.0,7,3.0
+20261117-124146-ea33,11,lateral raises,False,grav_peaks_baseline,memory,10.0,10.0,8,2.0
+20261117-124146-ea33,11,lateral raises,False,grav_period_baseline,memory,10.0,10.0,7,3.0
+20261117-124146-ea33,11,lateral raises,False,vert_peaks_baseline,memory,10.0,10.0,14,4.0
+20261117-124146-ea33,11,lateral raises,False,vert_period_baseline,memory,10.0,10.0,11,1.0
+20261117-124146-ea33,12,front delts,False,gyro_peaks_baseline,memory,12.0,12.0,15,3.0
+20261117-124146-ea33,12,front delts,False,gyro_period_baseline,memory,12.0,12.0,17,5.0
+20261117-124146-ea33,12,front delts,False,uacc_peaks_baseline,memory,12.0,12.0,16,4.0
+20261117-124146-ea33,12,front delts,False,uacc_period_baseline,memory,12.0,12.0,17,5.0
+20261117-124146-ea33,12,front delts,False,grav_peaks_baseline,memory,12.0,12.0,14,2.0
+20261117-124146-ea33,12,front delts,False,grav_period_baseline,memory,12.0,12.0,16,4.0
+20261117-124146-ea33,12,front delts,False,vert_peaks_baseline,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,12,front delts,False,vert_period_baseline,memory,12.0,12.0,9,3.0
+20261117-124146-ea33,13,front delts,False,gyro_peaks_baseline,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,13,front delts,False,gyro_period_baseline,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,13,front delts,False,uacc_peaks_baseline,memory,12.0,12.0,11,1.0
+20261117-124146-ea33,13,front delts,False,uacc_period_baseline,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,13,front delts,False,grav_peaks_baseline,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,13,front delts,False,grav_period_baseline,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,13,front delts,False,vert_peaks_baseline,memory,12.0,12.0,12,0.0
+20261117-124146-ea33,13,front delts,False,vert_period_baseline,memory,12.0,12.0,12,0.0
