@@ -7,6 +7,13 @@ Reference docs: see @.claude/rules/docs.md
 ## What a unit is
 One Swift file in core/, adapters/ or addons/ = one unit = one spec at
 docs/specs/<Module>/<Name>.md. The spec name must match the file name.
+<Module> is a sub-folder of the Swift package inside core/, adapters/ or
+addons/ (Models means .../Sources/<Package>/Models/). The spec names the
+exact file path.
+
+tools/ holds standalone tools such as the step 0 Recorder (decision 0005).
+They are exempt from the spec lifecycle, use nothing from core/ or
+adapters/, and nothing outside tools/ imports them.
 
 ## Lifecycle for every unit
 1. Explore. The user runs experiments in ml/experiments. You answer
@@ -20,7 +27,8 @@ docs/specs/<Module>/<Name>.md. The spec name must match the file name.
 4. Implement. Tests first, from the spec's examples. Then the smallest code
    that passes. Nothing the spec doesn't ask for: no extra parameters,
    options, logging or helpers.
-5. Verify. Run the tests, then hand off to the code-reviewer agent.
+5. Verify. Run the tests, then hand off to the code-reviewer agent and save
+   its findings (see Keep a record).
 6. Explain-back. The user explains the code to you. Ask questions until
    every line is covered. The unit is done only when the user says so.
 
@@ -33,9 +41,37 @@ docs/specs/<Module>/<Name>.md. The spec name must match the file name.
   record in docs/decisions/. Ask the user before writing one.
 - Plain English. Short answers.
 
+## Keep a record
+- Agents can't write files. After a spec-reviewer or code-reviewer run, you
+  save its full reply to docs/notes/YYYY-MM-DD-<spec-review|code-review>-<unit>.md,
+  e.g. 2026-11-09-spec-review-sample.md. Dated, never overwritten.
+- After a docs-sync run, save its findings to docs/notes/docs-sync.md
+  (overwritten each run).
+- "The newest note" means the newest YYYY-MM-DD note that is not a review
+  file. Review files, docs-sync.md and parked.md never count.
+- docs/notes/parked.md is the one parked list: open items that don't block
+  recording or the benchmark. Work only on what isn't parked.
+- Before you finish a session, save a short summary to memory: what was
+  done, what was decided, what is still open. Add a pointer in MEMORY.md.
+- At session start, read MEMORY.md and the newest note.
+
+## Docs sync
+When the docs_sync hook lists changed docs, at session start or before
+you finish a turn:
+1. Use the docs-sync agent on the listed files.
+2. Apply only its safe fixes. This is the one exception to working on one
+   unit at a time.
+3. Ask the user every question it raises (at most 5 per run, only
+   contradictions and blockers). Never edit approved specs.
+4. Add unanswered questions and its "for the parked list" lines to
+   docs/notes/parked.md, the one parked list. Don't add them to dated notes.
+5. Run `python3 .claude/hooks/docs_sync.py mark-synced`.
+
 ## Enforced by hooks (.claude/hooks/)
 - require_approved_spec: no Swift in Sources/ or Tests/ without an
   approved spec.
 - check_core_imports: core/ imports only Foundation (plus test frameworks).
 - protect_specs: approved specs can't be edited, and only the user approves.
 - guard_shell_writes: blocks shell commands that write to specs or code.
+- docs_sync: at session start and before you finish a turn, lists docs and
+  rules changed since the last sync.

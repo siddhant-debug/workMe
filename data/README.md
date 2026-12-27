@@ -1,4 +1,10 @@
 # Data
 
 - raw and labeled = full recorded sessions (gitignored, too large).
+- Sessions transferred from the iPhone land in raw/, one folder per session (header.json, samples.csv.z, sets.csv, diagnostics.log, activity.csv, headphones.csv; older sessions have samples.csv and may lack the last three). headphones.csv (decision 0011, build 8 or later) holds AirPods head motion recorded on the watch, header only if no AirPods were available (so far header only in every build 8 session, even with AirPods connected: docs/notes/2026-11-17-why-no-viable-result.md, section 8.5); its `timestamp` is meant to be the same Core Motion clock as samples.csv (to be confirmed on the first device test, 0011). sets.csv: sessions recorded with build 6 or later hold the set start and end times marked on the watch with a pinch, exercise and reps empty (decision 0010); older sessions are header-only until labelled on the Mac (decision 0006). `ml/experiments/mark_sets.py` fills exercise and reps from plan.txt into `data/labeled/<session>/sets.csv`. samples.csv.z is raw deflate: read it with `read_samples` in ml/experiments/load_session.py (decision 0007).
 - fixtures = small curated sessions committed and used by replay tests.
+- external = public datasets (e.g. MM-Fit) used only by ml/experiments (decision 0009). Gitignored except external/README.md, which lists each source and its license. Each dataset folder has its own README (e.g. external/mmfit/README.md); results go in a sibling folder (e.g. external/mmfit-results/).
+
+After labelling with `ml/experiments/segment_session.py` (decision 0008), `data/labeled/<session>/` holds `plan.txt`, `segments.csv` and `label_plot.png`; with `--write` also `sets.csv` and `exercise_blocks.csv`.
+
+Labelled folders may also hold scratch output from ml/experiments, which is not data: `boundaries.csv` (label_session.py), `marks_plot.png` (mark_sets.py), `reps.csv` and `reps_plot_*.png` (count_reps.py). The labels themselves are `plan.txt`, `sets.csv` and `truth.csv` (`setIndex,reps`, reps written down right after each set, .claude/plans/rep-truth.md). Exercise names in plan.txt come from `ml/experiments/exercises.csv`.

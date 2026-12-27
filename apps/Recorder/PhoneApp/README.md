@@ -1,4 +1,1 @@
-Purpose: Recorder PhoneApp UI shell.
-Belongs: views and app wiring only.
-Never: detection, counting or sensor logic.
-Dependencies: core + adapters; addons optional.
+Placeholder, no code. The Recorder's iPhone app is in `tools/recorder` (decision 0005).
