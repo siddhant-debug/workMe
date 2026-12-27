@@ -1,0 +1,119 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/db/database.dart';
+import 'package:tracker/state/providers.dart';
+import 'package:tracker/theme/tokens.dart';
+import 'package:tracker/ui/plans_view.dart';
+import 'package:tracker/ui/today_view.dart';
+
+void main() {
+  late AppDatabase db;
+  late int upper;
+  late int lower;
+
+  // Wednesday 16 Dec 2026.
+  final now = DateTime(2026, 12, 16, 18);
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.seedCatalogueIfEmpty();
+    final ex = (await db.catalogue()).first.id;
+    upper = await db.createPlan('Upper', [ex]);
+    lower = await db.createPlan('Lower', [ex]);
+  });
+  tearDown(() => db.close());
+
+  Future<void> session(int plan, DateTime at) async {
+    final w = await db.startWorkout(plan, at);
+    await db.logSet(w, (await db.catalogue()).first.id, 40, 10, at);
+  }
+
+  Future<void> settle(WidgetTester t) async {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> pump(WidgetTester t, Widget home) async {
+    t.view.physicalSize = const Size(1200, 4000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWith((ref) => db),
+          clockProvider.overrideWithValue(() => now),
+          timersEnabledProvider.overrideWithValue(false),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: Scaffold(body: home)),
+      ),
+    );
+    await settle(t);
+  }
+
+  String title(WidgetTester t) =>
+      t.widget<Text>(find.byKey(const Key('today-title'))).data!;
+
+  testWidgets('Today follows the active split, repeats included', (t) async {
+    await t.runAsync(() async {
+      await db.saveSplit(name: 'UL', days: [upper, lower, upper, lower]);
+      await session(upper, DateTime(2026, 12, 13, 9));
+      await session(lower, DateTime(2026, 12, 14, 9));
+      await session(upper, DateTime(2026, 12, 15, 9));
+    });
+    await pump(t, TodayView(onStart: () {}));
+    expect(title(t), 'Lower');
+    expect(find.text('UL'), findsOneWidget);
+    // The fourth day is marked as today.
+    expect(find.byKey(const Key('split-day-3-current')), findsOneWidget);
+  });
+
+  testWidgets('a rest day is shown and the next plan can still be started', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      await db.saveSplit(name: 'UL', days: [upper, null, lower]);
+      await session(upper, DateTime(2026, 12, 15, 9));
+    });
+    await pump(t, TodayView(onStart: () {}));
+    expect(title(t), 'Rest day');
+    expect(find.text('Next: Lower'), findsOneWidget);
+    expect(find.text('Start Lower anyway'), findsOneWidget);
+    expect(find.byKey(const Key('rest-marker')), findsOneWidget);
+    expect(find.text('TARGETS TO BEAT'), findsNothing);
+  });
+
+  testWidgets('a split is built with a rest day and followed', (t) async {
+    await pump(t, const PlansView());
+    await t.tap(find.text('New split'));
+    await settle(t);
+    // Without a name or a plan day it says what is missing.
+    await t.tap(find.text('Save split'));
+    await t.pump();
+    expect(find.text('Give the split a name.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('splitName')), 'UL');
+    await t.tap(find.text('Save split'));
+    await t.pump();
+    expect(find.text('Add at least one plan day.'), findsOneWidget);
+    for (final key in ['add-day-$upper', 'add-rest', 'add-day-$lower']) {
+      await t.tap(find.byKey(Key(key)));
+      await t.pump();
+    }
+    await t.tap(find.byKey(const Key('remove-day-1')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('add-rest')));
+    await t.pump();
+    await t.tap(find.text('Save split'));
+    await settle(t);
+    expect(find.text('Upper → Lower → Rest'), findsOneWidget);
+    expect(find.text('Following'), findsOneWidget);
+    final saved = await t.runAsync(() async {
+      final s = await db.activeSplit();
+      return db.daysOfSplit(s!.id);
+    });
+    expect(saved, [upper, lower, null]);
+  });
+}

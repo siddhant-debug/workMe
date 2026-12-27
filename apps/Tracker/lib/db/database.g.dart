@@ -2107,6 +2107,523 @@ class ExerciseNotesCompanion extends UpdateCompanion<ExerciseNote> {
   }
 }
 
+class $SplitsTable extends Splits with TableInfo<$SplitsTable, Split> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SplitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, isActive];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'splits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Split> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Split map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Split(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+    );
+  }
+
+  @override
+  $SplitsTable createAlias(String alias) {
+    return $SplitsTable(attachedDatabase, alias);
+  }
+}
+
+class Split extends DataClass implements Insertable<Split> {
+  final int id;
+  final String name;
+  final bool isActive;
+  const Split({required this.id, required this.name, required this.isActive});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['is_active'] = Variable<bool>(isActive);
+    return map;
+  }
+
+  SplitsCompanion toCompanion(bool nullToAbsent) {
+    return SplitsCompanion(
+      id: Value(id),
+      name: Value(name),
+      isActive: Value(isActive),
+    );
+  }
+
+  factory Split.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Split(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'isActive': serializer.toJson<bool>(isActive),
+    };
+  }
+
+  Split copyWith({int? id, String? name, bool? isActive}) => Split(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    isActive: isActive ?? this.isActive,
+  );
+  Split copyWithCompanion(SplitsCompanion data) {
+    return Split(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Split(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('isActive: $isActive')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, isActive);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Split &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.isActive == this.isActive);
+}
+
+class SplitsCompanion extends UpdateCompanion<Split> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<bool> isActive;
+  const SplitsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.isActive = const Value.absent(),
+  });
+  SplitsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.isActive = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<Split> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<bool>? isActive,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (isActive != null) 'is_active': isActive,
+    });
+  }
+
+  SplitsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<bool>? isActive,
+  }) {
+    return SplitsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      isActive: isActive ?? this.isActive,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SplitsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('isActive: $isActive')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SplitDaysTable extends SplitDays
+    with TableInfo<$SplitDaysTable, SplitDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SplitDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _splitIdMeta = const VerificationMeta(
+    'splitId',
+  );
+  @override
+  late final GeneratedColumn<int> splitId = GeneratedColumn<int>(
+    'split_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES splits (id)',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _planIdMeta = const VerificationMeta('planId');
+  @override
+  late final GeneratedColumn<int> planId = GeneratedColumn<int>(
+    'plan_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES day_plans (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [splitId, position, planId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'split_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SplitDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('split_id')) {
+      context.handle(
+        _splitIdMeta,
+        splitId.isAcceptableOrUnknown(data['split_id']!, _splitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_splitIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('plan_id')) {
+      context.handle(
+        _planIdMeta,
+        planId.isAcceptableOrUnknown(data['plan_id']!, _planIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {splitId, position};
+  @override
+  SplitDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SplitDay(
+      splitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}split_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      planId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}plan_id'],
+      ),
+    );
+  }
+
+  @override
+  $SplitDaysTable createAlias(String alias) {
+    return $SplitDaysTable(attachedDatabase, alias);
+  }
+}
+
+class SplitDay extends DataClass implements Insertable<SplitDay> {
+  final int splitId;
+  final int position;
+
+  /// Null for a rest day.
+  final int? planId;
+  const SplitDay({required this.splitId, required this.position, this.planId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['split_id'] = Variable<int>(splitId);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || planId != null) {
+      map['plan_id'] = Variable<int>(planId);
+    }
+    return map;
+  }
+
+  SplitDaysCompanion toCompanion(bool nullToAbsent) {
+    return SplitDaysCompanion(
+      splitId: Value(splitId),
+      position: Value(position),
+      planId: planId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(planId),
+    );
+  }
+
+  factory SplitDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SplitDay(
+      splitId: serializer.fromJson<int>(json['splitId']),
+      position: serializer.fromJson<int>(json['position']),
+      planId: serializer.fromJson<int?>(json['planId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'splitId': serializer.toJson<int>(splitId),
+      'position': serializer.toJson<int>(position),
+      'planId': serializer.toJson<int?>(planId),
+    };
+  }
+
+  SplitDay copyWith({
+    int? splitId,
+    int? position,
+    Value<int?> planId = const Value.absent(),
+  }) => SplitDay(
+    splitId: splitId ?? this.splitId,
+    position: position ?? this.position,
+    planId: planId.present ? planId.value : this.planId,
+  );
+  SplitDay copyWithCompanion(SplitDaysCompanion data) {
+    return SplitDay(
+      splitId: data.splitId.present ? data.splitId.value : this.splitId,
+      position: data.position.present ? data.position.value : this.position,
+      planId: data.planId.present ? data.planId.value : this.planId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SplitDay(')
+          ..write('splitId: $splitId, ')
+          ..write('position: $position, ')
+          ..write('planId: $planId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(splitId, position, planId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SplitDay &&
+          other.splitId == this.splitId &&
+          other.position == this.position &&
+          other.planId == this.planId);
+}
+
+class SplitDaysCompanion extends UpdateCompanion<SplitDay> {
+  final Value<int> splitId;
+  final Value<int> position;
+  final Value<int?> planId;
+  final Value<int> rowid;
+  const SplitDaysCompanion({
+    this.splitId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.planId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SplitDaysCompanion.insert({
+    required int splitId,
+    required int position,
+    this.planId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : splitId = Value(splitId),
+       position = Value(position);
+  static Insertable<SplitDay> custom({
+    Expression<int>? splitId,
+    Expression<int>? position,
+    Expression<int>? planId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (splitId != null) 'split_id': splitId,
+      if (position != null) 'position': position,
+      if (planId != null) 'plan_id': planId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SplitDaysCompanion copyWith({
+    Value<int>? splitId,
+    Value<int>? position,
+    Value<int?>? planId,
+    Value<int>? rowid,
+  }) {
+    return SplitDaysCompanion(
+      splitId: splitId ?? this.splitId,
+      position: position ?? this.position,
+      planId: planId ?? this.planId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (splitId.present) {
+      map['split_id'] = Variable<int>(splitId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (planId.present) {
+      map['plan_id'] = Variable<int>(planId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SplitDaysCompanion(')
+          ..write('splitId: $splitId, ')
+          ..write('position: $position, ')
+          ..write('planId: $planId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2119,6 +2636,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $WorkoutsTable workouts = $WorkoutsTable(this);
   late final $SetEntriesTable setEntries = $SetEntriesTable(this);
   late final $ExerciseNotesTable exerciseNotes = $ExerciseNotesTable(this);
+  late final $SplitsTable splits = $SplitsTable(this);
+  late final $SplitDaysTable splitDays = $SplitDaysTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2131,6 +2650,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workouts,
     setEntries,
     exerciseNotes,
+    splits,
+    splitDays,
   ];
 }
 
@@ -2868,6 +3389,24 @@ final class $$DayPlansTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SplitDaysTable, List<SplitDay>>
+  _splitDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.splitDays,
+    aliasName: 'day_plans__id__split_days__plan_id',
+  );
+
+  $$SplitDaysTableProcessedTableManager get splitDaysRefs {
+    final manager = $$SplitDaysTableTableManager(
+      $_db,
+      $_db.splitDays,
+    ).filter((f) => f.planId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_splitDaysRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$DayPlansTableFilterComposer
@@ -2930,6 +3469,31 @@ class $$DayPlansTableFilterComposer
           }) => $$WorkoutsTableFilterComposer(
             $db: $db,
             $table: $db.workouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> splitDaysRefs(
+    Expression<bool> Function($$SplitDaysTableFilterComposer f) f,
+  ) {
+    final $$SplitDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.splitDays,
+      getReferencedColumn: (t) => t.planId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.splitDays,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3024,6 +3588,31 @@ class $$DayPlansTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> splitDaysRefs<T extends Object>(
+    Expression<T> Function($$SplitDaysTableAnnotationComposer a) f,
+  ) {
+    final $$SplitDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.splitDays,
+      getReferencedColumn: (t) => t.planId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.splitDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$DayPlansTableTableManager
@@ -3039,7 +3628,11 @@ class $$DayPlansTableTableManager
           $$DayPlansTableUpdateCompanionBuilder,
           (DayPlan, $$DayPlansTableReferences),
           DayPlan,
-          PrefetchHooks Function({bool dayPlanExercisesRefs, bool workoutsRefs})
+          PrefetchHooks Function({
+            bool dayPlanExercisesRefs,
+            bool workoutsRefs,
+            bool splitDaysRefs,
+          })
         > {
   $$DayPlansTableTableManager(_$AppDatabase db, $DayPlansTable table)
     : super(
@@ -3069,12 +3662,17 @@ class $$DayPlansTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({dayPlanExercisesRefs = false, workoutsRefs = false}) {
+              ({
+                dayPlanExercisesRefs = false,
+                workoutsRefs = false,
+                splitDaysRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (dayPlanExercisesRefs) db.dayPlanExercises,
                     if (workoutsRefs) db.workouts,
+                    if (splitDaysRefs) db.splitDays,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -3119,6 +3717,26 @@ class $$DayPlansTableTableManager
                           referencedColumn: 'plan_id',
                           typedResults: items,
                         ),
+                      if (splitDaysRefs)
+                        await $_getPrefetchedDataByColumns<
+                          DayPlan,
+                          $DayPlansTable,
+                          SplitDay,
+                          $SplitDaysTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$DayPlansTableReferences
+                              ._splitDaysRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$DayPlansTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).splitDaysRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'plan_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -3139,7 +3757,11 @@ typedef $$DayPlansTableProcessedTableManager =
       $$DayPlansTableUpdateCompanionBuilder,
       (DayPlan, $$DayPlansTableReferences),
       DayPlan,
-      PrefetchHooks Function({bool dayPlanExercisesRefs, bool workoutsRefs})
+      PrefetchHooks Function({
+        bool dayPlanExercisesRefs,
+        bool workoutsRefs,
+        bool splitDaysRefs,
+      })
     >;
 typedef $$DayPlanExercisesTableCreateCompanionBuilder =
     DayPlanExercisesCompanion Function({
@@ -4587,6 +5209,621 @@ typedef $$ExerciseNotesTableProcessedTableManager =
       ExerciseNote,
       PrefetchHooks Function({bool exerciseId})
     >;
+typedef $$SplitsTableCreateCompanionBuilder =
+    SplitsCompanion Function({
+      Value<int> id,
+      required String name,
+      Value<bool> isActive,
+    });
+typedef $$SplitsTableUpdateCompanionBuilder =
+    SplitsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<bool> isActive,
+    });
+
+final class $$SplitsTableReferences
+    extends BaseReferences<_$AppDatabase, $SplitsTable, Split> {
+  $$SplitsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$SplitDaysTable, List<SplitDay>>
+  _splitDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.splitDays,
+    aliasName: 'splits__id__split_days__split_id',
+  );
+
+  $$SplitDaysTableProcessedTableManager get splitDaysRefs {
+    final manager = $$SplitDaysTableTableManager(
+      $_db,
+      $_db.splitDays,
+    ).filter((f) => f.splitId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_splitDaysRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SplitsTableFilterComposer
+    extends Composer<_$AppDatabase, $SplitsTable> {
+  $$SplitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> splitDaysRefs(
+    Expression<bool> Function($$SplitDaysTableFilterComposer f) f,
+  ) {
+    final $$SplitDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.splitDays,
+      getReferencedColumn: (t) => t.splitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.splitDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SplitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SplitsTable> {
+  $$SplitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SplitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SplitsTable> {
+  $$SplitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  Expression<T> splitDaysRefs<T extends Object>(
+    Expression<T> Function($$SplitDaysTableAnnotationComposer a) f,
+  ) {
+    final $$SplitDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.splitDays,
+      getReferencedColumn: (t) => t.splitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.splitDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SplitsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SplitsTable,
+          Split,
+          $$SplitsTableFilterComposer,
+          $$SplitsTableOrderingComposer,
+          $$SplitsTableAnnotationComposer,
+          $$SplitsTableCreateCompanionBuilder,
+          $$SplitsTableUpdateCompanionBuilder,
+          (Split, $$SplitsTableReferences),
+          Split,
+          PrefetchHooks Function({bool splitDaysRefs})
+        > {
+  $$SplitsTableTableManager(_$AppDatabase db, $SplitsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SplitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SplitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SplitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+              }) => SplitsCompanion(id: id, name: name, isActive: isActive),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<bool> isActive = const Value.absent(),
+              }) => SplitsCompanion.insert(
+                id: id,
+                name: name,
+                isActive: isActive,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SplitsTable, Split>(table),
+                  $$SplitsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({splitDaysRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (splitDaysRefs) db.splitDays],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (splitDaysRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Split,
+                      $SplitsTable,
+                      SplitDay,
+                      $SplitDaysTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$SplitsTableReferences
+                          ._splitDaysRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$SplitsTableReferences(db, table, p0).splitDaysRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'split_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SplitsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SplitsTable,
+      Split,
+      $$SplitsTableFilterComposer,
+      $$SplitsTableOrderingComposer,
+      $$SplitsTableAnnotationComposer,
+      $$SplitsTableCreateCompanionBuilder,
+      $$SplitsTableUpdateCompanionBuilder,
+      (Split, $$SplitsTableReferences),
+      Split,
+      PrefetchHooks Function({bool splitDaysRefs})
+    >;
+typedef $$SplitDaysTableCreateCompanionBuilder =
+    SplitDaysCompanion Function({
+      required int splitId,
+      required int position,
+      Value<int?> planId,
+      Value<int> rowid,
+    });
+typedef $$SplitDaysTableUpdateCompanionBuilder =
+    SplitDaysCompanion Function({
+      Value<int> splitId,
+      Value<int> position,
+      Value<int?> planId,
+      Value<int> rowid,
+    });
+
+final class $$SplitDaysTableReferences
+    extends BaseReferences<_$AppDatabase, $SplitDaysTable, SplitDay> {
+  $$SplitDaysTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SplitsTable _splitIdTable(_$AppDatabase db) =>
+      db.splits.createAlias('split_days__split_id__splits__id');
+
+  $$SplitsTableProcessedTableManager get splitId {
+    final $_column = $_itemColumn<int>('split_id')!;
+
+    final manager = $$SplitsTableTableManager(
+      $_db,
+      $_db.splits,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_splitIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $DayPlansTable _planIdTable(_$AppDatabase db) =>
+      db.dayPlans.createAlias('split_days__plan_id__day_plans__id');
+
+  $$DayPlansTableProcessedTableManager? get planId {
+    final $_column = $_itemColumn<int>('plan_id');
+    if ($_column == null) return null;
+    final manager = $$DayPlansTableTableManager(
+      $_db,
+      $_db.dayPlans,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_planIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SplitDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $SplitDaysTable> {
+  $$SplitDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SplitsTableFilterComposer get splitId {
+    final $$SplitsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.splitId,
+      referencedTable: $db.splits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitsTableFilterComposer(
+            $db: $db,
+            $table: $db.splits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$DayPlansTableFilterComposer get planId {
+    final $$DayPlansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.planId,
+      referencedTable: $db.dayPlans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DayPlansTableFilterComposer(
+            $db: $db,
+            $table: $db.dayPlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SplitDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $SplitDaysTable> {
+  $$SplitDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SplitsTableOrderingComposer get splitId {
+    final $$SplitsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.splitId,
+      referencedTable: $db.splits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitsTableOrderingComposer(
+            $db: $db,
+            $table: $db.splits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$DayPlansTableOrderingComposer get planId {
+    final $$DayPlansTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.planId,
+      referencedTable: $db.dayPlans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DayPlansTableOrderingComposer(
+            $db: $db,
+            $table: $db.dayPlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SplitDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SplitDaysTable> {
+  $$SplitDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  $$SplitsTableAnnotationComposer get splitId {
+    final $$SplitsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.splitId,
+      referencedTable: $db.splits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SplitsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.splits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$DayPlansTableAnnotationComposer get planId {
+    final $$DayPlansTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.planId,
+      referencedTable: $db.dayPlans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DayPlansTableAnnotationComposer(
+            $db: $db,
+            $table: $db.dayPlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SplitDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SplitDaysTable,
+          SplitDay,
+          $$SplitDaysTableFilterComposer,
+          $$SplitDaysTableOrderingComposer,
+          $$SplitDaysTableAnnotationComposer,
+          $$SplitDaysTableCreateCompanionBuilder,
+          $$SplitDaysTableUpdateCompanionBuilder,
+          (SplitDay, $$SplitDaysTableReferences),
+          SplitDay,
+          PrefetchHooks Function({bool splitId, bool planId})
+        > {
+  $$SplitDaysTableTableManager(_$AppDatabase db, $SplitDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SplitDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SplitDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SplitDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> splitId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int?> planId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SplitDaysCompanion(
+                splitId: splitId,
+                position: position,
+                planId: planId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int splitId,
+                required int position,
+                Value<int?> planId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SplitDaysCompanion.insert(
+                splitId: splitId,
+                position: position,
+                planId: planId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SplitDaysTable, SplitDay>(table),
+                  $$SplitDaysTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({splitId = false, planId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (splitId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.splitId,
+                                referencedTable: $$SplitDaysTableReferences
+                                    ._splitIdTable(db),
+                                referencedColumn: $$SplitDaysTableReferences
+                                    ._splitIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+                    if (planId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.planId,
+                                referencedTable: $$SplitDaysTableReferences
+                                    ._planIdTable(db),
+                                referencedColumn: $$SplitDaysTableReferences
+                                    ._planIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SplitDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SplitDaysTable,
+      SplitDay,
+      $$SplitDaysTableFilterComposer,
+      $$SplitDaysTableOrderingComposer,
+      $$SplitDaysTableAnnotationComposer,
+      $$SplitDaysTableCreateCompanionBuilder,
+      $$SplitDaysTableUpdateCompanionBuilder,
+      (SplitDay, $$SplitDaysTableReferences),
+      SplitDay,
+      PrefetchHooks Function({bool splitId, bool planId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4605,4 +5842,8 @@ class $AppDatabaseManager {
       $$SetEntriesTableTableManager(_db, _db.setEntries);
   $$ExerciseNotesTableTableManager get exerciseNotes =>
       $$ExerciseNotesTableTableManager(_db, _db.exerciseNotes);
+  $$SplitsTableTableManager get splits =>
+      $$SplitsTableTableManager(_db, _db.splits);
+  $$SplitDaysTableTableManager get splitDays =>
+      $$SplitDaysTableTableManager(_db, _db.splitDays);
 }

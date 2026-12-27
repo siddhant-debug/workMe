@@ -133,6 +133,10 @@ class TodayView extends ConsumerWidget {
                   letter: _letters[i],
                   trained: s.daysTrained.contains(i + 1),
                   isToday: now.weekday == i + 1,
+                  rest:
+                      now.weekday == i + 1 &&
+                      (s.split?.rest ?? false) &&
+                      !s.split!.trainedToday,
                 ),
             ],
           ),
@@ -239,13 +243,32 @@ class TodayView extends ConsumerWidget {
                     backgroundColor: Tokens.red,
                     foregroundColor: Colors.white,
                   ),
-                  label: const Text(
-                    'Start workout',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  label: Text(
+                    s.split?.rest ?? false
+                        ? 'Start ${s.next!.plan.name} anyway'
+                        : 'Start workout',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (s.next == null)
+                if (s.split != null) _SplitStrip(split: s.split!),
+                if (s.split?.rest ?? false) ...[
+                  Text(
+                    s.split!.trainedToday ? 'Rest comes next' : 'Rest day',
+                    key: const Key('today-title'),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    'Next: ${s.next!.plan.name}',
+                    style: const TextStyle(color: Tokens.muted),
+                  ),
+                ] else if (s.next == null)
                   const Text(
                     'No plans yet',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
@@ -256,6 +279,7 @@ class TodayView extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           s.next!.plan.name,
+                          key: const Key('today-title'),
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
@@ -417,16 +441,79 @@ class _StreakPill extends StatelessWidget {
   }
 }
 
+/// The active split's name and its days, today's one marked.
+class _SplitStrip extends StatelessWidget {
+  const _SplitStrip({required this.split});
+
+  final TodaySplit split;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            split.name,
+            style: const TextStyle(fontSize: 12, color: Tokens.muted),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < split.days.length; i++)
+                Container(
+                  key: Key(
+                    'split-day-$i${i == split.current ? '-current' : ''}',
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: i == split.current
+                        ? Tokens.green.withValues(alpha: 0.22)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: i == split.current
+                          ? Tokens.green
+                          : Tokens.glassBorder,
+                    ),
+                  ),
+                  child: Text(
+                    split.days[i] ?? 'Rest',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: split.days[i] == null ? Tokens.muted : Tokens.soft,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Day extends StatelessWidget {
   const _Day({
     required this.letter,
     required this.trained,
     required this.isToday,
+    required this.rest,
   });
 
   final String letter;
   final bool trained;
   final bool isToday;
+
+  /// Today is a rest day of the split.
+  final bool rest;
 
   @override
   Widget build(BuildContext context) {
@@ -454,6 +541,13 @@ class _Day extends StatelessWidget {
           ),
           child: trained
               ? const Icon(Icons.check, size: 18, color: Tokens.text)
+              : rest
+              ? const Icon(
+                  Icons.bedtime_outlined,
+                  key: Key('rest-marker'),
+                  size: 18,
+                  color: Tokens.muted,
+                )
               : isToday
               ? const Center(
                   child: Icon(Icons.circle, size: 8, color: Tokens.coral),

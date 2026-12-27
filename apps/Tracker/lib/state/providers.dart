@@ -5,6 +5,7 @@ import '../data/file_tools.dart';
 import '../db/connection.dart';
 import '../db/database.dart';
 import '../logic/backup.dart';
+import '../logic/split.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 
@@ -184,7 +185,36 @@ typedef TodayRow = ({
 });
 typedef TodayPlan = ({DayPlan plan, List<TodayRow> rows});
 
+/// The active split as Today shows it. [days] are plan names, null for rest.
+typedef TodaySplit = ({
+  String name,
+  List<String?> days,
+  int current,
+  bool rest,
+  bool trainedToday,
+});
+
+typedef SplitSummary = ({
+  Split split,
+  List<int?> days, // plan ids, null for rest
+  List<String?> names, // plan names, null for rest
+});
+
+final splitsProvider = FutureProvider.autoDispose<List<SplitSummary>>((
+  ref,
+) async {
+  final db = await ref.watch(databaseProvider.future);
+  final names = {for (final p in await db.allDayPlans()) p.id: p.name};
+  final out = <SplitSummary>[];
+  for (final s in await db.allSplits()) {
+    final days = await db.daysOfSplit(s.id);
+    out.add((split: s, days: days, names: [for (final d in days) names[d]]));
+  }
+  return out;
+});
+
 typedef TodayStats = ({
+  TodaySplit? split, // null when no split is active or it has no plan day
   Set<int> daysTrained, // weekday numbers, Monday = 1
   int sessionsThisWeek,
   double volume, // kg lifted this week
@@ -201,17 +231,37 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
   final thisWeek = dates.where((d) => !d.isBefore(start)).toList();
   final sets = await db.setsSince(start);
 
-  // No fixed routine: suggest the plan trained longest ago. A plan never
-  // trained comes first.
+  // The active split decides. With none, suggest the plan trained longest
+  // ago, a plan never trained first.
   TodayPlan? next;
+  TodaySplit? split;
   final plans = await db.allDayPlans();
   if (plans.isNotEmpty) {
+    DayPlan? fromSplit;
+    final active = await db.activeSplit();
+    if (active != null) {
+      final days = await db.daysOfSplit(active.id);
+      final at = nextInSplit(days, await db.planSessions(), now);
+      if (at != null) {
+        fromSplit = plans.firstWhere((p) => p.id == days[at.upNext]);
+        final names = {for (final p in plans) p.id: p.name};
+        split = (
+          name: active.name,
+          days: [for (final d in days) names[d]],
+          current: at.current,
+          rest: at.rest,
+          trainedToday: at.trainedToday,
+        );
+      }
+    }
     final trained = await db.lastTrainedByPlan();
     final epoch = DateTime.fromMillisecondsSinceEpoch(0);
-    final pick = plans.reduce(
-      (a, b) =>
-          (trained[b.id] ?? epoch).isBefore(trained[a.id] ?? epoch) ? b : a,
-    );
+    final pick =
+        fromSplit ??
+        plans.reduce(
+          (a, b) =>
+              (trained[b.id] ?? epoch).isBefore(trained[a.id] ?? epoch) ? b : a,
+        );
     final rows = <TodayRow>[];
     for (final e in await db.exercisesOfPlan(pick.id)) {
       final last = await db.lastSessionSetsBefore(e.id, now);
@@ -226,6 +276,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
   }
 
   return (
+    split: split,
     daysTrained: thisWeek.map((d) => d.weekday).toSet(),
     sessionsThisWeek: thisWeek.length,
     volume: volumeKg(sets),

@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 
 import '../data/exercise_catalogue.dart';
 import '../data/muscles.dart';
+import '../logic/split.dart';
 import '../logic/suggestion.dart';
 
 part 'database.g.dart';
@@ -56,6 +57,24 @@ class DayPlanExercises extends Table {
   Set<Column> get primaryKey => {planId, exerciseId};
 }
 
+/// A main plan: a repeating list of days. At most one is active.
+class Splits extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(false))();
+}
+
+class SplitDays extends Table {
+  IntColumn get splitId => integer().references(Splits, #id)();
+  IntColumn get position => integer()();
+
+  /// Null for a rest day.
+  IntColumn get planId => integer().nullable().references(DayPlans, #id)();
+
+  @override
+  Set<Column> get primaryKey => {splitId, position};
+}
+
 class Workouts extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get planId => integer().nullable().references(DayPlans, #id)();
@@ -101,13 +120,15 @@ typedef RestoreSummary = ({int plans, int sessions, int sets});
     Workouts,
     SetEntries,
     ExerciseNotes,
+    Splits,
+    SplitDays,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -120,6 +141,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         await m.createTable(exerciseNotes);
+      }
+      if (from < 4) {
+        await m.createTable(splits);
+        await m.createTable(splitDays);
       }
     },
   );
@@ -277,6 +302,8 @@ class AppDatabase extends _$AppDatabase {
           workouts,
           setEntries,
           exerciseNotes,
+          splits,
+          splitDays,
         ];
         await transaction(() async {
           for (final t in tables.reversed) {
@@ -357,8 +384,82 @@ class AppDatabase extends _$AppDatabase {
     await (delete(
       dayPlanExercises,
     )..where((p) => p.planId.equals(planId))).go();
+    await (delete(splitDays)..where((d) => d.planId.equals(planId))).go();
     await (delete(dayPlans)..where((p) => p.id.equals(planId))).go();
   });
+
+  Future<List<Split>> allSplits() =>
+      (select(splits)..orderBy([(s) => OrderingTerm.asc(s.id)])).get();
+
+  Future<Split?> activeSplit() =>
+      (select(splits)..where((s) => s.isActive.equals(true))).getSingleOrNull();
+
+  /// The days of a split in order: a plan id, or null for rest.
+  Future<List<int?>> daysOfSplit(int splitId) async {
+    final rows =
+        await (select(splitDays)
+              ..where((d) => d.splitId.equals(splitId))
+              ..orderBy([(d) => OrderingTerm.asc(d.position)]))
+            .get();
+    return [for (final r in rows) r.planId];
+  }
+
+  /// Creates a split, or replaces the one with [id]. A new split becomes the
+  /// active one when none is.
+  Future<int> saveSplit({
+    int? id,
+    required String name,
+    required List<int?> days,
+  }) => transaction(() async {
+    final int splitId;
+    if (id == null) {
+      final active = await activeSplit();
+      splitId = await into(splits).insert(
+        SplitsCompanion.insert(name: name, isActive: Value(active == null)),
+      );
+    } else {
+      splitId = id;
+      await (update(splits)..where((s) => s.id.equals(id))).write(
+        SplitsCompanion(name: Value(name)),
+      );
+      await (delete(splitDays)..where((d) => d.splitId.equals(id))).go();
+    }
+    for (var i = 0; i < days.length; i++) {
+      await into(splitDays).insert(
+        SplitDaysCompanion.insert(
+          splitId: splitId,
+          position: i,
+          planId: Value(days[i]),
+        ),
+      );
+    }
+    return splitId;
+  });
+
+  Future<void> setActiveSplit(int id) => transaction(() async {
+    await update(splits).write(const SplitsCompanion(isActive: Value(false)));
+    await (update(splits)..where((s) => s.id.equals(id))).write(
+      const SplitsCompanion(isActive: Value(true)),
+    );
+  });
+
+  Future<void> deleteSplit(int id) => transaction(() async {
+    await (delete(splitDays)..where((d) => d.splitId.equals(id))).go();
+    await (delete(splits)..where((s) => s.id.equals(id))).go();
+  });
+
+  /// Every session done with a plan, oldest first.
+  Future<List<PlanSession>> planSessions() async {
+    final rows =
+        await (select(workouts)
+              ..where((w) => w.planId.isNotNull())
+              ..orderBy([
+                (w) => OrderingTerm.asc(w.startedAt),
+                (w) => OrderingTerm.asc(w.id),
+              ]))
+            .get();
+    return [for (final w in rows) (planId: w.planId!, date: w.startedAt)];
+  }
 
   Future<void> _insertPlanExercises(int planId, List<int> exerciseIds) async {
     for (var i = 0; i < exerciseIds.length; i++) {

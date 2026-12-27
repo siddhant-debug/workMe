@@ -6,6 +6,7 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'muscle_views.dart';
 import 'plan_builder_screen.dart';
+import 'split_builder_screen.dart';
 import 'widgets/glass_card.dart';
 import 'workout_screen.dart';
 
@@ -24,6 +25,125 @@ String _trainedText(DateTime? last, DateTime now) {
   return 'Trained $days days ago';
 }
 
+/// The weekly splits: which one Today follows, and how to make one.
+class _SplitSection extends ConsumerWidget {
+  const _SplitSection({required this.onOpen});
+
+  /// Opens the builder, for a new split when the argument is null.
+  final void Function(SplitSummary?) onOpen;
+
+  void _changed(WidgetRef ref) => ref
+    ..invalidate(splitsProvider)
+    ..invalidate(todayStatsProvider);
+
+  Future<void> _follow(WidgetRef ref, SplitSummary s) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.setActiveSplit(s.split.id);
+    _changed(ref);
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    SplitSummary s,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Delete ${s.split.name}?'),
+        content: const Text('Your plans and sessions are kept.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('Delete split'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final db = await ref.read(databaseProvider.future);
+    await db.deleteSplit(s.split.id);
+    _changed(ref);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final splits = ref.watch(splitsProvider).value ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Weekly split',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        for (final s in splits)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: GlassCard(
+              radius: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.split.name,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (s.split.isActive)
+                        const Text(
+                          'Following',
+                          style: TextStyle(
+                            color: Tokens.green,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      else
+                        TextButton(
+                          onPressed: () => _follow(ref, s),
+                          child: const Text('Follow'),
+                        ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Options for ${s.split.name}',
+                        icon: const Icon(Icons.more_horiz),
+                        onSelected: (v) => v == 'edit'
+                            ? onOpen(s)
+                            : _delete(context, ref, s),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Edit')),
+                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Text(
+                    s.names.map((n) => n ?? 'Rest').join(' → '),
+                    style: const TextStyle(fontSize: 13, color: Tokens.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        TextButton.icon(
+          onPressed: () => onOpen(null),
+          icon: const Icon(Icons.add),
+          label: const Text('New split'),
+        ),
+      ],
+    );
+  }
+}
+
 class PlansView extends ConsumerWidget {
   const PlansView({super.key});
 
@@ -32,7 +152,10 @@ class PlansView extends ConsumerWidget {
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => page));
     // Sessions and plans may have changed.
-    ref.invalidate(plansProvider);
+    ref
+      ..invalidate(plansProvider)
+      ..invalidate(splitsProvider)
+      ..invalidate(todayStatsProvider);
   }
 
   Future<void> _delete(
@@ -60,7 +183,10 @@ class PlansView extends ConsumerWidget {
     if (ok != true) return;
     final db = await ref.read(databaseProvider.future);
     await db.deletePlan(s.plan.id);
-    ref.invalidate(plansProvider);
+    ref
+      ..invalidate(plansProvider)
+      ..invalidate(splitsProvider)
+      ..invalidate(todayStatsProvider);
   }
 
   @override
@@ -73,6 +199,24 @@ class PlansView extends ConsumerWidget {
       data: (list) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
+          if (list.isNotEmpty) ...[
+            _SplitSection(
+              onOpen: (editing) => _push(
+                context,
+                ref,
+                SplitBuilderScreen(
+                  plans: [for (final s in list) s.plan],
+                  editing: editing,
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            const Text(
+              'Plans',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+          ],
           FilledButton.icon(
             onPressed: () => _push(context, ref, const PlanBuilderScreen()),
             icon: const Icon(Icons.add),
