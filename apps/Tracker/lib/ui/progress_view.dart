@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/exercise_catalogue.dart';
 import '../db/database.dart';
+import '../logic/best_day.dart';
 import '../logic/format.dart';
 import '../logic/lifts_up.dart';
 import '../logic/stats.dart';
@@ -13,12 +14,12 @@ import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/display.dart';
-import 'widgets/glass_card.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/section_head.dart';
 import 'widgets/segments.dart';
+import 'widgets/set_tokens.dart';
 import 'widgets/sheet_row.dart';
 
 const _ranges = <String, int>{'1W': 7, '1M': 30, '3M': 90, '6M': 182, '1Y': 365};
@@ -372,360 +373,232 @@ class _HeroLift extends StatelessWidget {
   }
 }
 
-/// One pill with equal-width segments, for the range tabs of the exercise
-/// screen.
-class _Segmented<T> extends StatelessWidget {
-  const _Segmented({
-    required this.values,
-    required this.selected,
-    required this.label,
-    required this.onSelect,
-  });
-
-  final List<T> values;
-  final T selected;
-  final String Function(T) label;
-  final ValueChanged<T> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      radius: 16,
-      padding: const EdgeInsets.all(4),
-      child: Row(
-        children: [
-          for (final v in values)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onSelect(v),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: v == selected
-                        ? Tokens.green.withValues(alpha: 0.22)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    label(v),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: v == selected ? Tokens.green : Tokens.soft,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExerciseDetail extends StatefulWidget {
+/// One exercise: the best set and the chart on top, then the range, the
+/// numbers, the weeks and every past session.
+class _ExerciseDetail extends ConsumerStatefulWidget {
   const _ExerciseDetail({required this.exercise, required this.range});
 
   final Exercise exercise;
   final String range;
 
   @override
-  State<_ExerciseDetail> createState() => _ExerciseDetailState();
+  ConsumerState<_ExerciseDetail> createState() => _ExerciseDetailState();
 }
 
-class _ExerciseDetailState extends State<_ExerciseDetail> {
+class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
   late String _range = widget.range;
 
   @override
   Widget build(BuildContext context) {
     final e = widget.exercise;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
-          children: [
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: RoundBackButton(key: Key('detail-back')),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              e.name,
-              key: const Key('detail-title'),
-              style: const TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.8,
-              ),
-            ),
-            Text(
-              '${e.muscle} · ${e.equipment} · step ${fmtKg(stepForEquipment(e.equipment))} kg',
-              style: const TextStyle(color: Tokens.muted, fontSize: 14),
-            ),
-            const SizedBox(height: 14),
-            _RangeChips(
-              selected: _range,
-              onSelect: (r) => setState(() => _range = r),
-            ),
-            const SizedBox(height: 14),
-            _Body(exercise: e, days: _ranges[_range]!),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RangeChips extends StatelessWidget {
-  const _RangeChips({required this.selected, required this.onSelect});
-
-  final String selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) => _Segmented<String>(
-    values: _ranges.keys.toList(),
-    selected: selected,
-    label: (r) => r,
-    onSelect: onSelect,
-  );
-}
-
-class _Body extends ConsumerWidget {
-  const _Body({required this.exercise, required this.days});
-
-  final Exercise exercise;
-  final int days;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(exerciseSessionsProvider(exercise.id));
+    final async = ref.watch(exerciseSessionsProvider(e.id));
     final now = ref.watch(clockProvider)();
-    return async.when(
-      loading: () => const SizedBox.shrink(),
-      error: (e, _) => Text('Could not load: $e'),
-      data: (all) {
-        final bw = exercise.equipment == 'Bodyweight';
-        final from = now.subtract(Duration(days: days));
-        final inRange = [
-          for (final s in all)
-            if (!s.date.isBefore(from)) s,
-        ];
-        final history = _HistoryCard(sessions: all, today: now, bodyweight: bw);
-        if (inRange.isEmpty) {
-          return Column(
-            children: [
+    final all = async.value;
+    final days = _ranges[_range]!;
+    final from = now.subtract(Duration(days: days));
+    final inRange = [
+      for (final s in all ?? const <ExerciseSession>[])
+        if (!s.date.isBefore(from)) s,
+    ];
+    final bw = e.equipment == 'Bodyweight';
+    final step = stepForEquipment(e.equipment);
+    final target = inRange.isEmpty
+        ? null
+        : nextTarget(all!.last.sets, step: step)!;
+
+    return Scaffold(
+      body: PanelPage(
+        bottomInset: 40,
+        top: _top(e, step),
+        hero: target == null ? null : _hero(inRange, now, target, bw),
+        sheet: [
+          Segments<String>(
+            values: _ranges.keys.toList(),
+            selected: _range,
+            label: (r) => r,
+            onSelect: (r) => setState(() => _range = r),
+          ),
+          if (async.hasError) Text('Could not load: ${async.error}'),
+          if (all != null) ...[
+            if (target == null)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text(
-                    'No sessions in this range.',
-                    style: TextStyle(color: Tokens.muted),
-                  ),
+                child: Text(
+                  'No sessions in this range.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Tokens.muted),
                 ),
-              ),
-              history,
-            ],
-          );
-        }
-        final sets = [for (final s in inRange) ...s.sets];
-        final best = bestSet(sets)!;
-        final oneRm = bestOneRepMax(sets);
-        final step = stepForEquipment(exercise.equipment);
-        final target = nextTarget(all.last.sets, step: step)!;
-        final hitTop = target.reps == minReps;
-        final lastWeight = hitTop
-            ? target.weightKg - step
-            : target.weightKg;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GlassCard(
-              padding: const EdgeInsets.fromLTRB(8, 16, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(left: 12, bottom: 12),
-                    child: Text(
-                      'TOP SET WEIGHT (KG)',
-                      style: TextStyle(
-                        color: Tokens.muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 200,
-                    child: _Chart(
-                      key: const Key('progress-chart'),
-                      sessions: inRange,
-                      today: now,
-                      target: target,
-                    ),
-                  ),
-                  if (inRange.length == 1)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12, top: 8),
-                      child: Text(
-                        'Only one session in this range. '
-                        'The line starts with the second.',
-                        key: Key('one-session-hint'),
-                        style: TextStyle(color: Tokens.muted, fontSize: 13),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Stretch, so the three boxes are as tall as the tallest.
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Tile(
-                    'BEST SET',
-                    '${fmtLoad(best.weightKg, bodyweight: bw)} × ${best.reps}',
-                  ),
-                  const SizedBox(width: 10),
-                  _Tile(
-                    'EST. 1RM',
-                    // Bodyweight sets store only the added weight, so a 1RM
-                    // from them would be far too low.
-                    bw || oneRm <= 0
-                        ? '—'
-                        : '${fmtKg((oneRm * 2).round() / 2)} kg',
-                  ),
-                  const SizedBox(width: 10),
-                  _Tile('VOLUME', '${fmtThousands(volumeKg(sets))} kg'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: GlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'NEXT TARGET',
-                    style: TextStyle(
-                      color: Tokens.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${fmtLoad(target.weightKg, bodyweight: bw)} × ${target.reps}',
-                    style: const TextStyle(
-                      color: Tokens.green,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  // Room for two lines, so the card is the same height for
-                  // every exercise whatever the message says.
-                  SizedBox(
-                    height: MediaQuery.textScalerOf(context).scale(20) * 2,
-                    child: Text(
-                      hitTop
-                          ? 'You hit 3 × 10 at ${fmtLoad(lastWeight, bodyweight: bw)}. '
-                                'Add ${fmtKg(step)} kg and restart at 8 reps.'
-                          : 'Keep ${fmtLoad(lastWeight, bodyweight: bw)} and aim for 10 reps on every set.',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Tokens.soft,
-                        fontSize: 14,
-                        height: 20 / 14,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            history,
-            const SizedBox(height: 12),
-            _WeeklyCard(
-              key: ValueKey(days),
-              sessions: all,
-              today: now,
-              days: days,
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Every session of the exercise, newest first, whatever range is chosen.
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({
-    required this.sessions,
-    required this.today,
-    required this.bodyweight,
-  });
-
-  /// Oldest first.
-  final List<ExerciseSession> sessions;
-  final DateTime today;
-  final bool bodyweight;
-
-  /// "Fri 11 Dec", with the year when it is not this one.
-  String _date(DateTime d) => d.year == today.year
-      ? fmtDayDate(d)
-      : '${fmtDayDate(d)} ${d.year}';
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      key: const Key('history-card'),
-      width: double.infinity,
-      child: GlassCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'PAST SESSIONS',
-              style: TextStyle(
-                color: Tokens.muted,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-              ),
-            ),
-            for (final s in sessions.reversed) ...[
-              const SizedBox(height: 12),
-              Text(
-                _date(s.date),
-                style: const TextStyle(color: Tokens.muted, fontSize: 13),
-              ),
-              Text(
-                fmtSets(s.sets, bodyweight: bodyweight),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+              )
+            else ...[
+              const SizedBox(height: 8),
+              ..._numbers(inRange, target, step, bw),
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: _WeeklyCard(
+                  key: ValueKey(days),
+                  sessions: all,
+                  today: now,
+                  days: days,
                 ),
               ),
             ],
+            ..._history(all, now, bw),
           ],
-        ),
+        ],
       ),
     );
+  }
+
+  Widget _top(Exercise e, double step) {
+    const small = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+      color: Tokens.muted,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const RoundBackButton(key: Key('detail-back')),
+            const SizedBox(width: 12),
+            Expanded(child: Text('${e.muscle} · ${e.equipment}', style: small)),
+            const SizedBox(width: 12),
+            Text('step ${fmtKg(step)} kg', style: small),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          e.name,
+          key: const Key('detail-title'),
+          style: const TextStyle(
+            fontSize: 44,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1.54,
+            height: 1.05,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The best set of the range, its day, the change and the chart.
+  Widget _hero(
+    List<ExerciseSession> inRange,
+    DateTime now,
+    Target target,
+    bool bw,
+  ) {
+    final best = bestSet([for (final s in inRange) ...s.sets])!;
+    final day = bestSetDate(inRange)!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HeroCaption(
+          'Best set, ${day.day} ${months[day.month - 1]}',
+          inRange.length < 2 ? '' : _changeText(inRange),
+        ),
+        Display(
+          '${fmtLoad(best.weightKg, bodyweight: bw)} × ${best.reps}',
+          60,
+          color: Tokens.accent,
+          textKey: const Key('best-set'),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Top set weight (kg)',
+          style: TextStyle(
+            color: Tokens.text,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 200,
+          child: _Chart(
+            key: const Key('progress-chart'),
+            sessions: inRange,
+            today: now,
+            target: target,
+          ),
+        ),
+        if (inRange.length == 1)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'Only one session in this range. '
+              'The line starts with the second.',
+              key: Key('one-session-hint'),
+              style: TextStyle(color: Tokens.text, fontSize: 14),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Next target, estimated 1RM and volume.
+  List<Widget> _numbers(
+    List<ExerciseSession> inRange,
+    Target target,
+    double step,
+    bool bw,
+  ) {
+    final sets = [for (final s in inRange) ...s.sets];
+    final oneRm = bestOneRepMax(sets);
+    final hitTop = target.reps == minReps;
+    final lastWeight = hitTop ? target.weightKg - step : target.weightKg;
+    return [
+      SheetRow(
+        'Next target',
+        hitTop
+            ? 'You hit 3 × 10 at ${fmtLoad(lastWeight, bodyweight: bw)}. '
+                  'Add ${fmtKg(step)} kg and restart at 8 reps.'
+            : 'Keep ${fmtLoad(lastWeight, bodyweight: bw)} and aim for 10 reps on every set.',
+        value: fmtSet(SetLog(target.weightKg, target.reps), bodyweight: bw),
+        first: true,
+      ),
+      SheetRow(
+        'Estimated 1RM',
+        'Best single, calculated',
+        // Bodyweight sets store only the added weight, so a 1RM from them
+        // would be far too low.
+        value: bw || oneRm <= 0 ? '—' : '${fmtKg((oneRm * 2).round() / 2)} kg',
+      ),
+      SheetRow(
+        'Volume',
+        'In this range',
+        value: '${fmtThousands(volumeKg(sets))} kg',
+      ),
+    ];
+  }
+
+  /// Every session of the exercise, newest first, whatever range is chosen.
+  List<Widget> _history(List<ExerciseSession> all, DateTime today, bool bw) {
+    // "Fri 11 Dec", with the year when it is not this one.
+    String date(DateTime d) => d.year == today.year
+        ? fmtDayDate(d)
+        : '${fmtDayDate(d)} ${d.year}';
+    return [
+      const Padding(
+        key: Key('history-card'),
+        padding: EdgeInsets.only(top: 22),
+        child: SectionHead(
+          'Past sessions',
+          trailing: Text('kg × reps', style: _ProgressViewState._count),
+        ),
+      ),
+      for (final s in all.reversed)
+        SheetRow(
+          date(s.date),
+          '',
+          captionWidget: SetTokens(s.sets, bodyweight: bw),
+          // The session's volume; none for bodyweight alone.
+          value: volumeKg(s.sets) > 0
+              ? fmtThousands(volumeKg(s.sets))
+              : null,
+        ),
+    ];
   }
 }
 
@@ -748,11 +621,18 @@ class _WeeklyCard extends StatefulWidget {
   State<_WeeklyCard> createState() => _WeeklyCardState();
 }
 
-class _WeeklyCardState extends State<_WeeklyCard> {
+class _WeeklyCardState extends State<_WeeklyCard>
+    with AutomaticKeepAliveClientMixin {
   static const _chartHeight = 150.0;
 
   _Metric _metric = _Metric.volume;
-  int? _selected; // null = the current week
+
+  /// Null is the current week, or for 1W the whole week's total.
+  int? _selected;
+
+  // The choice stays when the card scrolls far out of sight.
+  @override
+  bool get wantKeepAlive => true;
 
   bool get _daily => widget.days <= 7;
 
@@ -787,6 +667,7 @@ class _WeeklyCardState extends State<_WeeklyCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final totals = _daily
         ? dailyTotals(widget.sessions, widget.today)
         : weeklyTotals(widget.sessions, widget.today, (widget.days / 7).ceil());
@@ -796,9 +677,18 @@ class _WeeklyCardState extends State<_WeeklyCard> {
     final values = [for (final t in totals) _value(t)];
     final top = _top(values.reduce((a, b) => a > b ? a : b));
     final chosen = totals[sel];
+    // 1W with no bar chosen reads the whole week.
+    final wholeWeek = _daily && _selected == null;
+    final sessions = totals.fold(0, (a, t) => a + t.sessions);
+    final readout = wholeWeek
+        ? values.fold<num>(0, (a, b) => a + b)
+        : values[sel];
 
     final String when;
-    if (_daily) {
+    if (wholeWeek) {
+      when =
+          'This week, ${sessions == 1 ? '1 session' : '$sessions sessions'}';
+    } else if (_daily) {
       when = sel == last
           ? '${fmtDayDate(chosen.start)} (today)'
           : fmtDayDate(chosen.start);
@@ -807,77 +697,32 @@ class _WeeklyCardState extends State<_WeeklyCard> {
           'Week of ${_dayText(chosen.start)}${sel == last ? ', so far' : ''}';
     }
 
-    return GlassCard(
+    return KeyedSubtree(
       key: const Key('weekly-card'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _daily ? 'THIS WEEK, DAY BY DAY' : 'PER WEEK, MON TO SUN',
-            style: const TextStyle(
-              color: Tokens.muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-            ),
+          SectionHead(
+            _daily ? 'This week, day by day' : 'Per week, Mon to Sun',
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (m, label) in [
-                (_Metric.volume, 'Volume'),
-                (_Metric.sets, 'Sets'),
-                (_Metric.sessions, 'Sessions'),
-              ])
-                GestureDetector(
-                  key: Key('metric-${m.name}'),
-                  onTap: () => setState(() => _metric = m),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: m == _metric
-                          ? Tokens.green.withValues(alpha: 0.22)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: m == _metric
-                            ? Tokens.green
-                            : const Color(0x2EFFFFFF),
-                      ),
-                    ),
-                    child: Center(
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: m == _metric ? Tokens.green : Tokens.soft,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          const SizedBox(height: 4),
+          Segments<_Metric>(
+            values: _Metric.values,
+            selected: _metric,
+            label: (m) => '${m.name[0].toUpperCase()}${m.name.substring(1)}',
+            keyOf: (m) => Key('metric-${m.name}'),
+            onSelect: (m) => setState(() => _metric = m),
           ),
           const SizedBox(height: 14),
           Text(
-            _fmt(values[sel]),
+            _fmt(readout),
             key: const Key('weekly-readout'),
             style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
           ),
           Text(
             when,
             key: const Key('weekly-when'),
-            style: const TextStyle(fontSize: 13, color: Tokens.muted),
+            style: const TextStyle(fontSize: 14, color: Tokens.muted),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -928,7 +773,12 @@ class _WeeklyCardState extends State<_WeeklyCard> {
                                 '${_daily ? fmtDayDate(totals[i].start) : 'Week of ${_dayText(totals[i].start)}'}: ${_fmt(values[i])}',
                             child: GestureDetector(
                               key: Key('weekly-bar-$i'),
-                              onTap: () => setState(() => _selected = i),
+                              // 1W: the chosen day again is the total.
+                              onTap: () => setState(
+                                () => _selected = _daily && _selected == i
+                                    ? null
+                                    : i,
+                              ),
                               behavior: HitTestBehavior.opaque,
                               child: Align(
                                 alignment: Alignment.bottomCenter,
@@ -946,7 +796,7 @@ class _WeeklyCardState extends State<_WeeklyCard> {
                                     decoration: BoxDecoration(
                                       color: values[i] == 0
                                           ? const Color(0x2EFFFFFF)
-                                          : i == sel
+                                          : i == sel || wholeWeek
                                           ? Tokens.green
                                           : Tokens.green.withValues(
                                               alpha: i == last ? 0.3 : 0.62,
@@ -1042,51 +892,6 @@ class _WeeklyCardState extends State<_WeeklyCard> {
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile(this.label, this.value);
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GlassCard(
-        radius: 22,
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                color: Tokens.muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
-            const SizedBox(height: 6),
-            // One line: a long value shrinks instead of wrapping.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The weight axis for values from [low] to [high]: ends on whole steps, with
 /// room above and below, and at most five steps.
 ({double min, double max, double step}) weightAxis(double low, double high) {
@@ -1140,6 +945,7 @@ class _Chart extends StatelessWidget {
       weights.reduce(math.max),
     );
 
+    const label = TextStyle(color: Tokens.text, fontSize: 11);
     return LineChart(
       LineChartData(
         minX: -gap / 2,
@@ -1169,27 +975,19 @@ class _Chart extends StatelessWidget {
                   : SideTitleWidget(
                       meta: meta,
                       fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
-                      child: Text(
-                        _dateAt(v),
-                        style: const TextStyle(
-                          color: Tokens.muted,
-                          fontSize: 11,
-                        ),
-                      ),
+                      child: Text(_dateAt(v), style: label),
                     ),
             ),
           ),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 40,
+              // Grows with the text, so a number never wraps.
+              reservedSize: MediaQuery.textScalerOf(context).scale(11) * 3.6,
               interval: axis.step,
               getTitlesWidget: (v, meta) => SideTitleWidget(
                 meta: meta,
-                child: Text(
-                  fmtKg(v),
-                  style: const TextStyle(color: Tokens.muted, fontSize: 11),
-                ),
+                child: Text(fmtKg(v), style: label),
               ),
             ),
           ),
@@ -1198,27 +996,25 @@ class _Chart extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: false,
-            color: Tokens.green,
-            barWidth: 3,
+            color: Tokens.accent,
+            barWidth: 4,
             dotData: const FlDotData(),
-            belowBarData: BarAreaData(
-              show: true,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Tokens.green.withValues(alpha: 0.35),
-                  Tokens.green.withValues(alpha: 0),
-                ],
-              ),
-            ),
           ),
+          // The next target: dashed, to a hollow dot.
           LineChartBarData(
             spots: [spots.last, next],
-            color: Tokens.coral,
+            color: Tokens.accent,
             barWidth: 2,
             dashArray: [6, 5],
-            dotData: FlDotData(checkToShowDot: (s, _) => s == next),
+            dotData: FlDotData(
+              checkToShowDot: (s, _) => s == next,
+              getDotPainter: (_, _, _, _) => FlDotCirclePainter(
+                radius: 5,
+                color: Tokens.hero,
+                strokeWidth: 3,
+                strokeColor: Tokens.accent,
+              ),
+            ),
           ),
         ],
       ),

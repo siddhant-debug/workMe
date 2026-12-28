@@ -237,8 +237,9 @@ void main() {
     await pumpDetail(t, bench);
     // The 2025 session is outside 3M but still listed.
     expect(find.text('Mon 3 Nov 2025'), findsOneWidget);
-    expect(find.text('40 × 10'), findsOneWidget);
-    expect(find.text('50 × 10, 7, 7'), findsOneWidget);
+    expect(find.text('40×10'), findsOneWidget);
+    expect(find.text('50×10'), findsOneWidget);
+    expect(find.text('50×7'), findsNWidgets(2));
     expect(
       t.getTopLeft(find.text('Tue 8 Dec')).dy,
       lessThan(t.getTopLeft(find.text('Fri 4 Dec')).dy),
@@ -291,7 +292,7 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), bench, 52.5, [8, 9, 8]);
     });
     await pumpDetail(t, bench);
-    expect(find.text('52.5 kg × 10'), findsOneWidget);
+    expect(find.text('52.5×10'), findsOneWidget);
     expect(
       find.text('Keep 52.5 kg and aim for 10 reps on every set.'),
       findsOneWidget,
@@ -303,7 +304,7 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), bench, 50, [10, 10, 10]);
     });
     await pumpDetail(t, bench);
-    expect(find.text('52.5 kg × 8'), findsOneWidget);
+    expect(find.text('52.5×8'), findsOneWidget);
     expect(
       find.text('You hit 3 × 10 at 50 kg. Add 2.5 kg and restart at 8 reps.'),
       findsOneWidget,
@@ -328,35 +329,20 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), cable, 35, [10, 10, 10]);
     });
     await pumpDetail(t, cable);
-    expect(find.text('40 kg × 8'), findsOneWidget);
+    expect(find.text('40×8'), findsOneWidget);
     expect(
       find.text('You hit 3 × 10 at 35 kg. Add 5 kg and restart at 8 reps.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('the three boxes have the same height, also with a long value', (
-    t,
-  ) async {
+  testWidgets('a long value does not overflow', (t) async {
     await t.runAsync(() async {
       await log(DateTime(2026, 12, 11, 9), bench, 102.5, [12]);
     });
     await pumpDetail(t, bench);
-    final heights = [
-      for (final label in ['BEST SET', 'EST. 1RM', 'VOLUME'])
-        t
-            .getSize(
-              find
-                  .ancestor(
-                    of: find.text(label),
-                    matching: find.byType(Container),
-                  )
-                  .first,
-            )
-            .height,
-    ];
-    expect(heights[1], heights[0]);
-    expect(heights[2], heights[0]);
+    expect(find.text('102.5 kg × 12'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   group('weekly card', () {
@@ -380,7 +366,7 @@ void main() {
     testWidgets('starts on this week, volume', (t) async {
       await twoWeeks(t);
       await scrollToCard(t);
-      expect(find.text('PER WEEK, MON TO SUN'), findsOneWidget);
+      expect(find.text('Per week, Mon to Sun'), findsOneWidget);
       expect(text(t, 'weekly-readout'), '900 kg');
       expect(text(t, 'weekly-when'), 'Week of 14 Dec, so far');
       expect(
@@ -417,10 +403,15 @@ void main() {
       await t.tap(find.text('1W'));
       await settle(t);
       await scrollToCard(t);
-      expect(find.text('THIS WEEK, DAY BY DAY'), findsOneWidget);
+      expect(find.text('This week, day by day'), findsOneWidget);
       expect(find.byKey(const Key('weekly-bar-6')), findsOneWidget);
       expect(find.byKey(const Key('weekly-bar-7')), findsNothing);
-      // Today is Wednesday: nothing yet. Tuesday has the session.
+      // No day chosen: the week. Tuesday has the session.
+      expect(text(t, 'weekly-readout'), '900 kg');
+      expect(text(t, 'weekly-when'), 'This week, 1 session');
+      // Today is Wednesday: nothing yet.
+      await t.tap(find.byKey(const Key('weekly-bar-2')));
+      await t.pump();
       expect(text(t, 'weekly-readout'), '0 kg');
       expect(text(t, 'weekly-when'), 'Wed 16 Dec (today)');
       await t.tap(find.byKey(const Key('weekly-bar-1')));

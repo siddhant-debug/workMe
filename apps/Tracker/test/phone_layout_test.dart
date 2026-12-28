@@ -150,19 +150,19 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 80)),
         );
         await t.pumpAndSettle();
-        double tileHeight(String label) => t
-            .getSize(
-              find
-                  .ancestor(
-                    of: find.text(label),
-                    matching: find.byType(Container),
-                  )
-                  .first,
-            )
-            .height;
-        expect(tileHeight('EST. 1RM'), tileHeight('BEST SET'));
-        expect(tileHeight('VOLUME'), tileHeight('BEST SET'));
-        expect(t.takeException(), isNull);
+        // Down to the last row: nothing overflows on the way.
+        for (final f in [
+          find.text('Estimated 1RM'),
+          find.text('In this range'),
+          find.text('Past sessions'),
+        ]) {
+          await t.scrollUntilVisible(
+            f,
+            150,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(t.takeException(), isNull);
+        }
       });
 
       testWidgets('Progress group tabs and range tabs line up', (t) async {

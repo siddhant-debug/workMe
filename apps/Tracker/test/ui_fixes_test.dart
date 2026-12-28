@@ -302,6 +302,12 @@ void main() {
     await log(DateTime(2026, 12, 14, 9), bench, [(60, 8)]);
     await openDetail(t, bench);
     expect(height(find.text('3M')), greaterThanOrEqualTo(44));
+    // The weekly card is further down the sheet.
+    await t.scrollUntilVisible(
+      find.byKey(const Key('metric-volume')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     for (final m in ['volume', 'sets', 'sessions']) {
       final size = t.getSize(find.byKey(Key('metric-$m')));
       expect(size.height, greaterThanOrEqualTo(44));
