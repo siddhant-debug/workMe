@@ -21,7 +21,7 @@ class _Tools implements FileTools {
   @override
   Future<String> documentsFolder() async => dir.path;
   @override
-  Future<bool> share(String path) async => true;
+  Future<bool> share(String path, {Rect? origin}) async => true;
   @override
   Future<String?> pickBackup() async => null;
 }

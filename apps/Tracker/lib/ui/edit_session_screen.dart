@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/file_tools.dart';
 import '../db/database.dart';
 import '../logic/format.dart';
 import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'save_failed.dart';
 import 'widgets/glass_card.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/weight_dialog.dart';
@@ -43,13 +45,46 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
     ];
   }
 
+  /// Adds [write] to the queue. A failed write is reported and the screen
+  /// goes back to what is stored; later writes still run.
+  Future<void> _enqueue(Future<void> Function(AppDatabase db) write) {
+    return _queue = _queue.then((_) async {
+      try {
+        await write(await ref.read(databaseProvider.future));
+      } catch (e, stack) {
+        if (!mounted) return;
+        await saveFailed(
+          ScaffoldMessenger.of(context),
+          ref.read(fileToolsProvider),
+          e,
+          stack,
+        );
+        await _reload();
+      }
+    });
+  }
+
+  /// The stored sets of this session, so the numbers shown are the real ones.
+  Future<void> _reload() async {
+    final db = await ref.read(databaseProvider.future);
+    final stored = await db.setsOfWorkout(widget.session.workout.id);
+    if (!mounted) return;
+    setState(() {
+      for (final g in _groups) {
+        g.$2
+          ..clear()
+          ..addAll([
+            for (final s in stored)
+              if (s.exerciseId == g.$1.id) _EditSet(s.id, s.weightKg, s.reps),
+          ]);
+      }
+    });
+  }
+
   void _save(_EditSet s) {
     final weight = s.weight;
     final reps = s.reps;
-    _queue = _queue.then((_) async {
-      final db = await ref.read(databaseProvider.future);
-      await db.updateSet(s.id, weight, reps);
-    });
+    _enqueue((db) => db.updateSet(s.id, weight, reps));
   }
 
   void _change(_EditSet s, {double weight = 0, int reps = 0}) {
@@ -83,18 +118,18 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
     int reps,
   ) async {
     final w = widget.session.workout;
-    // Waits for earlier writes, so set numbers stay in order.
-    await _queue;
-    final db = await ref.read(databaseProvider.future);
-    final id = await db.logSet(
-      w.id,
-      g.$1.id,
-      weight,
-      reps,
-      w.endedAt ?? w.startedAt,
-    );
-    if (!mounted) return;
-    setState(() => g.$2.add(_EditSet(id, weight, reps)));
+    // Queued behind earlier writes, so set numbers stay in order.
+    await _enqueue((db) async {
+      final id = await db.logSet(
+        w.id,
+        g.$1.id,
+        weight,
+        reps,
+        w.endedAt ?? w.startedAt,
+      );
+      if (!mounted) return;
+      setState(() => g.$2.add(_EditSet(id, weight, reps)));
+    });
   }
 
   Future<void> _addExercise() async {
@@ -153,13 +188,13 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
     if (sure != true || !mounted) return;
     setState(() => sets.remove(s));
     final gone = !_groups.any((g) => g.$2.isNotEmpty);
-    _queue = _queue.then((_) async {
-      final db = await ref.read(databaseProvider.future);
-      await db.deleteSet(s.id);
-    });
+    final done = _enqueue((db) => db.deleteSet(s.id));
     if (gone) {
-      _queue.then((_) {
-        if (mounted) Navigator.of(context).pop();
+      done.then((_) {
+        // A failed delete puts the set back, and the screen stays.
+        if (mounted && !_groups.any((g) => g.$2.isNotEmpty)) {
+          Navigator.of(context).pop();
+        }
       });
     }
   }

@@ -134,6 +134,13 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
+      // Drift also calls this for a file from a later version. Going on would
+      // drop what this version does not know, so the file is left as it is.
+      if (from > to) {
+        throw BackupException(
+          'This backup is from a newer version. Update the app first.',
+        );
+      }
       if (from < 2) {
         await m.addColumn(exercises, exercises.isCustom);
         await m.addColumn(exercises, exercises.muscleKeys);
@@ -286,7 +293,7 @@ class AppDatabase extends _$AppDatabase {
       } on BackupException {
         rethrow;
       } catch (_) {
-        throw BackupException('That file is not a Tracker backup.');
+        throw BackupException('That file is not a PlusOne backup.');
       } finally {
         await probe.close();
       }

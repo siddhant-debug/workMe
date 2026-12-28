@@ -9,11 +9,13 @@ import '../logic/split.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 
+// No silent retries: a file that will not open is shown at once, with a way
+// out.
 final databaseProvider = FutureProvider<AppDatabase>((ref) async {
   final db = await openAppDatabase();
   ref.onDispose(db.close);
   return db;
-});
+}, retry: (_, _) => null);
 
 final catalogueProvider = FutureProvider<List<Exercise>>((ref) async {
   final db = await ref.watch(databaseProvider.future);

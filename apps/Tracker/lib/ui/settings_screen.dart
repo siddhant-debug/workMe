@@ -5,11 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/auto_backup.dart';
+import '../data/error_log.dart';
 import '../data/file_tools.dart';
 import '../db/database.dart';
 import '../logic/backup.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'privacy_screen.dart';
+import 'share_origin.dart';
 import 'widgets/glass_card.dart';
 import 'widgets/round_back_button.dart';
 
@@ -43,13 +46,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _backUp() async {
+  Future<void> _shareErrors(Rect? origin) async {
+    final tools = ref.read(fileToolsProvider);
+    final file = File(errorLogPath(await tools.documentsFolder()));
+    if (!file.existsSync()) {
+      _say('No errors recorded.');
+      return;
+    }
+    await tools.share(file.path, origin: origin);
+  }
+
+  Future<void> _backUp(Rect? origin) async {
     final db = await ref.read(databaseProvider.future);
     final tools = ref.read(fileToolsProvider);
     final now = ref.read(clockProvider)();
     final path = p.join(await tools.scratchFolder(), backupFileName(now));
     await db.exportTo(path);
-    final saved = await tools.share(path);
+    final saved = await tools.share(path, origin: origin);
     if (!saved) {
       _say('Not saved. Choose where to keep the file, for example Files.');
       return;
@@ -59,7 +72,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _say('Backup shared. Check that the file is where you sent it.');
   }
 
-  Future<void> _exportCsv() async {
+  Future<void> _exportCsv(Rect? origin) async {
     final db = await ref.read(databaseProvider.future);
     final history = await db.history();
     if (history.isEmpty) {
@@ -70,7 +83,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final now = ref.read(clockProvider)();
     final file = File(p.join(await tools.scratchFolder(), csvFileName(now)));
     file.writeAsStringSync(setsToCsv(history));
-    await tools.share(file.path);
+    await tools.share(file.path, origin: origin);
   }
 
   Future<void> _restore() async {
@@ -207,26 +220,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: const TextStyle(fontSize: 13, color: Tokens.muted),
                 ),
                 const SizedBox(height: 14),
-                FilledButton.icon(
-                  key: const Key('backup-now'),
-                  onPressed: _busy ? null : () => _run(_backUp),
-                  icon: const Icon(Icons.ios_share),
-                  label: const Text('Back up now'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    backgroundColor: Tokens.red,
-                    foregroundColor: Colors.white,
+                Builder(
+                  builder: (button) => FilledButton.icon(
+                    key: const Key('backup-now'),
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            final origin = shareOrigin(button);
+                            _run(() => _backUp(origin));
+                          },
+                    icon: const Icon(Icons.ios_share),
+                    label: const Text('Back up now'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      backgroundColor: Tokens.red,
+                      foregroundColor: Colors.white,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        key: const Key('export-csv'),
-                        onPressed: _busy ? null : () => _run(_exportCsv),
-                        icon: const Icon(Icons.table_chart_outlined),
-                        label: const Text('Export CSV'),
+                      child: Builder(
+                        builder: (button) => OutlinedButton.icon(
+                          key: const Key('export-csv'),
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  final origin = shareOrigin(button);
+                                  _run(() => _exportCsv(origin));
+                                },
+                          icon: const Icon(Icons.table_chart_outlined),
+                          label: const Text('Export CSV'),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -310,6 +337,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             value: prefs.keepAwake,
             onChanged: (v) => ref.read(prefsProvider.notifier).setKeepAwake(v),
+          ),
+          const SizedBox(height: 16),
+          _title('About'),
+          ListTile(
+            key: const Key('privacy'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: const Text('Privacy policy'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
+            ),
+          ),
+          ListTile(
+            key: const Key('licences'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: const Text('Licences'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () =>
+                showLicensePage(context: context, applicationName: 'PlusOne'),
+          ),
+          Builder(
+            builder: (row) => ListTile(
+              key: const Key('share-errors'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: const Text('Share error log'),
+              subtitle: const Text(
+                'Only for reporting a problem.',
+                style: TextStyle(fontSize: 12, color: Tokens.muted),
+              ),
+              trailing: const Icon(Icons.ios_share),
+              onTap: () {
+                final origin = shareOrigin(row);
+                _run(() => _shareErrors(origin));
+              },
+            ),
           ),
         ],
       ),

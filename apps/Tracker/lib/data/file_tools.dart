@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect;
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -14,7 +16,8 @@ abstract class FileTools {
 
   /// Opens the share sheet. True when the user completed an action (saved to
   /// Files, AirDrop, mail and so on). False when they closed it.
-  Future<bool> share(String path);
+  /// [origin] is where the sheet starts from. An iPad needs it.
+  Future<bool> share(String path, {Rect? origin});
 
   /// Lets the user pick a backup file. Null when they cancel.
   Future<String?> pickBackup();
@@ -30,9 +33,9 @@ class DeviceFileTools implements FileTools {
       (await getApplicationDocumentsDirectory()).path;
 
   @override
-  Future<bool> share(String path) async {
+  Future<bool> share(String path, {Rect? origin}) async {
     final r = await SharePlus.instance.share(
-      ShareParams(files: [XFile(path)]),
+      ShareParams(files: [XFile(path)], sharePositionOrigin: origin),
     );
     return r.status == ShareResultStatus.success;
   }

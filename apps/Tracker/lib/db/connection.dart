@@ -12,7 +12,13 @@ Future<AppDatabase> openAppDatabase() async {
   final dir = await getApplicationDocumentsDirectory();
   final file = File(p.join(dir.path, 'tracker.sqlite'));
   final db = AppDatabase(NativeDatabase.createInBackground(file));
-  await db.seedCatalogueIfEmpty();
-  await db.syncCustomMuscles();
+  try {
+    await db.seedCatalogueIfEmpty();
+    await db.syncCustomMuscles();
+  } catch (_) {
+    // Let go of the file, so Try again can open it afresh.
+    await db.close();
+    rethrow;
+  }
   return db;
 }

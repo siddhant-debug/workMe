@@ -27,7 +27,7 @@ class FakeTools implements FileTools {
   Future<String> documentsFolder() async => dir.path;
 
   @override
-  Future<bool> share(String path) async {
+  Future<bool> share(String path, {Rect? origin}) async {
     shared.add(path);
     return saved;
   }
@@ -258,7 +258,7 @@ void main() {
       await t.tap(find.byKey(const Key('restore-confirm')));
       await settle(t);
 
-      expect(find.text('That file is not a Tracker backup.'), findsOneWidget);
+      expect(find.text('That file is not a PlusOne backup.'), findsOneWidget);
       final plans = await t.runAsync(() => db.allDayPlans());
       expect(plans!.map((p) => p.name), ['Push']);
     });

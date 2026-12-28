@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'data/error_log.dart';
+import 'data/file_tools.dart';
 import 'state/providers.dart';
 import 'theme/tokens.dart';
+import 'ui/database_error_screen.dart';
 import 'ui/history_view.dart';
 import 'ui/plans_view.dart';
 import 'ui/progress_view.dart';
@@ -11,7 +15,29 @@ import 'ui/today_view.dart';
 import 'ui/widgets/floating_tab_bar.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  _logUncaughtErrors();
   runApp(const ProviderScope(child: TrackerApp()));
+}
+
+/// Keeps errors nobody caught in the log that Settings can share.
+void _logUncaughtErrors() {
+  Future<void> log(Object error, StackTrace? stack) async {
+    try {
+      final folder = await DeviceFileTools().documentsFolder();
+      await appendError(folder, error, stack, DateTime.now());
+    } catch (_) {}
+  }
+
+  final present = FlutterError.onError;
+  FlutterError.onError = (details) {
+    present?.call(details);
+    log(details.exception, details.stack);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    log(error, stack);
+    return false; // still reported as usual
+  };
 }
 
 class TrackerApp extends StatelessWidget {
@@ -20,7 +46,7 @@ class TrackerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Tracker',
+      title: 'PlusOne',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       // The app is always dark, so the clock and battery are always light.
@@ -86,6 +112,10 @@ class _ShellState extends ConsumerState<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    final database = ref.watch(databaseProvider);
+    if (database.hasError && !database.isLoading) {
+      return DatabaseErrorScreen(error: database.error!);
+    }
     return Scaffold(
       body: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,

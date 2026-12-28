@@ -13,6 +13,7 @@ import '../logic/format.dart';
 import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'save_failed.dart';
 import 'widgets/glass_card.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/weight_dialog.dart';
@@ -152,9 +153,21 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     _writing = true;
     try {
       await action();
+    } catch (e, stack) {
+      await _failed(e, stack);
     } finally {
       _writing = false;
     }
+  }
+
+  Future<void> _failed(Object error, StackTrace stack) async {
+    if (!mounted) return;
+    await saveFailed(
+      ScaffoldMessenger.of(context),
+      ref.read(fileToolsProvider),
+      error,
+      stack,
+    );
   }
 
   @override
@@ -235,15 +248,20 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   Future<void> _logSet(_Row row) async {
     final db = await ref.read(databaseProvider.future);
     // The workout is stored with its first set, so an unused screen
-    // leaves nothing behind.
-    _workoutId ??= await db.startWorkout(widget.planId, _startedAt);
-    final id = await db.logSet(
-      _workoutId!,
-      row.exercise.id,
-      row.weight,
-      row.reps,
-      DateTime.now(),
-    );
+    // leaves nothing behind. Both writes happen or neither does.
+    final (workoutId, id) = await db.transaction(() async {
+      final workoutId =
+          _workoutId ?? await db.startWorkout(widget.planId, _startedAt);
+      final id = await db.logSet(
+        workoutId,
+        row.exercise.id,
+        row.weight,
+        row.reps,
+        DateTime.now(),
+      );
+      return (workoutId, id);
+    });
+    _workoutId = workoutId;
     // Felt without looking: the set is saved.
     unawaited(HapticFeedback.lightImpact());
     if (!mounted) return;
@@ -335,7 +353,12 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
 
   Future<void> _saveNote(_Row row, String text) async {
     final db = await ref.read(databaseProvider.future);
-    await db.setNote(row.exercise.id, text);
+    try {
+      await db.setNote(row.exercise.id, text);
+    } catch (e, stack) {
+      await _failed(e, stack);
+      return;
+    }
     if (!mounted) return;
     setState(() => row.note = text.trim());
   }
@@ -366,7 +389,12 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       );
       if (finish != true || !mounted) return;
       final db = await ref.read(databaseProvider.future);
-      await db.finishWorkout(id, DateTime.now());
+      // The sets are already saved, so the screen closes even if this fails.
+      try {
+        await db.finishWorkout(id, DateTime.now());
+      } catch (e, stack) {
+        await _failed(e, stack);
+      }
       // The copy must never stop a workout from finishing.
       try {
         if (ref.read(prefsProvider).value?.autoBackup ?? true) {

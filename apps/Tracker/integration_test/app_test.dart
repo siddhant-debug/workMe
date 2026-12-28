@@ -15,7 +15,7 @@ class _RecordingTools extends DeviceFileTools {
   String? pick;
 
   @override
-  Future<bool> share(String path) async {
+  Future<bool> share(String path, {Rect? origin}) async {
     shared = path;
     return true;
   }
