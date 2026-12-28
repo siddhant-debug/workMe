@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/tokens.dart';
+import 'square_button.dart';
 
 /// The back button of every screen.
 class RoundBackButton extends StatelessWidget {
@@ -11,15 +11,10 @@ class RoundBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: 'Back',
-      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
-      style: IconButton.styleFrom(
-        backgroundColor: Tokens.glassFill,
-        foregroundColor: Tokens.soft,
-        side: const BorderSide(color: Tokens.glassBorder),
-      ),
-      icon: const Icon(Icons.chevron_left),
+    return SquareButton(
+      Icons.chevron_left,
+      'Back',
+      onPressed ?? () => Navigator.of(context).maybePop(),
     );
   }
 }

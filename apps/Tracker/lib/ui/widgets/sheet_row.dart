@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/tokens.dart';
+
+/// A row of the sheet: name and caption on the left, value on the right.
+class SheetRow extends StatelessWidget {
+  const SheetRow(
+    this.title,
+    this.caption, {
+    super.key,
+    this.value,
+    this.valueCaption,
+    this.onTap,
+    this.first = false,
+  });
+
+  final String title;
+  final String caption;
+  final String? value;
+  final String? valueCaption;
+  final VoidCallback? onTap;
+
+  /// The first row has no line above it.
+  final bool first;
+
+  static const _caption = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: Tokens.muted,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(
+          top: first
+              ? BorderSide.none
+              : const BorderSide(color: Tokens.line, width: 1.5),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(caption, style: _caption),
+                ],
+              ),
+            ),
+            if (value != null || valueCaption != null) ...[
+              const SizedBox(width: 12),
+              // The name keeps more than half of the row.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.42,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (value != null)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          value!,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.91,
+                            color: Tokens.accent,
+                          ),
+                        ),
+                      ),
+                    if (valueCaption != null)
+                      Text(
+                        valueCaption!,
+                        textAlign: TextAlign.end,
+                        style: _caption,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (onTap != null)
+              const Icon(Icons.chevron_right, color: Tokens.muted),
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return row;
+    return InkWell(onTap: onTap, child: row);
+  }
+}

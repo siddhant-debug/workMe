@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/tokens.dart';
+
+/// Top panel, hero panel and sheet in one list.
+/// [sheet] is a list, not one column, so a long history stays lazy.
+class PanelPage extends StatelessWidget {
+  const PanelPage({
+    super.key,
+    required this.top,
+    required this.sheet,
+    this.hero,
+    this.padStatusBar = true,
+    this.bottomInset = 120,
+  });
+
+  final Widget top;
+  final Widget? hero;
+  final List<Widget> sheet;
+
+  /// False when a fixed header above already covers the status bar.
+  final bool padStatusBar;
+
+  /// 120 clears the floating tab bar. Use 40 on pushed screens.
+  final double bottomInset;
+
+  static const _round = BorderRadius.vertical(
+    top: Radius.circular(Tokens.panelRadius),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final safeTop = padStatusBar ? MediaQuery.paddingOf(context).top : 0.0;
+    final pull = MediaQuery.sizeOf(context).height;
+    const cap = SizedBox(
+      height: Tokens.panelRadius,
+      width: double.infinity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: Tokens.bg, borderRadius: _round),
+      ),
+    );
+    final panels = ColoredBox(
+      color: Tokens.top,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              Tokens.side,
+              safeTop + 12,
+              Tokens.side,
+              18,
+            ),
+            child: top,
+          ),
+          if (hero == null)
+            cap
+          else
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Tokens.hero,
+                borderRadius: _round,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Tokens.side,
+                      22,
+                      Tokens.side,
+                      20,
+                    ),
+                    child: hero,
+                  ),
+                  cap,
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    final list = ListView(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // Fills the space that shows when the list is pulled down.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: -pull,
+              height: pull,
+              child: const ColoredBox(color: Tokens.top),
+            ),
+            panels,
+          ],
+        ),
+        for (final w in sheet)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+            child: w,
+          ),
+      ],
+    );
+    return Stack(
+      children: [
+        // The fill above the list must not paint over a fixed header.
+        ClipRect(child: list),
+        // Keeps scrolled text from sliding under the clock.
+        if (safeTop > 0)
+          Positioned(
+            key: const Key('status-strip'),
+            left: 0,
+            right: 0,
+            top: 0,
+            height: safeTop,
+            child: const ColoredBox(color: Tokens.top),
+          ),
+      ],
+    );
+  }
+}

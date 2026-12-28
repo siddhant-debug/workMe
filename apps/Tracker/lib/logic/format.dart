@@ -25,6 +25,10 @@ String _weightToken(double kg, bool bodyweight) {
   return kg == 0 ? 'BW' : '+${fmtKg(kg)}';
 }
 
+/// One set: "12.5×10", "BW×8" or "+10×8".
+String fmtSet(SetLog s, {bool bodyweight = false}) =>
+    '${_weightToken(s.weightKg, bodyweight)}×${s.reps}';
+
 /// "60 × 8, 8, 7": the weight is written once for sets at the same weight.
 String fmtSets(List<SetLog> sets, {bool bodyweight = false}) {
   final parts = <String>[];
