@@ -1,6 +1,8 @@
 /// A split is a list of days that repeats: a plan id, or null for rest.
 library;
 
+import 'stats.dart';
+
 /// One past session that was done with a plan.
 typedef PlanSession = ({int planId, DateTime date});
 
@@ -16,7 +18,8 @@ typedef SplitNext = ({int current, int upNext, bool rest, bool trainedToday});
 /// The position comes from [history], oldest first: each session moves it to
 /// the next day with that plan, so missed days wait and training another day
 /// of the split carries on from there. Sessions of other plans are ignored.
-/// Rest days after the last session pass one calendar day each.
+/// Rest days after the last session pass one calendar day each. A split of
+/// seven days is a week: it starts again from its first day each Monday.
 SplitNext? nextInSplit(
   List<int?> days,
   List<PlanSession> history,
@@ -28,7 +31,9 @@ SplitNext? nextInSplit(
   int? done;
   DateTime? doneOn;
   var from = 0;
+  final monday = weekStart(today);
   for (final s in history) {
+    if (n == 7 && s.date.isBefore(monday)) continue;
     for (var k = 0; k < n; k++) {
       final i = (from + k) % n;
       if (days[i] == s.planId) {

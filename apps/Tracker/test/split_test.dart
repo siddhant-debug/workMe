@@ -67,6 +67,27 @@ void main() {
       expect(on(3).upNext, 4);
     });
 
+    test('a split of seven days starts again each Monday', () {
+      // 28 Dec 2026 is a Monday.
+      const week = [push, upper, legs, push, upper, legs, null];
+      final last = [s(push, 21), s(upper, 22), s(legs, 23)];
+      final monday = nextInSplit(week, last, dec(28))!;
+      expect((monday.current, monday.upNext, monday.rest), (0, 0, false));
+      // Inside the week it carries on as before, missed days waiting.
+      final later = nextInSplit(week, [...last, s(push, 28)], dec(30))!;
+      expect(later.upNext, 1);
+      // A rest day does not carry over a Monday.
+      final sunday = nextInSplit(week, [
+        for (final (i, p) in week.take(6).indexed) s(p!, 21 + i),
+      ], dec(27))!;
+      expect((sunday.current, sunday.rest), (6, true));
+    });
+
+    test('a split of another length carries on over a Monday', () {
+      final n = nextInSplit([upper, lower, legs], [s(upper, 27)], dec(28))!;
+      expect(n.upNext, 1);
+    });
+
     test('rest at the end wraps round to the start', () {
       final n = nextInSplit([upper, null], [s(upper, 1)], dec(2))!;
       expect((n.current, n.upNext, n.rest), (1, 0, true));
