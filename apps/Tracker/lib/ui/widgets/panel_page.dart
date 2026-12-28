@@ -3,6 +3,48 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../theme/tokens.dart';
 
+/// A green card across the whole sheet, like the hero: rounded on top, with
+/// the sheet's rounded edge over its bottom.
+class FullBleed extends StatelessWidget {
+  const FullBleed({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 18),
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Tokens.hero,
+        borderRadius: PanelPage._round,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Tokens.side,
+              22,
+              Tokens.side,
+              20,
+            ),
+            child: child,
+          ),
+          const SizedBox(
+            height: Tokens.panelRadius,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Tokens.bg,
+                borderRadius: PanelPage._round,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Top panel, hero panel and sheet in one list.
 /// [sheet] is a list, not one column, so a long history stays lazy.
 class PanelPage extends StatelessWidget {
@@ -106,10 +148,13 @@ class PanelPage extends StatelessWidget {
           ],
         ),
         for (final w in sheet)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
-            child: w,
-          ),
+          if (w is FullBleed)
+            w
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+              child: w,
+            ),
       ],
     );
     return Stack(

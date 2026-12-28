@@ -173,6 +173,10 @@ void main() {
       await t.runAsync(() async {
         older = await session(DateTime(2026, 12, 8, 9));
         newer = await session(DateTime(2026, 12, 16, 9));
+        // A second plan, so the tabs show.
+        final other = await db.createPlan('Arms', [ids.first]);
+        final w = await db.startWorkout(other, DateTime(2026, 11, 2, 9));
+        await db.logSet(w, ids.first, 20, 10, DateTime(2026, 11, 2, 9));
       });
       await pumpHistory(t, size: size, text: text);
       expectInside(t, key('week-total'), size);
@@ -187,7 +191,10 @@ void main() {
       await t.tap(key('compare-start'));
       await t.pumpAndSettle();
       expectTapTarget(t, key('compare-cancel'));
-      await t.tap(find.text('Push'));
+      // The long-named plan; its start is what stays in view.
+      await t.ensureVisible(key('plan-tab-1'));
+      await t.pumpAndSettle();
+      await t.tapAt(t.getTopLeft(key('plan-tab-1')) + const Offset(20, 20));
       await t.pumpAndSettle();
       expectTapTarget(t, key('compare-latest'));
       expectInside(t, key('compare-latest'), size);

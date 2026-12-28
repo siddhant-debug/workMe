@@ -4,11 +4,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/exercise_catalogue.dart';
 import '../db/database.dart';
 import '../logic/best_day.dart';
 import '../logic/format.dart';
 import '../logic/lifts_up.dart';
+import '../logic/plan_tabs.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 import '../state/providers.dart';
@@ -16,6 +16,7 @@ import '../theme/tokens.dart';
 import 'widgets/display.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
+import 'widgets/plan_tabs_row.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/section_head.dart';
 import 'widgets/segments.dart';
@@ -40,24 +41,13 @@ class ProgressView extends ConsumerStatefulWidget {
   ConsumerState<ProgressView> createState() => _ProgressViewState();
 }
 
-const _groupNames = <ExerciseCategory, String>{
-  ExerciseCategory.push: 'Push',
-  ExerciseCategory.pull: 'Pull',
-  ExerciseCategory.legs: 'Legs',
-};
-
-ExerciseCategory _categoryOf(Exercise e) => ExerciseCategory.values.firstWhere(
-  (c) => c.name == e.category,
-  orElse: () => ExerciseCategory.push,
-);
-
 /// An exercise and its sessions inside the chosen range.
 typedef _Entry = ({Exercise exercise, List<ExerciseSession> sessions});
 
-/// The overview: every exercise you trained, by Push, Pull and Legs. A row
-/// opens the exercise's own screen.
+/// The overview: every exercise you trained, by body part, or those of one of
+/// your plans. A row opens the exercise's own screen.
 class _ProgressViewState extends ConsumerState<ProgressView> {
-  ExerciseCategory? _group; // null = All
+  int? _planId; // null = All
   String _range = '3M';
 
   void _open(Exercise e) {
@@ -95,10 +85,16 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           return _message('Log a workout to see your progress.');
         }
         final from = now.subtract(Duration(days: _ranges[_range]!));
+        final tabs = ref.watch(planTabsProvider).value ?? const <PlanTab>[];
+        // Null when All is chosen, or the chosen plan is gone.
+        final tab = tabs.where((t) => t.planId == _planId).firstOrNull;
         final shown = <_Entry>[];
         var hidden = 0;
-        for (final p in all) {
-          if (_group != null && _categoryOf(p.exercise) != _group) continue;
+        // A plan's exercises come in the plan's order.
+        final of = {for (final p in all) p.exercise.id: p};
+        for (final p in tab == null
+            ? all
+            : [for (final id in tab.exerciseIds) ?of[id]]) {
           final inRange = [
             for (final s in p.sessions)
               if (!s.date.isBefore(from)) s,
@@ -109,7 +105,6 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
             shown.add((exercise: p.exercise, sessions: inRange));
           }
         }
-        final groups = _group == null ? ExerciseCategory.values : [_group!];
         final compared = [
           for (final e in shown)
             if (e.sessions.length > 1) e,
@@ -124,14 +119,14 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
             children: [
               _title,
               const SizedBox(height: 12),
-              Segments<ExerciseCategory?>(
-                values: const [null, ...ExerciseCategory.values],
-                selected: _group,
-                label: (g) => g == null ? 'All' : _groupNames[g]!,
-                keyOf: (g) => Key('group-${g?.name ?? 'all'}'),
-                onSelect: (g) => setState(() => _group = g),
-              ),
-              const SizedBox(height: 8),
+              if (PlanTabsRow.shows(tabs)) ...[
+                PlanTabsRow(
+                  tabs,
+                  selected: tab?.planId,
+                  onSelect: (id) => setState(() => _planId = id),
+                ),
+                const SizedBox(height: 8),
+              ],
               Segments<String>(
                 values: _ranges.keys.toList(),
                 selected: _range,
@@ -140,19 +135,23 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
               ),
             ],
           ),
-          hero: shown.isEmpty ? null : _hero(shown),
+          hero: shown.isEmpty ? null : _hero(shown, tab?.name),
           sheet: [
             if (shown.isEmpty)
               _emptyText(
-                _group == null
+                tab == null
                     ? 'No sessions in this range.'
-                    : 'Nothing logged in ${_groupNames[_group]} in this range.',
+                    : 'Nothing logged in ${tab.name} in this range.',
               ),
-            for (final g in groups)
-              ..._section(g, [
-                for (final e in compared)
-                  if (_categoryOf(e.exercise) == g) e,
-              ]),
+            if (tab == null)
+              for (final g in muscleGroups)
+                ..._section(g, [
+                  for (final e in compared)
+                    if (muscleGroup(e.exercise.muscle) == g) e,
+                ])
+            else
+              for (var i = 0; i < compared.length; i++)
+                _row(compared[i], first: i == 0),
             if (baseline.isNotEmpty) ...[
               Padding(
                 key: const Key('section-baseline'),
@@ -197,8 +196,8 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     color: Tokens.muted,
   );
 
-  /// How many lifts went up in the chosen group and range, and up to three.
-  Widget _hero(List<_Entry> shown) {
+  /// How many lifts went up in the chosen plan and range, and up to three.
+  Widget _hero(List<_Entry> shown, String? plan) {
     final ups = liftsUp([
       for (final e in shown)
         (
@@ -208,7 +207,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
         ),
     ]);
     final exercises = {for (final e in shown) e.exercise.id: e.exercise};
-    final group = _group == null ? 'All lifts' : _groupNames[_group]!;
+    final group = plan ?? 'All lifts';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -234,25 +233,22 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     );
   }
 
-  /// The lifts of one group with two or more sessions.
-  List<Widget> _section(ExerciseCategory g, List<_Entry> rows) {
+  /// The lifts of one body part with two or more sessions, under its name.
+  List<Widget> _section(String group, List<_Entry> rows) {
     if (rows.isEmpty) return const [];
-    final header = _group == null;
     return [
-      if (header)
-        Padding(
-          key: Key('section-${g.name}'),
-          padding: const EdgeInsets.only(top: 14),
-          child: SectionHead(
-            _groupNames[g]!,
-            trailing: Text(
-              rows.length == 1 ? '1 exercise' : '${rows.length} exercises',
-              style: _count,
-            ),
+      Padding(
+        key: Key('section-${group.toLowerCase()}'),
+        padding: const EdgeInsets.only(top: 14),
+        child: SectionHead(
+          group,
+          trailing: Text(
+            rows.length == 1 ? '1 exercise' : '${rows.length} exercises',
+            style: _count,
           ),
         ),
-      for (var i = 0; i < rows.length; i++)
-        _row(rows[i], first: i == 0 && !header),
+      ),
+      for (final row in rows) _row(row),
     ];
   }
 

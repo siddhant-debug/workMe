@@ -27,7 +27,12 @@ void main() {
     Map<String, List<(double, int)>> log, {
     bool finish = true,
   }) async {
-    final planId = await db.createPlan(plan, [id('Pull-ups')]);
+    final planId =
+        (await db.allDayPlans())
+            .where((p) => p.name == plan)
+            .firstOrNull
+            ?.id ??
+        await db.createPlan(plan, [id('Pull-ups')]);
     final w = await db.startWorkout(planId, at);
     for (final e in log.entries) {
       for (final (kg, reps) in e.value) {
@@ -98,7 +103,7 @@ void main() {
     pull22 = await session(DateTime(2026, 12, 22, 12), 'Pull day', {
       'Smith machine row': [(60, 10)],
     });
-    push24 = await session(DateTime(2026, 12, 24, 12), 'Second Push day', {
+    push24 = await session(DateTime(2026, 12, 24, 12), 'Push Day', {
       'Incline dumbbell press': [(12.5, 10), (15, 10), (15, 10), (15, 8)],
       'Pec deck fly': [(25, 10)],
       'Face pull': [(20, 12)],
@@ -148,7 +153,7 @@ void main() {
     expect(find.text('Pick two sessions'), findsOneWidget);
 
     await tap(t, 'pick-session-$push21');
-    await t.tap(find.text('Pull'));
+    await t.tap(key('plan-tab-2'));
     await t.pumpAndSettle();
     expect(key('pick-session-$push21'), findsNothing);
     expect(find.text('1 of 2 picked'), findsOneWidget);
@@ -165,17 +170,17 @@ void main() {
     await t.runAsync(threeSessions);
     await pumpHistory(t);
     await tap(t, 'compare-start');
-    // Push against pull says nothing, so All has no shortcut.
+    // Two different plans say nothing, so All has no shortcut.
     expect(key('compare-latest'), findsNothing);
-    await t.tap(find.text('Pull'));
+    await t.tap(key('plan-tab-2'));
     await t.pumpAndSettle();
     expect(key('compare-latest'), findsNothing); // only one pull session
-    await t.tap(find.text('Push'));
+    await t.tap(key('plan-tab-1'));
     await t.pumpAndSettle();
-    expect(find.text('Last 2 Push'), findsOneWidget);
+    expect(find.text('Last 2 Push Day'), findsOneWidget);
     await tap(t, 'compare-latest');
-    expect(inside('compare-older', 'Push Day'), findsOneWidget);
-    expect(inside('compare-newer', 'Second Push day'), findsOneWidget);
+    expect(inside('compare-older', 'Mon 21 Dec'), findsOneWidget);
+    expect(inside('compare-newer', 'Thu 24 Dec'), findsOneWidget);
     expect(find.text('Incline dumbbell press'), findsOneWidget);
   });
 
@@ -185,7 +190,7 @@ void main() {
     await open(t, push24, push21);
     expect(inside('compare-older', 'Push Day'), findsOneWidget);
     expect(inside('compare-older', 'Mon 21 Dec'), findsOneWidget);
-    expect(inside('compare-newer', 'Second Push day'), findsOneWidget);
+    expect(inside('compare-newer', 'Thu 24 Dec'), findsOneWidget);
 
     expect(inside('compare-total', '5 → 6'), findsOneWidget);
     expect(inside('compare-total', '1 exercise is the same.'), findsOneWidget);

@@ -20,6 +20,7 @@ void main() {
   late Exercise pull;
   late Exercise pullUps;
   late int plan;
+  late int pullPlan;
 
   // Wednesday 16 Dec 2026.
   final now = DateTime(2026, 12, 16, 18);
@@ -34,11 +35,15 @@ void main() {
     pull = all.firstWhere((e) => e.category == 'pull');
     pullUps = all.firstWhere((e) => e.name == 'Pull-ups');
     plan = await db.createPlan('Push', [bench.id]);
+    pullPlan = await db.createPlan('Pull', [pull.id]);
   });
   tearDown(() => db.close());
 
   Future<void> log(DateTime at, int exercise, double kg, int reps) async {
-    final w = await db.startWorkout(plan, at);
+    final w = await db.startWorkout(
+      exercise == pull.id ? pullPlan : plan,
+      at,
+    );
     await db.logSet(w, exercise, kg, reps, at);
   }
 
@@ -131,26 +136,27 @@ void main() {
     expect(heroCount(t), '1 lift up');
     expect(find.byKey(Key('hero-lift-${bench.id}')), findsOneWidget);
     expect(find.text('50×8 → 55×8'), findsOneWidget);
-    await choose(t, find.byKey(const Key('group-pull')));
+    await choose(t, find.byKey(const Key('plan-tab-2')));
     expect(find.text('Pull, past 3 months'), findsOneWidget);
     expect(heroCount(t), 'No lifts up yet');
     expect(find.byKey(Key('hero-lift-${bench.id}')), findsNothing);
-    await choose(t, find.byKey(const Key('group-push')));
+    await choose(t, find.byKey(const Key('plan-tab-1')));
     expect(find.text('Push, past 3 months'), findsOneWidget);
     expect(heroCount(t), '1 lift up');
   });
 
-  testWidgets('one session: baseline only, in every group', (t) async {
+  testWidgets('one session: baseline only, in every tab', (t) async {
     await t.runAsync(() async {
       await ago(1, bench.id, 102.5, 12);
+      await ago(200, pull.id, 40, 8);
     });
     await pump(t);
     expect(heroCount(t), 'No lifts up yet');
     expect(find.text('Building a baseline'), findsOneWidget);
     expect(find.text('1 session each'), findsOneWidget);
     expect(find.text('102.5×12'), findsOneWidget);
-    expect(find.byKey(const Key('section-push')), findsNothing);
-    await choose(t, find.byKey(const Key('group-push')));
+    expect(find.byKey(const Key('section-chest')), findsNothing);
+    await choose(t, find.byKey(const Key('plan-tab-1')));
     expect(find.text('Building a baseline'), findsOneWidget);
     expect(find.byKey(Key('progress-row-${bench.id}')), findsOneWidget);
   });
@@ -164,7 +170,7 @@ void main() {
     await pump(t);
     double top(Key k) => t.getTopLeft(find.byKey(k)).dy;
     expect(
-      top(const Key('section-push')),
+      top(const Key('section-chest')),
       lessThan(top(Key('progress-row-${bench.id}'))),
     );
     expect(
@@ -194,20 +200,21 @@ void main() {
     await pump(t);
     expect(find.text('Progress'), findsOneWidget);
     expect(find.text('Log a workout to see your progress.'), findsOneWidget);
-    expect(find.byKey(const Key('group-all')), findsNothing);
+    expect(find.text('All'), findsNothing);
     expect(find.byKey(const Key('lifts-up')), findsNothing);
   });
 
   testWidgets('nothing in the range: no hero, the tabs stay', (t) async {
     await t.runAsync(() async {
       await ago(200, bench.id, 50, 8);
+      await ago(200, pull.id, 40, 8);
     });
     await pump(t);
     expect(find.text('No sessions in this range.'), findsOneWidget);
     expect(find.byKey(const Key('lifts-up')), findsNothing);
-    await choose(t, find.byKey(const Key('group-pull')));
+    await choose(t, find.byKey(const Key('plan-tab-2')));
     expect(find.text('Nothing logged in Pull in this range.'), findsOneWidget);
-    expect(find.byKey(const Key('group-all')), findsOneWidget);
+    expect(find.byKey(const Key('plan-tab-0')), findsOneWidget);
   });
 
   testWidgets('one title on Progress, History keeps its own', (t) async {

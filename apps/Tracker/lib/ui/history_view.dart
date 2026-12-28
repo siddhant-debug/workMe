@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/exercise_catalogue.dart';
 import '../db/database.dart';
 import '../logic/compare.dart';
 import '../logic/format.dart';
+import '../logic/plan_tabs.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 import '../logic/volume_change.dart';
@@ -16,8 +16,7 @@ import 'edit_session_screen.dart';
 import 'widgets/display.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
-import 'widgets/section_head.dart';
-import 'widgets/segments.dart';
+import 'widgets/plan_tabs_row.dart';
 import 'widgets/set_tokens.dart';
 
 List<SetLog> _logs(LoggedExercise e) => [
@@ -29,23 +28,6 @@ List<SetLog> _allLogs(WorkoutDetail w) => [
 ];
 
 double _volume(WorkoutDetail w) => volumeKg(_allLogs(w));
-
-/// The kind of session: the category with the most sets.
-ExerciseCategory? _kind(WorkoutDetail w) {
-  final counts = <String, int>{};
-  for (final e in w.exercises) {
-    counts[e.exercise.category] =
-        (counts[e.exercise.category] ?? 0) + e.sets.length;
-  }
-  String? best;
-  for (final c in counts.entries) {
-    if (best == null || c.value > counts[best]!) best = c.key;
-  }
-  for (final c in ExerciseCategory.values) {
-    if (c.name == best) return c;
-  }
-  return null;
-}
 
 /// The heading of a week before this one.
 String _weekLabel(DateTime week, DateTime now) {
@@ -67,7 +49,7 @@ class HistoryView extends ConsumerStatefulWidget {
 }
 
 class _HistoryViewState extends ConsumerState<HistoryView> {
-  ExerciseCategory? _filter; // null = All
+  int? _planId; // null = All
 
   /// The ticked sessions while two are being picked, null otherwise.
   List<WorkoutDetail>? _picked;
@@ -140,8 +122,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     ref.invalidate(historyProvider);
   }
 
-  /// The title, the Compare button when [canPick], and the filter.
-  Widget _top({required bool canPick}) => Column(
+  /// The title, the Compare button when [canPick], and the plan tabs.
+  Widget _top({
+    required bool canPick,
+    List<PlanTab> tabs = const [],
+    int? selected,
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       // The button drops below the title when both do not fit on one line.
@@ -169,13 +155,14 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
             ),
         ],
       ),
-      const SizedBox(height: 12),
-      Segments<ExerciseCategory?>(
-        values: const [null, ...ExerciseCategory.values],
-        selected: _filter,
-        label: (c) => c == null ? 'All' : _categoryName(c),
-        onSelect: (c) => setState(() => _filter = c),
-      ),
+      if (PlanTabsRow.shows(tabs)) ...[
+        const SizedBox(height: 12),
+        PlanTabsRow(
+          tabs,
+          selected: selected,
+          onSelect: (id) => setState(() => _planId = id),
+        ),
+      ],
     ],
   );
 
@@ -189,44 +176,22 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       sessions,
       DateTime(now.year, now.month, now.day - 7),
     ).volumeKg;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HeroCaption(
-          'Kg moved this week',
-          week.sessions == 1 ? '1 session' : '${week.sessions} sessions',
+    return _WeekTotal(
+      caption: 'Kg moved this week',
+      sessions: week.sessions,
+      volumeKg: week.volumeKg,
+      previousKg: last,
+      numberKey: const Key('week-total'),
+      note: Text(
+        '${last > 0 ? (week.volumeKg / last * 100).round() : 0}% of last '
+        'week\'s ${fmtThousands(last)} kg',
+        key: const Key('week-ratio'),
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: Tokens.text,
         ),
-        Display(
-          fmtThousands(week.volumeKg),
-          98,
-          color: Tokens.accent,
-          textKey: const Key('week-total'),
-        ),
-        if (last > 0) ...[
-          const SizedBox(height: 10),
-          // How far this week is towards last week.
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: (week.volumeKg / last).clamp(0.0, 1.0),
-              minHeight: 12,
-              color: Tokens.accent,
-              backgroundColor: Tokens.accent.withValues(alpha: 0.2),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${(week.volumeKg / last * 100).round()}% of last week\'s '
-            '${fmtThousands(last)} kg',
-            key: const Key('week-ratio'),
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: Tokens.text,
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 
@@ -241,15 +206,17 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         sheet: [_Empty('Could not load history: $e')],
       ),
       data: (all) {
+        final tabs = ref.watch(planTabsProvider).value ?? const <PlanTab>[];
+        // Null when All is chosen, or the chosen plan is gone.
+        final tab = tabs.where((t) => t.planId == _planId).firstOrNull;
         final shown = [
           for (final w in all)
-            if (_filter == null || _kind(w) == _filter) w,
+            if (tab == null || w.workout.planId == tab.planId) w,
         ];
         final canPick = all.where(_hasSets).length >= 2;
         final picked = _picked;
-        // Newest first, so these are the two latest of the chosen kind.
-        final filter = _filter;
-        final latest = filter == null
+        // Newest first, so these are the two latest of the chosen plan.
+        final latest = tab == null
             ? const <WorkoutDetail>[]
             : shown.where(_hasSets).take(2).toList();
         // Above the list, so it stays in view while scrolling.
@@ -258,9 +225,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
             if (picked != null)
               _PickBar(
                 count: picked.length,
-                latestLabel: filter == null || latest.length < 2
+                latestLabel: tab == null || latest.length < 2
                     ? null
-                    : 'Last 2 ${_categoryName(filter)}',
+                    : 'Last 2 ${tab.name}',
                 onLatest: () => _compare(latest[0], latest[1]),
                 onCancel: () => setState(() => _picked = null),
               ),
@@ -268,7 +235,11 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               child: PanelPage(
                 // The pick bar covers the status bar while it shows.
                 padStatusBar: picked == null,
-                top: _top(canPick: canPick && picked == null),
+                top: _top(
+                  canPick: canPick && picked == null,
+                  tabs: tabs,
+                  selected: tab?.planId,
+                ),
                 hero: _hero(shown, now),
                 sheet: [
                   if (all.isEmpty)
@@ -286,6 +257,39 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     );
   }
 
+  /// A past week's card: the hero's, against the week before it.
+  Widget _pastWeek(
+    String label,
+    int sessions,
+    double volumeKg,
+    double previousKg,
+  ) {
+    final p = volumeChange(previousKg, volumeKg).percent;
+    return _WeekTotal(
+      caption: label,
+      sessions: sessions,
+      volumeKg: volumeKg,
+      previousKg: previousKg,
+      note: p == null
+          ? null
+          : Text(
+              p == 0
+                  ? 'Same as the week before'
+                  : '${fmtSigned(p)}% on the week before',
+              // Large and bold, so coral reads on the green.
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: p > 0
+                    ? Tokens.accent
+                    : p < 0
+                    ? Tokens.coral
+                    : Tokens.soft,
+              ),
+            ),
+    );
+  }
+
   List<Widget> _weeks(List<WorkoutDetail> sessions, DateTime now) {
     final weeks = <DateTime, List<WorkoutDetail>>{};
     for (final w in sessions) {
@@ -298,17 +302,14 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     };
     return [
       for (final e in weeks.entries) ...[
-        // This week's total is the hero, so it has no heading.
+        // This week's total is the hero, so it has no card.
         if (e.key != thisWeek)
-          Padding(
-            padding: const EdgeInsets.only(top: 18),
-            child: _WeekHead(
+          FullBleed(
+            child: _pastWeek(
               _weekLabel(e.key, now),
+              e.value.length,
               volumes[e.key]!,
-              volumeChange(
-                volumes[DateTime(e.key.year, e.key.month, e.key.day - 7)] ?? 0,
-                volumes[e.key]!,
-              ).percent,
+              volumes[DateTime(e.key.year, e.key.month, e.key.day - 7)] ?? 0,
             ),
           ),
         for (final (i, w) in e.value.indexed)
@@ -349,57 +350,54 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
 bool _hasSets(WorkoutDetail w) => canCompare(toCompareSession(w));
 
-String _categoryName(ExerciseCategory c) =>
-    '${c.name[0].toUpperCase()}${c.name.substring(1)}';
+/// What a week card holds: its name, sessions and kg moved, then a bar of the
+/// kg towards [previousKg] with [note] under it.
+class _WeekTotal extends StatelessWidget {
+  const _WeekTotal({
+    required this.caption,
+    required this.sessions,
+    required this.volumeKg,
+    required this.previousKg,
+    this.note,
+    this.numberKey,
+  });
 
-/// A past week: its kg, and the change from the week before it.
-class _WeekHead extends StatelessWidget {
-  const _WeekHead(this.label, this.volumeKg, this.percent);
-
-  final String label;
+  final String caption;
+  final int sessions;
   final double volumeKg;
 
-  /// Null when nothing was moved in the week before.
-  final int? percent;
+  /// Zero leaves out the bar and the note.
+  final double previousKg;
+  final Widget? note;
+  final Key? numberKey;
 
   @override
-  Widget build(BuildContext context) {
-    final p = percent;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Large text moves the kg below.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            Text(label, style: SectionHead.style),
-            Text(
-              '${fmtThousands(volumeKg)} kg',
-              style: SectionHead.style.copyWith(color: Tokens.accent),
-            ),
-          ],
-        ),
-        if (p != null)
-          Text(
-            p == 0
-                ? 'Same as the week before'
-                : '${fmtSigned(p)}% on the week before',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: p > 0
-                  ? Tokens.accent
-                  : p < 0
-                  ? Tokens.coral
-                  : Tokens.muted,
-            ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      HeroCaption(caption, sessions == 1 ? '1 session' : '$sessions sessions'),
+      Display(
+        fmtThousands(volumeKg),
+        98,
+        color: Tokens.accent,
+        textKey: numberKey,
+      ),
+      if (previousKg > 0) ...[
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: (volumeKg / previousKg).clamp(0.0, 1.0),
+            minHeight: 12,
+            color: Tokens.accent,
+            backgroundColor: Tokens.accent.withValues(alpha: 0.2),
           ),
+        ),
         const SizedBox(height: 8),
+        ?note,
       ],
-    );
-  }
+    ],
+  );
 }
 
 /// "Pick two sessions" with a way out, and a shortcut to the latest two.

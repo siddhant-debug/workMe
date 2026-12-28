@@ -5,6 +5,7 @@ import '../data/file_tools.dart';
 import '../db/connection.dart';
 import '../db/database.dart';
 import '../logic/backup.dart';
+import '../logic/plan_tabs.dart';
 import '../logic/split.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
@@ -381,6 +382,29 @@ final historyProvider = FutureProvider.autoDispose<List<WorkoutDetail>>((
 ) async {
   final db = await ref.watch(databaseProvider.future);
   return db.history();
+});
+
+/// The user's plans as the tabs of Progress and History.
+final planTabsProvider = FutureProvider.autoDispose<List<PlanTab>>((ref) async {
+  final history = await ref.watch(historyProvider.future);
+  final db = await ref.watch(databaseProvider.future);
+  final plans = await db.allDayPlans();
+  final active = await db.activeSplit();
+  return planTabs(
+    plans: [for (final p in plans) (id: p.id, name: p.name)],
+    splitDays: active == null ? const [] : await db.daysOfSplit(active.id),
+    planExercises: {
+      for (final p in plans)
+        p.id: [for (final e in await db.exercisesOfPlan(p.id)) e.id],
+    },
+    sessions: [
+      for (final w in history)
+        (
+          planId: w.workout.planId,
+          exerciseIds: [for (final e in w.exercises) e.exercise.id],
+        ),
+    ],
+  );
 });
 
 final loggedExercisesProvider = FutureProvider.autoDispose<List<Exercise>>((

@@ -26,8 +26,14 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> log(DateTime at, Exercise ex, double kg, List<int> reps) async {
-    final w = await db.startWorkout(plan, at);
+  Future<void> log(
+    DateTime at,
+    Exercise ex,
+    double kg,
+    List<int> reps, {
+    int? into,
+  }) async {
+    final w = await db.startWorkout(into ?? plan, at);
     for (final r in reps) {
       await db.logSet(w, ex.id, kg, r, at);
     }
@@ -103,49 +109,50 @@ void main() {
     late Exercise pull;
     late Exercise legs;
 
+    late int back;
+
     setUp(() async {
       final all = await db.catalogue();
-      pull = all.firstWhere((e) => e.category == 'pull');
-      legs = all.firstWhere((e) => e.category == 'legs');
-      bench = all.firstWhere((e) => e.category == 'push');
+      pull = all.firstWhere((e) => e.muscle == 'Back');
+      legs = all.firstWhere((e) => e.muscle == 'Quads');
+      bench = all.firstWhere((e) => e.muscle == 'Chest');
+      back = await db.createPlan('Back', [pull.id]);
     });
 
     Future<void> logThree(WidgetTester t) async {
       await t.runAsync(() async {
         await log(DateTime(2026, 12, 4, 9), bench, 50, [8]);
         await log(DateTime(2026, 12, 11, 9), bench, 55, [8]);
-        await log(DateTime(2026, 12, 5, 9), pull, 40, [10]);
+        await log(DateTime(2026, 12, 5, 9), pull, 40, [10], into: back);
         await log(DateTime(2026, 12, 12, 9), legs, 80, [8]);
       });
       await pumpProgress(t);
     }
 
-    testWidgets('All shows Push, Pull and Legs headers in order', (t) async {
+    testWidgets('All groups by body part, in order', (t) async {
       // A group has a header once a lift of it has two sessions.
       await t.runAsync(() async {
-        await log(DateTime(2026, 11, 28, 9), pull, 40, [10]);
+        await log(DateTime(2026, 11, 28, 9), pull, 40, [10], into: back);
         await log(DateTime(2026, 11, 29, 9), legs, 80, [8]);
       });
       await logThree(t);
-      final push = t.getTopLeft(find.byKey(const Key('section-push')));
-      final pullAt = t.getTopLeft(find.byKey(const Key('section-pull')));
+      final chestAt = t.getTopLeft(find.byKey(const Key('section-chest')));
+      final backAt = t.getTopLeft(find.byKey(const Key('section-back')));
       final legsAt = t.getTopLeft(find.byKey(const Key('section-legs')));
-      expect(push.dy, lessThan(pullAt.dy));
-      expect(pullAt.dy, lessThan(legsAt.dy));
+      expect(chestAt.dy, lessThan(backAt.dy));
+      expect(backAt.dy, lessThan(legsAt.dy));
     });
 
-    testWidgets('a group tab lists only that group, without headers', (
-      t,
-    ) async {
+    testWidgets('a plan tab lists only that plan, without headers', (t) async {
       await logThree(t);
-      await t.tap(find.byKey(const Key('group-pull')));
-      await t.pump();
+      await t.tap(find.byKey(const Key('plan-tab-2')));
+      await t.pumpAndSettle();
       expect(find.byKey(Key('progress-row-${pull.id}')), findsOneWidget);
       expect(find.byKey(Key('progress-row-${bench.id}')), findsNothing);
       expect(find.byKey(Key('progress-row-${legs.id}')), findsNothing);
-      expect(find.byKey(const Key('section-pull')), findsNothing);
-      await t.tap(find.byKey(const Key('group-all')));
-      await t.pump();
+      expect(find.byKey(const Key('section-back')), findsNothing);
+      await t.tap(find.byKey(const Key('plan-tab-0')));
+      await t.pumpAndSettle();
       expect(find.byKey(Key('progress-row-${bench.id}')), findsOneWidget);
     });
 
@@ -214,15 +221,15 @@ void main() {
       expect(find.byKey(const Key('hidden-note')), findsNothing);
     });
 
-    testWidgets('a group with nothing in the range says so', (t) async {
+    testWidgets('a plan with nothing in the range says so', (t) async {
       await t.runAsync(() async {
         await log(DateTime(2026, 12, 11, 9), bench, 55, [8]);
-        await log(DateTime(2026, 12, 5, 9), legs, 80, [8]);
+        await log(DateTime(2026, 6, 5, 9), pull, 40, [10], into: back);
       });
       await pumpProgress(t);
-      await t.tap(find.byKey(const Key('group-pull')));
-      await t.pump();
-      expect(find.text('Nothing logged in Pull in this range.'), findsOneWidget);
+      await t.tap(find.byKey(const Key('plan-tab-2')));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing logged in Back in this range.'), findsOneWidget);
     });
   });
 

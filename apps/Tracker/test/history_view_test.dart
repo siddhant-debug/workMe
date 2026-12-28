@@ -89,7 +89,9 @@ void main() {
     );
     expect(find.text('150% of last week\'s 800 kg'), findsOneWidget);
     expect(find.text('Last week'), findsOneWidget);
-    expect(find.text('800 kg'), findsNWidgets(2)); // the week and its session
+    // Each past week is a card: its kg large, then its sessions.
+    expect(find.text('800'), findsOneWidget);
+    expect(find.text('800 kg'), findsOneWidget);
     expect(find.text('+100% on the week before'), findsOneWidget);
     // Nothing before it to compare with.
     expect(find.text('Week of 30 Nov'), findsOneWidget);
@@ -133,28 +135,33 @@ void main() {
     expect(find.text('Wed 16 Dec'), findsOneWidget);
   });
 
-  testWidgets('filter chips keep one kind of session', (t) async {
+  testWidgets('a plan tab keeps the sessions of that plan', (t) async {
     await t.runAsync(() async {
       await session(DateTime(2026, 12, 15, 9), pushPlan, push, [10]);
       await session(DateTime(2026, 12, 16, 9), pullPlan, pull, [10]);
     });
     await pumpHistory(t);
-    expect(find.text('Push day'), findsOneWidget);
-    expect(find.text('Pull day'), findsOneWidget);
+    Finder card(String plan) => find.byTooltip('Options for $plan session');
+    expect(card('Push day'), findsOneWidget);
+    expect(card('Pull day'), findsOneWidget);
 
-    await t.tap(find.text('Pull'));
+    await t.tap(find.byKey(const Key('plan-tab-2')));
     await t.pumpAndSettle();
-    expect(find.text('Push day'), findsNothing);
-    expect(find.text('Pull day'), findsOneWidget);
+    expect(card('Push day'), findsNothing);
+    expect(card('Pull day'), findsOneWidget);
     expect(t.widget<Text>(find.byKey(const Key('week-total'))).data, '400');
-
-    await t.tap(find.text('Legs'));
-    await t.pumpAndSettle();
-    expect(find.text('No sessions here'), findsOneWidget);
 
     await t.tap(find.text('All'));
     await t.pumpAndSettle();
-    expect(find.text('Push day'), findsOneWidget);
+    expect(card('Push day'), findsOneWidget);
+  });
+
+  testWidgets('one plan has no tabs', (t) async {
+    await t.runAsync(
+      () => session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]),
+    );
+    await pumpHistory(t);
+    expect(find.text('All'), findsNothing);
   });
 
   testWidgets('a session of a deleted plan is called Workout', (t) async {

@@ -165,14 +165,18 @@ void main() {
         }
       });
 
-      testWidgets('Progress group tabs and range tabs line up', (t) async {
+      testWidgets('Progress plan tabs and range tabs line up', (t) async {
+        final ex = (await db.catalogue())[1];
+        final other = await db.createPlan('Arms', [ex.id]);
+        final w = await db.startWorkout(other, DateTime(2026, 12, 11, 9));
+        await db.logSet(w, ex.id, 20, 10, DateTime(2026, 12, 11, 9));
         await pumpPhone(t, const Scaffold(body: ProgressView()), scale);
         // Segments is generic, so byType would not match.
-        final bars = find.byWidgetPredicate((w) => w is Segments);
-        final group = bars.at(0);
-        final range = bars.at(1);
-        expect(t.getSize(group), t.getSize(range));
-        expect(t.getTopLeft(group).dx, t.getTopLeft(range).dx);
+        final range = find.byWidgetPredicate((w) => w is Segments);
+        expect(
+          t.getTopLeft(find.byKey(const Key('plan-tab-0-current'))).dx,
+          t.getTopLeft(range).dx,
+        );
         expect(t.takeException(), isNull);
       });
 

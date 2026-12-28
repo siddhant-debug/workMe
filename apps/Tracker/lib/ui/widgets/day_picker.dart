@@ -11,7 +11,11 @@ class DayPicker extends StatefulWidget {
     required this.selected,
     required this.onSelect,
     this.done,
+    this.keyPrefix = 'split-day',
   });
+
+  /// Each name's key is this, then its place.
+  final String keyPrefix;
 
   /// Null is a rest day, which cannot be picked.
   final List<String?> days;
@@ -130,7 +134,10 @@ class _DayPickerState extends State<DayPicker> {
       children: [
         for (final (i, name) in widget.days.indexed)
           Padding(
-            key: Key('split-day-$i${i == widget.selected ? '-current' : ''}'),
+            key: Key(
+              '${widget.keyPrefix}-$i'
+              '${i == widget.selected ? '-current' : ''}',
+            ),
             // The gap stays outside the box that is scrolled into view.
             padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
             child: _day(i, name),
