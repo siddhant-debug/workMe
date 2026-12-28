@@ -101,11 +101,11 @@ void main() {
     );
     await pumpScreen(t);
     // 3 x 10 reached, so +2.5 kg and back to 8 reps.
-    expect(find.text('42.5 kg × 8'), findsOneWidget);
+    expect(find.text('42.5×8'), findsOneWidget);
     expect(find.text('Last time'), findsOneWidget);
     expect(find.text('40 × 10, 10, 10'), findsOneWidget);
     // One previous set beside each row.
-    expect(find.text('40 × 10'), findsNWidgets(3));
+    expect(find.text('Last 40×10'), findsNWidgets(3));
   });
 
   testWidgets('a missed 3 x 10 keeps the weight and aims for 10', (t) async {
@@ -113,7 +113,7 @@ void main() {
       () => previousSession(picked[0], [(40, 10), (40, 9), (40, 8)]),
     );
     await pumpScreen(t);
-    expect(find.text('40 kg × 10'), findsOneWidget);
+    expect(find.text('40×10'), findsOneWidget);
   });
 
   testWidgets('a longer last session gives more rows', (t) async {
@@ -299,7 +299,7 @@ void main() {
       await pumpScreen(t, home: WorkoutScreen(planId: pullUpsPlan));
       expect(find.text('BW × 10, 10, 10'), findsOneWidget);
       // 3 x 10 at bodyweight: add 2.5 kg and restart at 8.
-      expect(find.text('+2.5 kg × 8'), findsOneWidget);
+      expect(find.text('+2.5×8'), findsOneWidget);
     });
   });
 
@@ -337,6 +337,8 @@ void main() {
     await settle(t);
     expect(find.text('Finish workout?'), findsOneWidget);
     await t.tap(find.byKey(const Key('finish-confirm')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('finished-done')));
     await settle(t);
     final w = (await t.runAsync(() => db.select(db.workouts).get()))!.single;
     expect(w.endedAt, isNotNull);

@@ -11,11 +11,17 @@ import '../data/screen_awake.dart';
 import '../db/database.dart';
 import '../logic/format.dart';
 import '../logic/suggestion.dart';
+import '../logic/workout_summary.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'finished_screen.dart';
 import 'save_failed.dart';
-import 'widgets/glass_card.dart';
+import 'widgets/display.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/primary_button.dart';
 import 'widgets/round_back_button.dart';
+import 'widgets/sheet_row.dart';
+import 'widgets/square_button.dart';
 import 'widgets/weight_dialog.dart';
 
 class _Done {
@@ -94,6 +100,10 @@ String _mmss(int seconds) {
   final s = (seconds % 60).toString().padLeft(2, '0');
   return '$m:$s';
 }
+
+/// Below this height the target number is drawn smaller, so that the set rows
+/// still show under it.
+const _shortScreen = 750.0;
 
 class WorkoutScreen extends ConsumerStatefulWidget {
   const WorkoutScreen({super.key, required this.planId, this.resumeWorkoutId});
@@ -402,8 +412,40 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
           await writeAutoBackup(db, docs, DateTime.now());
         }
       } catch (_) {}
+      if (mounted) _showFinished();
+      return;
     }
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Puts the Finished screen in the place of this one.
+  void _showFinished() {
+    final rows = _rows!;
+    final finished = FinishedScreen(
+      planName: _planName,
+      summary: summariseWorkout([
+        for (final r in rows)
+          (
+            name: r.exercise.name,
+            last: r.last,
+            target: r.target,
+            done: [for (final s in r.done) SetLog(s.weightKg, s.reps)],
+          ),
+      ]),
+      bodyweight: {
+        for (final r in rows)
+          if (r.bodyweight) r.exercise.name,
+      },
+    );
+    final navigator = Navigator.of(context);
+    final here = ModalRoute.of(context);
+    // Something opened while saving must not be what gets replaced.
+    navigator.popUntil((route) => route == here);
+    unawaited(
+      navigator.pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => finished),
+      ),
+    );
   }
 
   void _next() => _pages.nextPage(
@@ -423,49 +465,63 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         // Only dialogs and sheets take text here, and they make their own
         // room for the keyboard.
         resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          child: rows == null
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  children: [
-                    _Header(
-                      plan: _planName,
-                      position: 'Exercise ${_page + 1} of ${rows.length}',
-                      elapsed: _mmss(_secondsSince(_openedAt)),
-                      onBack: _leave,
-                    ),
-                    Expanded(
-                      child: PageView.builder(
-                        controller: _pages,
-                        itemCount: rows.length,
-                        onPageChanged: (i) => setState(() => _page = i),
-                        itemBuilder: (_, i) => _ExercisePage(
-                          key: ValueKey('page-${rows[i].exercise.id}'),
-                          row: rows[i],
-                          rest: _restFrom == null
-                              ? null
-                              : _secondsSince(_restFrom!),
-                          showRest:
-                              ref.watch(prefsProvider).value?.restTimer ?? true,
-                          onSwap: () => _swap(i),
-                          onNote: (text) => _saveNote(rows[i], text),
-                          nextName: i + 1 < rows.length
-                              ? rows[i + 1].exercise.name
-                              : null,
-                          onNext: _next,
-                          onFinish: _leave,
-                          onLog: () => _once(() => _logSet(rows[i])),
-                          onRemove: (s) =>
-                              _once(() => _removeSet(rows[i], s)),
-                          onUpdate: () => _once(() => _updateSet(rows[i])),
-                          onCancel: () => _once(
-                            () async => setState(rows[i].endEdit),
+        // The header's colour runs up behind the status bar.
+        body: ColoredBox(
+          color: Tokens.top,
+          child: SafeArea(
+            bottom: false,
+            child: ColoredBox(
+              color: Tokens.bg,
+              child: SafeArea(
+                top: false,
+                child: rows == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : Column(
+                        children: [
+                          _Header(
+                            plan: _planName,
+                            position:
+                                'Exercise ${_page + 1} of ${rows.length}',
+                            elapsed: _mmss(_secondsSince(_openedAt)),
+                            onBack: _leave,
                           ),
-                        ),
+                          Expanded(
+                            child: PageView.builder(
+                              controller: _pages,
+                              itemCount: rows.length,
+                              onPageChanged: (i) => setState(() => _page = i),
+                              itemBuilder: (_, i) => _ExercisePage(
+                                key: ValueKey('page-${rows[i].exercise.id}'),
+                                row: rows[i],
+                                rest: _restFrom == null
+                                    ? null
+                                    : _secondsSince(_restFrom!),
+                                showRest:
+                                    ref.watch(prefsProvider).value?.restTimer ??
+                                    true,
+                                onSwap: () => _swap(i),
+                                onNote: (text) => _saveNote(rows[i], text),
+                                nextName: i + 1 < rows.length
+                                    ? rows[i + 1].exercise.name
+                                    : null,
+                                onNext: _next,
+                                onFinish: _leave,
+                                onLog: () => _once(() => _logSet(rows[i])),
+                                onRemove: (s) =>
+                                    _once(() => _removeSet(rows[i], s)),
+                                onUpdate: () =>
+                                    _once(() => _updateSet(rows[i])),
+                                onCancel: () => _once(
+                                  () async => setState(rows[i].endEdit),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -487,53 +543,41 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Row(
-        children: [
-          RoundBackButton(onPressed: onBack),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  plan,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
+    return ColoredBox(
+      color: Tokens.top,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Tokens.side, 8, Tokens.side, 4),
+        child: Row(
+          children: [
+            RoundBackButton(onPressed: onBack),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    plan,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                Text(
-                  position,
-                  style: const TextStyle(fontSize: 12, color: Tokens.muted),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: Tokens.glassFill,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Tokens.glassBorder),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.circle, size: 7, color: Tokens.coral),
-                const SizedBox(width: 6),
-                Text(
-                  elapsed,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                  Text(
+                    position,
+                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Text(
+              elapsed,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -571,6 +615,7 @@ class _SwapSheetState extends State<_SwapSheet> {
             (q.isEmpty || e.name.toLowerCase().contains(q)))
           e,
     ];
+    const side = EdgeInsets.symmetric(horizontal: Tokens.side);
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
@@ -582,85 +627,85 @@ class _SwapSheetState extends State<_SwapSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                padding: const EdgeInsets.fromLTRB(
+                  Tokens.side,
+                  20,
+                  Tokens.side,
+                  12,
+                ),
                 child: Text(
                   'Swap ${widget.current.name}',
                   style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.875,
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: side,
                 child: TextField(
                   key: const Key('swap-search'),
                   onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: 'Search',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: Tokens.glassFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
+                    prefixIcon: Icon(Icons.search),
                   ),
                 ),
               ),
               SwitchListTile(
                 key: const Key('swap-same-group'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                contentPadding: side,
                 title: Text(
                   'Only ${widget.current.category} exercises',
-                  style: const TextStyle(fontSize: 14),
+                  style: const TextStyle(fontSize: 15),
                 ),
                 value: _sameGroup,
                 onChanged: (v) => setState(() => _sameGroup = v),
               ),
               SwitchListTile(
                 key: const Key('swap-update-plan'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                contentPadding: side,
                 title: const Text(
                   'Also change the plan',
-                  style: TextStyle(fontSize: 14),
+                  style: TextStyle(fontSize: 15),
                 ),
                 subtitle: const Text(
                   'Off: only this workout.',
-                  style: TextStyle(fontSize: 12, color: Tokens.muted),
+                  style: TextStyle(fontSize: 14, color: Tokens.muted),
                 ),
                 value: _updatePlan,
                 onChanged: (v) => setState(() => _updatePlan = v),
               ),
               Expanded(
-                child: ListView(
-                  children: [
-                    for (final e in shown)
-                      ListTile(
-                        key: Key('swap-${e.id}'),
-                        title: Text(e.name),
-                        subtitle: Text(
+                // The rows' tap ripple needs a surface inside the list.
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView(
+                    padding: side,
+                    children: [
+                      for (final e in shown)
+                        SheetRow(
+                          e.name,
                           '${muscleInfo(e.name).summary.isEmpty ? e.muscle : muscleInfo(e.name).summary}'
                           ' · ${e.equipment}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Tokens.muted,
+                          key: Key('swap-${e.id}'),
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pop(_SwapPick(e, _updatePlan)),
+                        ),
+                      if (shown.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(
+                            child: Text(
+                              'No exercise matches.',
+                              style: TextStyle(color: Tokens.muted),
+                            ),
                           ),
                         ),
-                        onTap: () =>
-                            Navigator.of(context).pop(_SwapPick(e, _updatePlan)),
-                      ),
-                    if (shown.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(
-                          child: Text(
-                            'No exercise matches.',
-                            style: TextStyle(color: Tokens.muted),
-                          ),
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -735,127 +780,79 @@ class _ExercisePageState extends State<_ExercisePage> {
   Widget build(BuildContext context) {
     final t = r.target;
     final current = r.done.length; // index of the row being done
+    final short = MediaQuery.sizeOf(context).height < _shortScreen;
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          child: PanelPage(
+            padStatusBar: false,
+            bottomInset: 8,
+            // The rows are built even when a long name pushes them far down,
+            // so the current one can be scrolled to.
+            cache: 2000,
+            top: _ExerciseTitle(
+              row: r,
+              onNote: _editNote,
+              onSwap: widget.onSwap,
+            ),
+            hero: _TargetHero(
+              row: r,
+              size: short ? 72 : 132,
+              onSame: r.last.isEmpty || r.editing != null
+                  ? null
+                  : () => setState(() {
+                      // The set being done now, or the last one last time.
+                      final i = r.done.length < r.last.length
+                          ? r.done.length
+                          : r.last.length - 1;
+                      r.weight = r.last[i].weightKg;
+                      r.reps = r.last[i].reps;
+                    }),
+            ),
+            sheet: [
+              // One column, so that every row exists and the current one can
+              // be scrolled into view.
+              Column(
                 children: [
-                  Expanded(
-                    child: Text(
-                      r.exercise.name,
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.8,
-                      ),
+                  for (var i = 0; i < r.rowCount; i++)
+                    _SetRow(
+                      number: i + 1,
+                      previous: i < r.last.length
+                          ? 'Last ${fmtSet(r.last[i], bodyweight: r.bodyweight)}'
+                          : '—',
+                      kg: i == r.editing
+                          ? _kg(r.weight)
+                          : i < current
+                          ? _kg(r.done[i].weightKg)
+                          : i == current && r.editing == null
+                          ? _kg(r.weight)
+                          : (t == null ? '—' : _kg(t.weightKg)),
+                      reps: i == r.editing
+                          ? '${r.reps}'
+                          : i < current
+                          ? '${r.done[i].reps}'
+                          : i == current && r.editing == null
+                          ? '${r.reps}'
+                          : (t == null ? '—' : '${t.reps}'),
+                      state: i == r.editing
+                          ? _RowState.current
+                          : i < current
+                          ? _RowState.done
+                          : i == current && r.editing == null
+                          ? _RowState.current
+                          : _RowState.later,
+                      // On a short screen the exercise's name stays in view
+                      // until a set is logged.
+                      keepInView:
+                          (!short || i > 0) &&
+                          (i == r.editing ||
+                              (r.editing == null && i == current)),
+                      // Tap a logged set to edit or delete it.
+                      onTap: i < current
+                          ? () => setState(() => r.startEdit(i))
+                          : null,
                     ),
-                  ),
-                  PopupMenuButton<String>(
-                    key: const Key('exercise-menu'),
-                    tooltip: 'More',
-                    icon: const Icon(Icons.more_horiz),
-                    onSelected: (_) => widget.onSwap(),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'swap',
-                        enabled: r.done.isEmpty,
-                        child: Text(
-                          r.done.isEmpty
-                              ? 'Swap exercise'
-                              : 'Swap (only before the first set)',
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
-              ),
-              Text(
-                '${r.exercise.equipment} · '
-                '${muscleInfo(r.exercise.name).summary.isEmpty ? r.exercise.muscle.toLowerCase() : muscleInfo(r.exercise.name).summary.toLowerCase()}',
-                style: const TextStyle(fontSize: 13, color: Tokens.muted),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const Key('note-button'),
-                  onPressed: _editNote,
-                  icon: Icon(
-                    r.note.isEmpty ? Icons.note_add_outlined : Icons.sticky_note_2,
-                    size: 16,
-                  ),
-                  label: Text(
-                    r.note.isEmpty ? 'Add note' : r.note,
-                    key: const Key('note-text'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.left,
-                  ),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
-                    alignment: Alignment.centerLeft,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              _TargetCard(
-                row: r,
-                onSame: r.last.isEmpty || r.editing != null
-                    ? null
-                    : () => setState(() {
-                        // The set being done now, or the last one last time.
-                        final i = r.done.length < r.last.length
-                            ? r.done.length
-                            : r.last.length - 1;
-                        r.weight = r.last[i].weightKg;
-                        r.reps = r.last[i].reps;
-                      }),
-              ),
-              const SizedBox(height: 12),
-              GlassCard(
-                radius: 22,
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                child: Column(
-                  children: [
-                    const _TableHead(),
-                    for (var i = 0; i < r.rowCount; i++)
-                      _SetRow(
-                        number: i + 1,
-                        previous: i < r.last.length
-                            ? '${_kg(r.last[i].weightKg)} × ${r.last[i].reps}'
-                            : '—',
-                        kg: i == r.editing
-                            ? _kg(r.weight)
-                            : i < current
-                            ? _kg(r.done[i].weightKg)
-                            : i == current && r.editing == null
-                            ? _kg(r.weight)
-                            : (t == null ? '—' : _kg(t.weightKg)),
-                        reps: i == r.editing
-                            ? '${r.reps}'
-                            : i < current
-                            ? '${r.done[i].reps}'
-                            : i == current && r.editing == null
-                            ? '${r.reps}'
-                            : (t == null ? '—' : '${t.reps}'),
-                        state: i == r.editing
-                            ? _RowState.current
-                            : i < current
-                            ? _RowState.done
-                            : i == current && r.editing == null
-                            ? _RowState.current
-                            : _RowState.later,
-                        // Tap a logged set to edit or delete it.
-                        onTap: i < current
-                            ? () => setState(() => r.startEdit(i))
-                            : null,
-                      ),
-                  ],
-                ),
               ),
               if (r.done.isNotEmpty)
                 Padding(
@@ -865,7 +862,7 @@ class _ExercisePageState extends State<_ExercisePage> {
                         ? 'Tap a logged set to edit or delete it'
                         : 'Editing set ${r.editing! + 1}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12, color: Tokens.muted),
+                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
                 ),
             ],
@@ -873,57 +870,23 @@ class _ExercisePageState extends State<_ExercisePage> {
         ),
         // Always on screen, however long the set table is.
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          padding: const EdgeInsets.fromLTRB(Tokens.side, 4, Tokens.side, 12),
           child: Column(
             children: [
-              GlassCard(
-                radius: 18,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 2,
-                ),
-                child: Row(
-                  children: [
-                    if (widget.showRest) ...[
-                      const Icon(Icons.timer_outlined, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        widget.rest == null
-                            ? 'Rest ready'
-                            : 'Rest ${_mmss(widget.rest!)}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: widget.nextName == null
-                              ? widget.onFinish
-                              : widget.onNext,
-                          child: Text(
-                            widget.nextName == null
-                                ? 'Finish'
-                                : 'Next: ${widget.nextName}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              _RestRow(
+                showRest: widget.showRest,
+                rest: widget.rest,
+                nextName: widget.nextName,
+                onPressed: widget.nextName == null
+                    ? widget.onFinish
+                    : widget.onNext,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: _StepperCard(
+                    child: _Stepper(
                       label: r.bodyweight ? 'Extra weight (kg)' : 'Weight (kg)',
                       valueKey: const Key('weight-value'),
                       value: r.bodyweight && r.weight == 0
@@ -943,7 +906,7 @@ class _ExercisePageState extends State<_ExercisePage> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _StepperCard(
+                    child: _Stepper(
                       label: 'Reps',
                       valueKey: const Key('reps-value'),
                       value: '${r.reps}',
@@ -958,8 +921,11 @@ class _ExercisePageState extends State<_ExercisePage> {
                 ],
               ),
               const SizedBox(height: 10),
-              FilledButton(
-                onPressed: () async {
+              PrimaryButton(
+                r.editing == null
+                    ? 'Log set ${r.done.length + 1}'
+                    : 'Update set ${r.editing! + 1}',
+                () async {
                   if (r.editing == null) {
                     await widget.onLog();
                   } else {
@@ -967,23 +933,9 @@ class _ExercisePageState extends State<_ExercisePage> {
                   }
                   if (mounted) setState(() {});
                 },
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  backgroundColor: Tokens.red,
-                  foregroundColor: Colors.white,
-                ),
-                child: Text(
-                  r.editing == null
-                      ? 'Log set ${r.done.length + 1}'
-                      : 'Update set ${r.editing! + 1}',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
               ),
               if (r.editing != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Row(
                   children: [
                     Expanded(
@@ -994,6 +946,7 @@ class _ExercisePageState extends State<_ExercisePage> {
                         },
                         style: TextButton.styleFrom(
                           foregroundColor: Tokens.coral,
+                          minimumSize: const Size(44, 44),
                         ),
                         child: Text('Delete set ${r.editing! + 1}'),
                       ),
@@ -1001,6 +954,10 @@ class _ExercisePageState extends State<_ExercisePage> {
                     Expanded(
                       child: TextButton(
                         onPressed: widget.onCancel,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Tokens.text,
+                          minimumSize: const Size(44, 44),
+                        ),
                         child: const Text('Cancel'),
                       ),
                     ),
@@ -1048,6 +1005,8 @@ class _NoteDialogState extends State<_NoteDialog> {
         maxLines: 2,
         decoration: const InputDecoration(
           hintText: 'Seat 4, left shoulder pinches...',
+          // The dialog has the control colour, so the field is darker.
+          fillColor: Tokens.bg,
         ),
       ),
       actions: [
@@ -1065,101 +1024,225 @@ class _NoteDialogState extends State<_NoteDialog> {
   }
 }
 
-class _TargetCard extends StatelessWidget {
-  const _TargetCard({required this.row, required this.onSame});
+/// The exercise's name, what it uses, its note and its menu.
+class _ExerciseTitle extends StatelessWidget {
+  const _ExerciseTitle({
+    required this.row,
+    required this.onNote,
+    required this.onSwap,
+  });
 
   final _Row row;
-
-  /// Puts last time's numbers for this set into the steppers. Null hides it.
-  final VoidCallback? onSame;
+  final VoidCallback onNote;
+  final VoidCallback onSwap;
 
   @override
   Widget build(BuildContext context) {
-    final t = row.target;
-    return GlassCard(
-      radius: 20,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            "TODAY'S TARGET",
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 0.6,
-              fontWeight: FontWeight.w700,
-              color: Tokens.green,
+    final muscles = muscleInfo(row.exercise.name).summary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          row.exercise.name,
+          style: const TextStyle(
+            fontSize: 42,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1.47,
+            height: 1.05,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${row.exercise.equipment} · '
+                '${(muscles.isEmpty ? row.exercise.muscle : muscles).toLowerCase()}',
+                style: const TextStyle(fontSize: 14, color: Tokens.muted),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            t == null
-                ? 'No history yet'
-                : '${fmtLoad(t.weightKg, bodyweight: row.bodyweight)} × ${t.reps}',
-            key: const Key('target-value'),
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-          ),
-          // On its own line: sets at different weights make a long text.
-          if (row.last.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                const Text(
-                  'Last time',
-                  style: TextStyle(fontSize: 13, color: Tokens.muted),
+            const SizedBox(width: 8),
+            SquareButton(
+              row.note.isEmpty
+                  ? Icons.note_add_outlined
+                  : Icons.sticky_note_2_outlined,
+              row.note.isEmpty ? 'Add note' : 'Edit note',
+              onNote,
+              key: const Key('note-button'),
+            ),
+            const SizedBox(width: 8),
+            PopupMenuButton<String>(
+              key: const Key('exercise-menu'),
+              tooltip: 'More',
+              icon: const Icon(Icons.more_horiz),
+              style: IconButton.styleFrom(
+                backgroundColor: Tokens.control,
+                foregroundColor: Tokens.text,
+                fixedSize: const Size(44, 44),
+                minimumSize: const Size(44, 44),
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
+              ),
+              onSelected: (_) => onSwap(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'swap',
+                  enabled: row.done.isEmpty,
                   child: Text(
-                    fmtSets(row.last, bodyweight: row.bodyweight),
-                    style: const TextStyle(fontSize: 13),
+                    row.done.isEmpty
+                        ? 'Swap exercise'
+                        : 'Swap (only before the first set)',
                   ),
                 ),
               ],
             ),
           ],
-          if (onSame != null)
-            TextButton.icon(
-              key: const Key('same-as-last'),
-              onPressed: onSame,
-              icon: const Icon(Icons.content_copy, size: 16),
-              label: const Text('Same as last time'),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 36),
-                alignment: Alignment.centerLeft,
+        ),
+        if (row.note.isNotEmpty)
+          GestureDetector(
+            onTap: onNote,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.centerLeft,
+              child: Text(
+                row.note,
+                key: const Key('note-text'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Tokens.soft,
+                ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-class _TableHead extends StatelessWidget {
-  const _TableHead();
+/// Today's target in large figures, with last time's sets below it.
+class _TargetHero extends StatelessWidget {
+  const _TargetHero({
+    required this.row,
+    required this.size,
+    required this.onSame,
+  });
+
+  final _Row row;
+  final double size;
+
+  /// Puts last time's numbers for this set into the steppers. Null hides it.
+  final VoidCallback? onSame;
+
+  static const _caption = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    color: Tokens.accent,
+  );
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(
-      fontSize: 11,
-      letterSpacing: 0.6,
-      fontWeight: FontWeight.w700,
-      color: Tokens.muted,
-    );
-    return const Padding(
-      padding: EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          SizedBox(width: 34, child: Text('SET', softWrap: false, style: style)),
-          Expanded(flex: 3, child: Text('PREVIOUS', style: style)),
-          Expanded(flex: 2, child: Text('KG', style: style)),
-          Expanded(flex: 2, child: Text('REPS', style: style)),
-          SizedBox(width: 44),
+    final t = row.target;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            const Text('Target, kg × reps', style: _caption),
+            if (onSame != null)
+              TextButton(
+                key: const Key('same-as-last'),
+                onPressed: onSame,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Same as last time'),
+              ),
+          ],
+        ),
+        Display(
+          t == null
+              ? 'New'
+              : fmtSet(
+                  SetLog(t.weightKg, t.reps),
+                  bodyweight: row.bodyweight,
+                ),
+          size,
+          color: Tokens.accent,
+          textKey: const Key('target-value'),
+        ),
+        const SizedBox(height: 4),
+        if (row.last.isEmpty)
+          const Text('No history yet', style: _caption)
+        else ...[
+          const Text('Last time', style: _caption),
+          // On its own line: sets at different weights make a long text.
+          Text(
+            fmtSets(row.last, bodyweight: row.bodyweight),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
         ],
-      ),
+      ],
+    );
+  }
+}
+
+/// The rest count on the left, Next or Finish on the right.
+class _RestRow extends StatelessWidget {
+  const _RestRow({
+    required this.showRest,
+    required this.rest,
+    required this.nextName,
+    required this.onPressed,
+  });
+
+  final bool showRest;
+  final int? rest;
+  final String? nextName;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (showRest) ...[
+          const Icon(Icons.timer_outlined, size: 18, color: Tokens.muted),
+          const SizedBox(width: 8),
+          Text(
+            rest == null ? 'Rest ready' : 'Rest ${_mmss(rest!)}',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: onPressed,
+              style: TextButton.styleFrom(
+                foregroundColor: Tokens.text,
+                minimumSize: const Size(44, 44),
+              ),
+              child: Text(
+                nextName == null ? 'Finish' : 'Next: $nextName',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1173,6 +1256,7 @@ class _SetRow extends StatelessWidget {
     required this.kg,
     required this.reps,
     required this.state,
+    required this.keepInView,
     required this.onTap,
   });
 
@@ -1181,103 +1265,152 @@ class _SetRow extends StatelessWidget {
   final String kg;
   final String reps;
   final _RowState state;
+  final bool keepInView;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final later = state == _RowState.later;
-    final colour = later ? Tokens.muted : Tokens.text;
+    final colour = state == _RowState.later ? Tokens.muted : Tokens.text;
     final isCurrent = state == _RowState.current;
-    return GestureDetector(
-      key: Key('set-$number-row'),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 4),
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(
-          color: isCurrent ? Tokens.red.withValues(alpha: 0.18) : null,
-          borderRadius: BorderRadius.circular(12),
-          border: isCurrent
-              ? Border.all(color: Tokens.red.withValues(alpha: 0.6))
-              : null,
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 34,
-              child: Text(
-                '$number',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.w700, color: colour),
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: Text(
-                previous,
-                style: const TextStyle(fontSize: 12, color: Tokens.muted),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                kg,
-                key: Key('set-$number-kg'),
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: colour,
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                reps,
-                key: Key('set-$number-reps'),
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: colour,
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 44,
-              child: state == _RowState.done
-                  ? const Center(
-                      child: CircleAvatar(
-                        radius: 13,
-                        backgroundColor: Tokens.greenDeep,
-                        child: Icon(Icons.check, size: 16, color: Tokens.text),
-                      ),
-                    )
-                  : Center(
-                      child: Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isCurrent
-                                ? Tokens.coral
-                                : Tokens.glassBorder,
-                            width: 2,
-                          ),
-                        ),
-                      ),
+    final value = TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.84,
+      color: colour,
+    );
+    return _KeepInView(
+      on: keepInView,
+      child: GestureDetector(
+        key: Key('set-$number-row'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          margin: const EdgeInsets.only(bottom: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: isCurrent ? Tokens.control : null,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '$number',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: colour,
                     ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    previous,
+                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.5,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(kg, key: Key('set-$number-kg'), style: value),
+                        Text('×', style: value),
+                        Text(reps, key: Key('set-$number-reps'), style: value),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _TickBox(state),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _StepperCard extends StatelessWidget {
-  const _StepperCard({
+class _TickBox extends StatelessWidget {
+  const _TickBox(this.state);
+
+  final _RowState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = state == _RowState.done;
+    return Container(
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        color: done ? Tokens.accent : null,
+        borderRadius: BorderRadius.circular(9),
+        border: done
+            ? null
+            : Border.all(
+                color: state == _RowState.current
+                    ? Tokens.accent
+                    : Tokens.muted,
+                width: 2,
+              ),
+      ),
+      child: done
+          ? const Icon(Icons.check, size: 18, color: Tokens.bg)
+          : null,
+    );
+  }
+}
+
+/// Scrolls its list just far enough to show [child], when [on] becomes true.
+/// Only that list moves, not the pages around it.
+class _KeepInView extends StatefulWidget {
+  const _KeepInView({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  State<_KeepInView> createState() => _KeepInViewState();
+}
+
+class _KeepInViewState extends State<_KeepInView> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.on) _show();
+  }
+
+  @override
+  void didUpdateWidget(_KeepInView old) {
+    super.didUpdateWidget(old);
+    if (widget.on && !old.on) _show();
+  }
+
+  void _show() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.of(context).position.ensureVisible(
+        context.findRenderObject()!,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({
     required this.label,
     required this.valueKey,
     required this.value,
@@ -1301,30 +1434,24 @@ class _StepperCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      radius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-      child: Column(
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: Tokens.muted),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              IconButton(
-                tooltip: downTip,
-                onPressed: onDown,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: onType,
-                  behavior: HitTestBehavior.opaque,
+    return Column(
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14, color: Tokens.muted),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            SquareButton(Icons.remove, downTip, onDown),
+            Expanded(
+              child: GestureDetector(
+                onTap: onType,
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  height: 48,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -1332,28 +1459,24 @@ class _StepperCard extends StatelessWidget {
                       key: valueKey,
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.19,
                         decoration: onType == null
                             ? null
                             : TextDecoration.underline,
-                        decorationStyle: TextDecorationStyle.dotted,
-                        decorationColor: Tokens.muted,
+                        decorationColor: Tokens.accent,
+                        decorationThickness: 2,
                       ),
                     ),
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: upTip,
-                onPressed: onUp,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add_circle_outline),
-              ),
-            ],
-          ),
-        ],
-      ),
+            ),
+            SquareButton(Icons.add, upTip, onUp),
+          ],
+        ),
+      ],
     );
   }
 }

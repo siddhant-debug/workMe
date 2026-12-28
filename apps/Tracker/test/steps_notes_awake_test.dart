@@ -150,7 +150,7 @@ void main() {
 
     testWidgets('add a note, see it again next time', (t) async {
       await pump(t);
-      expect(find.text('Add note'), findsOneWidget);
+      expect(find.byTooltip('Add note'), findsOneWidget);
       await t.tap(find.byKey(const Key('note-button')));
       await settle(t);
       await t.enterText(find.byKey(const Key('note-field')), 'seat 4');
@@ -173,7 +173,7 @@ void main() {
       await t.enterText(find.byKey(const Key('note-field')), '');
       await t.tap(find.byKey(const Key('note-save')));
       await settle(t);
-      expect(find.text('Add note'), findsOneWidget);
+      expect(find.byTooltip('Add note'), findsOneWidget);
       expect(await t.runAsync(() => db.noteOf(cable.id)), '');
     });
   });

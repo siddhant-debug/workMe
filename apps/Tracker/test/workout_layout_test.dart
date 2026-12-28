@@ -1,0 +1,133 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/data/exercise_catalogue.dart';
+import 'package:tracker/data/muscles.dart';
+import 'package:tracker/db/database.dart';
+import 'package:tracker/state/providers.dart';
+import 'package:tracker/ui/workout_screen.dart';
+
+import 'support/app_font.dart';
+import 'support/widget_harness.dart';
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late AppDatabase db;
+  late int planId;
+
+  setUpAll(loadAppFont);
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.seedCatalogueIfEmpty();
+    final all = await db.catalogue();
+    final id = await db.addCustomExercise(
+      name: longName,
+      category: ExerciseCategory.values.byName(all.first.category),
+      equipment: 'Barbell',
+      muscles: muscleInfo(all.first.name),
+    );
+    planId = await db.createPlan(longName, [id, all[1].id]);
+    await db.setNote(id, 'Seat 4, left shoulder pinches near the bottom');
+    final w = await db.startWorkout(planId, DateTime(2026, 12, 1));
+    for (var i = 0; i < 7; i++) {
+      await db.logSet(w, id, 102.5, 12, DateTime(2026, 12, 1));
+    }
+  });
+  tearDown(() => db.close());
+
+  Future<void> settle(WidgetTester t) async {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> pump(WidgetTester t, Size size, double text) async {
+    await pumpOn(
+      t,
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWith((ref) => db),
+          timersEnabledProvider.overrideWithValue(false),
+        ],
+        child: WorkoutScreen(planId: planId),
+      ),
+      size: size,
+      text: text,
+    );
+    await settle(t);
+  }
+
+  /// The whole row is between the header and the fixed bottom area.
+  void expectRowShown(WidgetTester t, int number) {
+    final row = t.getRect(find.byKey(Key('set-$number-row')));
+    final list = t.getRect(find.byType(ListView));
+    expect(row.top, greaterThanOrEqualTo(list.top - 0.5), reason: '$number');
+    expect(row.bottom, lessThanOrEqualTo(list.bottom + 0.5), reason: '$number');
+  }
+
+  for (final size in phones) {
+    for (final text in textScales) {
+      testWidgets('fits ${size.width.toInt()}×${size.height.toInt()} at $text', (
+        t,
+      ) async {
+        await pump(t, size, text);
+        expect(t.takeException(), isNull);
+        expect(find.byType(FilledButton), findsOneWidget);
+        expectTapTarget(t, find.byKey(const Key('note-button')));
+        expectTapTarget(t, find.byKey(const Key('exercise-menu')));
+        expectTapTarget(t, find.byKey(const Key('same-as-last')));
+        for (var i = 1; i <= 7; i++) {
+          await t.tap(find.text('Log set $i'));
+          await settle(t);
+          expectRowShown(t, i + 1);
+        }
+        // Editing adds Delete and Cancel.
+        await t.ensureVisible(find.byKey(const Key('set-7-row')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('set-7-row')));
+        await settle(t);
+        expectRowShown(t, 7);
+        expect(
+          t.getRect(find.text('Cancel')).bottom,
+          lessThanOrEqualTo(size.height),
+        );
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('390×844: the first set row shows without scrolling', (t) async {
+    final all = await db.catalogue();
+    planId = await db.createPlan('Push', [all.first.id]);
+    await pump(t, const Size(390, 844), 1.0);
+    expectRowShown(t, 1);
+    final list = t.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(list.position.pixels, 0);
+  });
+
+  testWidgets('390×844 with safe areas: the same', (t) async {
+    await pumpOn(
+      t,
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWith((ref) => db),
+          timersEnabledProvider.overrideWithValue(false),
+        ],
+        child: WorkoutScreen(planId: planId),
+      ),
+      padding: const EdgeInsets.only(top: 47, bottom: 34),
+    );
+    await settle(t);
+    expectRowShown(t, 1);
+    expect(t.takeException(), isNull);
+  });
+}

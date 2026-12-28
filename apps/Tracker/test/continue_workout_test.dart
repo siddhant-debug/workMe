@@ -117,6 +117,8 @@ void main() {
       await settle(t);
       await t.tap(find.byKey(const Key('finish-confirm')));
       await settle(t);
+      await t.tap(find.byKey(const Key('finished-done')));
+      await settle(t);
       final ws = (await t.runAsync(() => db.select(db.workouts).get()))!;
       expect(ws.length, 1);
       expect(ws.single.startedAt, morning);

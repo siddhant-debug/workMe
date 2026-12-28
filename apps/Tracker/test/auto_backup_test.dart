@@ -76,6 +76,8 @@ void main() {
     await settle(t);
     await t.tap(find.byKey(const Key('finish-confirm')));
     await settle(t);
+    await t.tap(find.byKey(const Key('finished-done')));
+    await settle(t);
   }
 
   group('files', () {

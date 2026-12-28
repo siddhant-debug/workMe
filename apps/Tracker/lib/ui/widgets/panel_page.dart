@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../theme/tokens.dart';
 
@@ -12,6 +13,7 @@ class PanelPage extends StatelessWidget {
     this.hero,
     this.padStatusBar = true,
     this.bottomInset = 120,
+    this.cache,
   });
 
   final Widget top;
@@ -23,6 +25,9 @@ class PanelPage extends StatelessWidget {
 
   /// 120 clears the floating tab bar. Use 40 on pushed screens.
   final double bottomInset;
+
+  /// How far past the screen's edges to build. Null is Flutter's own 250.
+  final double? cache;
 
   static const _round = BorderRadius.vertical(
     top: Radius.circular(Tokens.panelRadius),
@@ -81,6 +86,9 @@ class PanelPage extends StatelessWidget {
       ),
     );
     final list = ListView(
+      scrollCacheExtent: cache == null
+          ? null
+          : ScrollCacheExtent.pixels(cache!),
       padding: EdgeInsets.only(bottom: bottomInset),
       children: [
         Stack(
