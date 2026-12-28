@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/exercise_catalogue.dart';
 import '../data/muscles.dart';
 import '../db/database.dart';
+import '../logic/plan_tabs.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'custom_exercise_screen.dart';
 import 'muscle_views.dart';
+import 'widgets/day_picker.dart';
 import 'widgets/panel_page.dart';
+import 'widgets/part_head.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/pushed_top.dart';
 import 'widgets/section_head.dart';
-import 'widgets/segments.dart';
 import 'widgets/square_button.dart';
+import 'widgets/swipe_tabs.dart';
 
 class PlanBuilderScreen extends ConsumerStatefulWidget {
   /// Builds a new plan, or edits [editing].
@@ -28,7 +30,8 @@ class PlanBuilderScreen extends ConsumerStatefulWidget {
 class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   final _name = TextEditingController();
   final _picked = <Exercise>[];
-  ExerciseCategory? _filter;
+  /// The body part shown, null for all of them.
+  String? _part;
   String _query = '';
   bool _searching = false;
   String? _error;
@@ -91,7 +94,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
     if (!mounted) return;
     setState(() {
       final e = all.firstWhere((x) => x.id == id);
-      _filter = null;
+      _part = null;
       if (!_isPicked(e)) _picked.add(e);
     });
   }
@@ -159,7 +162,21 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   @override
   Widget build(BuildContext context) {
     final catalogue = ref.watch(catalogueProvider);
-    return Scaffold(
+    final parts = [
+      for (final g in byBodyPart(
+        catalogue.value ?? const <Exercise>[],
+        (e) => e.muscle,
+      ))
+        g.part,
+    ];
+    // The swipe takes tabs with ids: here a tab's id is its place.
+    final tabs = [
+      for (final (i, part) in parts.indexed)
+        (planId: i, name: part, exerciseIds: const <int>[]),
+    ];
+    final at = _part == null ? null : parts.indexOf(_part!);
+    void showPart(int? i) => setState(() => _part = i == null ? null : parts[i]);
+    final page = Scaffold(
       body: PanelPage(
         bottomInset: 24,
         top: PushedTop(widget.editing == null ? 'New plan' : 'Edit plan'),
@@ -246,13 +263,11 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
             ),
           ],
           const SizedBox(height: 14),
-          Segments<ExerciseCategory?>(
-            values: const [null, ...ExerciseCategory.values],
-            selected: _filter,
-            label: (c) => c == null
-                ? 'All'
-                : '${c.name[0].toUpperCase()}${c.name.substring(1)}',
-            onSelect: (c) => setState(() => _filter = c),
+          DayPicker(
+            ['All', ...parts],
+            keyPrefix: 'part',
+            selected: at == null ? 0 : at + 1,
+            onSelect: (i) => showPart(i == 0 ? null : i - 1),
           ),
           const SizedBox(height: 8),
           catalogue.when(
@@ -263,10 +278,11 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
             error: (e, _) => Text('Could not load exercises: $e'),
             data: (all) {
               final shown = [
-                for (final e in all)
-                  if ((_filter == null || e.category == _filter!.name) &&
-                      _matches(e))
-                    e,
+                for (final g in byBodyPart(
+                  all.where(_matches),
+                  (e) => e.muscle,
+                ))
+                  if (_part == null || g.part == _part) g,
               ];
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -280,14 +296,17 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
                         style: TextStyle(color: Tokens.muted),
                       ),
                     ),
-                  for (final (i, e) in shown.indexed)
-                    _CatalogueRow(
-                      exercise: e,
-                      picked: _isPicked(e),
-                      first: i == 0,
-                      onTap: () => _toggle(e),
-                      onDelete: e.isCustom ? () => _deleteOwn(e) : null,
-                    ),
+                  for (final g in shown) ...[
+                    if (_part == null) PartHead(g.part),
+                    for (final (i, e) in g.items.indexed)
+                      _CatalogueRow(
+                        exercise: e,
+                        picked: _isPicked(e),
+                        first: i == 0,
+                        onTap: () => _toggle(e),
+                        onDelete: e.isCustom ? () => _deleteOwn(e) : null,
+                      ),
+                  ],
                 ],
               );
             },
@@ -301,6 +320,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
         ),
       ),
     );
+    return SwipeTabs(tabs, selected: at, onSelect: showPart, child: page);
   }
 }
 

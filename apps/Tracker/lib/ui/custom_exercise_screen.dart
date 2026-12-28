@@ -19,8 +19,19 @@ const _equipment = [
   'Other',
 ];
 
-String _dayName(ExerciseCategory c) =>
-    c.name[0].toUpperCase() + c.name.substring(1);
+/// The database still files each exercise under push, pull or legs. It is
+/// worked out from the main muscle, so the user is not asked.
+ExerciseCategory _categoryFor(Muscle m) => switch (m.part) {
+  BodyPart.legs => ExerciseCategory.legs,
+  BodyPart.back => ExerciseCategory.pull,
+  BodyPart.shoulders when m == Muscle.rearDelt => ExerciseCategory.pull,
+  BodyPart.arms
+      when m != Muscle.tricepsLong &&
+          m != Muscle.tricepsLateral &&
+          m != Muscle.tricepsMedial =>
+    ExerciseCategory.pull,
+  _ => ExerciseCategory.push,
+};
 
 /// Makes an exercise of the user's own. Pops with the new exercise's id.
 class CustomExerciseScreen extends ConsumerStatefulWidget {
@@ -33,7 +44,6 @@ class CustomExerciseScreen extends ConsumerStatefulWidget {
 
 class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
   final _name = TextEditingController();
-  ExerciseCategory _category = ExerciseCategory.push;
   String _equip = _equipment.first;
   final _main = <Muscle>[];
   final _helping = <Muscle>[];
@@ -79,7 +89,7 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
     }
     final id = await db.addCustomExercise(
       name: _name.text,
-      category: _category,
+      category: _categoryFor(_main.first),
       equipment: _equip,
       muscles: (primary: List.of(_main), secondary: List.of(_helping)),
     );
@@ -105,20 +115,6 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
               errorText: _error,
               errorMaxLines: 2,
             ),
-          ),
-          const SizedBox(height: 16),
-          _title('Day'),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<ExerciseCategory>(
-            key: const Key('custom-category'),
-            initialValue: _category,
-            isExpanded: true,
-            dropdownColor: Tokens.control,
-            items: [
-              for (final c in ExerciseCategory.values)
-                DropdownMenuItem(value: c, child: Text(_dayName(c))),
-            ],
-            onChanged: (c) => setState(() => _category = c ?? _category),
           ),
           const SizedBox(height: 16),
           _title('Equipment'),

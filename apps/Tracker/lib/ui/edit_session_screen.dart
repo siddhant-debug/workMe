@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/file_tools.dart';
 import '../db/database.dart';
 import '../logic/format.dart';
+import '../logic/plan_tabs.dart';
 import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'save_failed.dart';
 import 'widgets/panel_page.dart';
+import 'widgets/part_head.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/pushed_top.dart';
 import 'widgets/section_head.dart';
@@ -313,15 +315,18 @@ class _PickExerciseSheetState extends State<_PickExerciseSheet> {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
                   children: [
-                    for (final (i, e) in shown.indexed)
-                      SheetRow(
-                        e.name,
-                        '${e.category} · ${e.equipment}',
-                        key: Key('add-${e.id}'),
-                        first: i == 0,
-                        tapIcon: Icons.add,
-                        onTap: () => Navigator.of(context).pop(e),
-                      ),
+                    for (final g in byBodyPart(shown, (e) => e.muscle)) ...[
+                      PartHead(g.part),
+                      for (final (i, e) in g.items.indexed)
+                        SheetRow(
+                          e.name,
+                          e.equipment,
+                          key: Key('add-${e.id}'),
+                          first: i == 0,
+                          tapIcon: Icons.add,
+                          onTap: () => Navigator.of(context).pop(e),
+                        ),
+                    ],
                     if (shown.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(24),

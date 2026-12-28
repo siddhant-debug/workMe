@@ -70,3 +70,19 @@ String muscleGroup(String muscle) {
   final group = _groupOf[muscle] ?? muscle;
   return muscleGroups.contains(group) ? group : 'Other';
 }
+
+/// [all] under its body parts, in the order of [muscleGroups]. A part with
+/// nothing in it is left out.
+List<({String part, List<T> items})> byBodyPart<T>(
+  Iterable<T> all,
+  String Function(T) muscle,
+) {
+  final found = <String, List<T>>{};
+  for (final e in all) {
+    (found[muscleGroup(muscle(e))] ??= []).add(e);
+  }
+  return [
+    for (final part in muscleGroups)
+      if (found[part] case final items?) (part: part, items: items),
+  ];
+}

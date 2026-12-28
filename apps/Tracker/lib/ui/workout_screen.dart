@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/auto_backup.dart';
 import '../data/file_tools.dart';
 import '../data/muscles.dart';
+import '../logic/plan_tabs.dart';
 import '../data/screen_awake.dart';
 import '../db/database.dart';
 import '../logic/format.dart';
@@ -610,9 +611,10 @@ class _SwapSheetState extends State<_SwapSheet> {
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
+    final part = muscleGroup(widget.current.muscle);
     final shown = [
       for (final e in widget.choices)
-        if ((!_sameGroup || e.category == widget.current.category) &&
+        if ((!_sameGroup || muscleGroup(e.muscle) == part) &&
             (q.isEmpty || e.name.toLowerCase().contains(q)))
           e,
     ];
@@ -658,7 +660,7 @@ class _SwapSheetState extends State<_SwapSheet> {
                 key: const Key('swap-same-group'),
                 contentPadding: side,
                 title: Text(
-                  'Only ${widget.current.category} exercises',
+                  'Only ${part.toLowerCase()} exercises',
                   style: const TextStyle(fontSize: 15),
                 ),
                 value: _sameGroup,

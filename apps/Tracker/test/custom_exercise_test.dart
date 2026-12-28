@@ -103,10 +103,8 @@ void main() {
   testWidgets('saves the exercise and adds it to the plan', (t) async {
     await openOwnForm(t);
     await t.enterText(find.byKey(const Key('custom-name')), 'Landmine press');
-    await t.tap(find.byKey(const Key('custom-category')));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Pull').last);
-    await t.pumpAndSettle();
+    // No Push, Pull or Legs to pick: the muscle says enough.
+    expect(find.byKey(const Key('custom-category')), findsNothing);
     await t.tap(find.byKey(const Key('custom-equipment')));
     await t.pumpAndSettle();
     await t.tap(find.text('Dumbbell').last);
@@ -125,7 +123,7 @@ void main() {
     final saved = (await t.runAsync(() => db.catalogue()))!.last;
     expect(saved.name, 'Landmine press');
     expect(saved.isCustom, isTrue);
-    expect(saved.category, 'pull');
+    expect(saved.category, 'push');
     expect(saved.equipment, 'Dumbbell');
     expect(muscleInfo('Landmine press').primary, [Muscle.upperChest]);
     expect(muscleInfo('Landmine press').secondary, [Muscle.frontDelt]);

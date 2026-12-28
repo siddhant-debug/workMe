@@ -93,15 +93,22 @@ void main() {
       expect(find.text('Pull-ups'), findsOneWidget);
     });
 
-    testWidgets('category chips filter the catalogue', (t) async {
+    testWidgets('body part tabs filter the catalogue', (t) async {
       await openBuilder(t);
       expect(find.text('Barbell bench press'), findsOneWidget);
       expect(find.text('Pull-ups'), findsOneWidget);
+      // All is grouped under the body parts.
+      for (final part in ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs']) {
+        expect(find.byKey(Key('group-$part')), findsOneWidget);
+      }
+      expect(find.text('Push'), findsNothing);
+      expect(find.text('Pull'), findsNothing);
 
-      await t.tap(find.text('Pull').first);
+      await t.tap(find.text('Back').first);
       await t.pumpAndSettle();
       expect(find.text('Pull-ups'), findsOneWidget);
       expect(find.text('Barbell bench press'), findsNothing);
+      expect(find.byKey(const Key('group-Back')), findsNothing);
     });
 
     testWidgets('tapping a picked exercise again removes it', (t) async {
