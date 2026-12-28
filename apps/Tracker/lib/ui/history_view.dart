@@ -7,19 +7,27 @@ import '../logic/compare.dart';
 import '../logic/format.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
+import '../logic/week_total.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'compare_screen.dart';
 import 'edit_session_screen.dart';
-import 'widgets/day_filters.dart';
-import 'widgets/glass_card.dart';
+import 'widgets/display.dart';
+import 'widgets/hero_caption.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/section_head.dart';
+import 'widgets/segments.dart';
+import 'widgets/set_tokens.dart';
 
 List<SetLog> _logs(LoggedExercise e) => [
   for (final s in e.sets) SetLog(s.weightKg, s.reps),
 ];
 
-double _volume(WorkoutDetail w) =>
-    volumeKg([for (final e in w.exercises) ..._logs(e)]);
+List<SetLog> _allLogs(WorkoutDetail w) => [
+  for (final e in w.exercises) ..._logs(e),
+];
+
+double _volume(WorkoutDetail w) => volumeKg(_allLogs(w));
 
 /// The kind of session: the category with the most sets.
 ExerciseCategory? _kind(WorkoutDetail w) {
@@ -38,14 +46,17 @@ ExerciseCategory? _kind(WorkoutDetail w) {
   return null;
 }
 
+/// The heading of a week before this one.
 String _weekLabel(DateTime week, DateTime now) {
   final thisWeek = weekStart(now);
-  if (week == thisWeek) return 'THIS WEEK';
   if (week == DateTime(thisWeek.year, thisWeek.month, thisWeek.day - 7)) {
-    return 'LAST WEEK';
+    return 'Last week';
   }
-  return 'WEEK OF ${week.day} ${months[week.month - 1].toUpperCase()}';
+  return 'Week of ${week.day} ${months[week.month - 1]}';
 }
+
+/// How many exercises a session shows before "more exercises".
+const _shownExercises = 3;
 
 class HistoryView extends ConsumerStatefulWidget {
   const HistoryView({super.key});
@@ -59,6 +70,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   /// The ticked sessions while two are being picked, null otherwise.
   List<WorkoutDetail>? _picked;
+
+  /// The sessions opened to show every exercise.
+  final Set<int> _expanded = {};
 
   bool _isPicked(WorkoutDetail w) =>
       _picked?.any((p) => p.workout.id == w.workout.id) ?? false;
@@ -121,13 +135,80 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     ref.invalidate(historyProvider);
   }
 
+  /// The title, the Compare button when [canPick], and the filter.
+  Widget _top({required bool canPick}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // The button drops below the title when both do not fit on one line.
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          const Display('History', 44),
+          if (canPick)
+            TextButton.icon(
+              key: const Key('compare-start'),
+              onPressed: () => setState(() => _picked = const []),
+              style: TextButton.styleFrom(
+                backgroundColor: Tokens.control,
+                foregroundColor: Tokens.text,
+                minimumSize: const Size(44, 44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              icon: const Icon(Icons.compare_arrows, size: 20),
+              label: const Text('Compare'),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Segments<ExerciseCategory?>(
+        values: const [null, ...ExerciseCategory.values],
+        selected: _filter,
+        label: (c) => c == null
+            ? 'All'
+            : '${c.name[0].toUpperCase()}${c.name.substring(1)}',
+        onSelect: (c) => setState(() => _filter = c),
+      ),
+    ],
+  );
+
+  /// The kg moved this week by the sessions the filter keeps.
+  Widget _hero(List<WorkoutDetail> shown, DateTime now) {
+    final week = weekTotal([
+      for (final w in shown)
+        (start: w.workout.startedAt, sets: _allLogs(w)),
+    ], now);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HeroCaption(
+          'Kg moved this week',
+          week.sessions == 1 ? '1 session' : '${week.sessions} sessions',
+        ),
+        Display(
+          fmtThousands(week.volumeKg),
+          98,
+          color: Tokens.accent,
+          textKey: const Key('week-total'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(historyProvider);
     final now = ref.watch(clockProvider)();
     return async.when(
-      loading: () => const SizedBox.shrink(),
-      error: (e, _) => Center(child: Text('Could not load history: $e')),
+      loading: () => PanelPage(top: _top(canPick: false), sheet: const []),
+      error: (e, _) => PanelPage(
+        top: _top(canPick: false),
+        sheet: [_Empty('Could not load history: $e')],
+      ),
       data: (all) {
         final shown = [
           for (final w in all)
@@ -135,33 +216,6 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         ];
         final canPick = all.where(_hasSets).length >= 2;
         final picked = _picked;
-        final list = ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
-          children: [
-            DayFilters(
-              selected: _filter,
-              onSelect: (c) => setState(() => _filter = c),
-            ),
-            if (canPick && picked == null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  key: const Key('compare-start'),
-                  onPressed: () => setState(() => _picked = const []),
-                  icon: const Icon(Icons.compare_arrows, size: 20),
-                  label: const Text('Compare'),
-                ),
-              )
-            else
-              const SizedBox(height: 16),
-            if (all.isEmpty)
-              const _Empty('No sessions yet')
-            else if (shown.isEmpty)
-              const _Empty('No sessions here')
-            else
-              ..._weeks(shown, now),
-          ],
-        );
         // Above the list, so it stays in view while scrolling.
         return Column(
           children: [
@@ -170,7 +224,22 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 count: picked.length,
                 onCancel: () => setState(() => _picked = null),
               ),
-            Expanded(child: list),
+            Expanded(
+              child: PanelPage(
+                // The pick bar covers the status bar while it shows.
+                padStatusBar: picked == null,
+                top: _top(canPick: canPick && picked == null),
+                hero: _hero(shown, now),
+                sheet: [
+                  if (all.isEmpty)
+                    const _Empty('No sessions yet')
+                  else if (shown.isEmpty)
+                    const _Empty('No sessions here')
+                  else
+                    ..._weeks(shown, now),
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -182,52 +251,49 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     for (final w in sessions) {
       weeks.putIfAbsent(weekStart(w.workout.startedAt), () => []).add(w);
     }
+    final thisWeek = weekStart(now);
     return [
       for (final e in weeks.entries) ...[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 0, 10),
-          child: Text(
-            '${_weekLabel(e.key, now)} · '
-            '${fmtThousands(e.value.fold(0.0, (s, w) => s + _volume(w)))} KG',
-            style: const TextStyle(
-              color: Tokens.muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
+        // This week's total is the hero, so it has no heading.
+        if (e.key != thisWeek)
+          Padding(
+            padding: const EdgeInsets.only(top: 18),
+            child: SectionHead(
+              '${_weekLabel(e.key, now)}, '
+              '${fmtThousands(e.value.fold(0.0, (s, w) => s + _volume(w)))} kg',
             ),
           ),
-        ),
-        for (final w in e.value)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _picked == null
-                ? _SessionCard(
+        for (final (i, w) in e.value.indexed)
+          _picked == null
+              ? _SessionRow(
+                  session: w,
+                  first: i == 0,
+                  expanded: _expanded.contains(w.workout.id),
+                  onExpand: () => setState(() => _expanded.add(w.workout.id)),
+                  onDelete: () => _delete(w),
+                  onEdit: () => _edit(w),
+                )
+              : _Pickable(
+                  key: Key('pick-session-${w.workout.id}'),
+                  picked: _isPicked(w),
+                  onTap: _hasSets(w) ? () => _tick(w) : null,
+                  child: _SessionRow(
                     session: w,
-                    onDelete: () => _delete(w),
-                    onEdit: () => _edit(w),
-                  )
-                : _Pickable(
-                    key: Key('pick-session-${w.workout.id}'),
-                    picked: _isPicked(w),
-                    onTap: _hasSets(w) ? () => _tick(w) : null,
-                    child: _SessionCard(
-                      session: w,
-                      trailing: _hasSets(w)
-                          ? Icon(
-                              _isPicked(w)
-                                  ? Icons.check_circle
-                                  : Icons.circle_outlined,
-                              color: _isPicked(w)
-                                  ? Tokens.green
-                                  : Tokens.muted,
-                            )
-                          : const Text(
-                              'No sets',
-                              style: TextStyle(color: Tokens.muted),
-                            ),
-                    ),
+                    first: i == 0,
+                    expanded: true,
+                    trailing: _hasSets(w)
+                        ? Icon(
+                            _isPicked(w)
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                            color: _isPicked(w) ? Tokens.accent : Tokens.muted,
+                          )
+                        : const Text(
+                            'No sets',
+                            style: TextStyle(color: Tokens.muted),
+                          ),
                   ),
-          ),
+                ),
       ],
     ];
   }
@@ -243,27 +309,36 @@ class _PickBar extends StatelessWidget {
   final VoidCallback onCancel;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 0, 12, 4),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            count == 0 ? 'Pick two sessions' : '$count of 2 picked',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: Tokens.top,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Tokens.side, 4, 12, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                count == 0 ? 'Pick two sessions' : '$count of 2 picked',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton(
+              key: const Key('compare-cancel'),
+              onPressed: onCancel,
+              child: const Text('Cancel'),
+            ),
+          ],
         ),
-        TextButton(
-          key: const Key('compare-cancel'),
-          onPressed: onCancel,
-          child: const Text('Cancel'),
-        ),
-      ],
+      ),
     ),
   );
 }
 
-/// A session card that can be ticked. [onTap] is null when it cannot be.
+/// A session row that can be ticked. [onTap] is null when it cannot be.
 class _Pickable extends StatelessWidget {
   const _Pickable({
     super.key,
@@ -296,22 +371,33 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 48),
+    padding: const EdgeInsets.only(top: 40),
     child: Center(
       child: Text(text, style: const TextStyle(color: Tokens.muted)),
     ),
   );
 }
 
-class _SessionCard extends StatelessWidget {
-  const _SessionCard({
+/// One session: name, volume, date, and every exercise with its sets.
+class _SessionRow extends StatelessWidget {
+  const _SessionRow({
     required this.session,
+    required this.first,
+    required this.expanded,
+    this.onExpand,
     this.onDelete,
     this.onEdit,
     this.trailing,
   });
 
   final WorkoutDetail session;
+
+  /// The first session of a week has no line above it.
+  final bool first;
+
+  /// Every exercise shows, not only the first three.
+  final bool expanded;
+  final VoidCallback? onExpand;
   final VoidCallback? onDelete;
   final VoidCallback? onEdit;
 
@@ -332,7 +418,18 @@ class _SessionCard extends StatelessWidget {
     final when = minutes == null
         ? fmtDayDate(w.startedAt)
         : '${fmtDayDate(w.startedAt)} · $minutes min';
-    return GlassCard(
+    final all = session.exercises;
+    final shown = expanded ? all.length : _shownExercises;
+    final hidden = all.length - shown;
+    return Container(
+      padding: const EdgeInsets.only(top: 12, bottom: 12),
+      decoration: BoxDecoration(
+        border: Border(
+          top: first
+              ? BorderSide.none
+              : const BorderSide(color: Tokens.line, width: 1.5),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -341,38 +438,46 @@ class _SessionCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    // A long name or large text moves the volume below.
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            fontSize: 27,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.95,
+                          ),
+                        ),
+                        Text(
+                          '${fmtThousands(_volume(session))} kg',
+                          style: const TextStyle(
+                            color: Tokens.accent,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
                     Text(
                       when,
-                      style: const TextStyle(color: Tokens.muted, fontSize: 13),
+                      style: const TextStyle(
+                        color: Tokens.muted,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
               ),
-              // Wraps at a large text size; the name keeps the other space.
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 110),
-                child: Text(
-                  '${fmtThousands(_volume(session))} kg',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    color: Tokens.green,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
               if (trailing != null)
                 Padding(
-                  padding: const EdgeInsets.only(left: 12),
+                  padding: const EdgeInsets.only(left: 12, top: 6),
                   child: trailing,
                 )
               else
@@ -394,27 +499,38 @@ class _SessionCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
-          for (final e in session.exercises)
+          for (final e in all.take(shown))
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // The name wraps; it is never cut off.
-                  Expanded(child: Text(e.exercise.name)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      fmtSets(
-                        _logs(e),
-                        bodyweight: e.exercise.equipment == 'Bodyweight',
-                      ),
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(color: Tokens.soft),
+                  Text(
+                    e.exercise.name,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  SetTokens(
+                    _logs(e),
+                    bodyweight: e.exercise.equipment == 'Bodyweight',
+                  ),
                 ],
+              ),
+            ),
+          if (hidden > 0)
+            TextButton(
+              key: Key('more-exercises-${w.id}'),
+              onPressed: onExpand,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+                alignment: Alignment.centerLeft,
+              ),
+              child: Text(
+                hidden == 1 ? '1 more exercise' : '$hidden more exercises',
               ),
             ),
         ],

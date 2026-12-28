@@ -82,9 +82,13 @@ void main() {
       await session(DateTime(2026, 12, 1, 9), pushPlan, push, [10]);
     });
     await pumpHistory(t);
-    expect(find.text('THIS WEEK · 1,200 KG'), findsOneWidget);
-    expect(find.text('LAST WEEK · 800 KG'), findsOneWidget);
-    expect(find.text('WEEK OF 30 NOV · 400 KG'), findsOneWidget);
+    // This week's total is the hero number.
+    expect(
+      t.widget<Text>(find.byKey(const Key('week-total'))).data,
+      '1,200',
+    );
+    expect(find.text('Last week, 800 kg'), findsOneWidget);
+    expect(find.text('Week of 30 Nov, 400 kg'), findsOneWidget);
   });
 
   testWidgets('a session card shows plan, volume, date, length and sets', (
@@ -98,7 +102,9 @@ void main() {
     expect(find.text('1,080 kg'), findsOneWidget);
     expect(find.text('Wed 16 Dec · 60 min'), findsOneWidget);
     expect(find.text(push.name), findsOneWidget);
-    expect(find.text('40 × 10, 9, 8'), findsOneWidget);
+    expect(find.text('40×10'), findsOneWidget);
+    expect(find.text('40×9'), findsOneWidget);
+    expect(find.text('40×8'), findsOneWidget);
   });
 
   testWidgets('a session that never ended shows only the date', (t) async {
@@ -123,7 +129,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Push day'), findsNothing);
     expect(find.text('Pull day'), findsOneWidget);
-    expect(find.text('THIS WEEK · 400 KG'), findsOneWidget);
+    expect(t.widget<Text>(find.byKey(const Key('week-total'))).data, '400');
 
     await t.tap(find.text('Legs'));
     await t.pumpAndSettle();

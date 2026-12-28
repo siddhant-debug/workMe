@@ -127,43 +127,18 @@ class _ShellState extends ConsumerState<Shell> {
         child: Stack(
         fit: StackFit.expand,
         children: [
-          SafeArea(
-            // The panels of the other tabs reach behind the status bar.
-            top: _index == 3,
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // The other tabs draw their own top panels.
-                if (_index == 3)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                    child: Text(
-                      _tabs[_index].label,
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.8,
-                      ),
-                    ),
-                  ),
-                // Plans live on the Workout tab for now; the other tabs are
-                // still empty.
-                if (_index == 0)
-                  Expanded(
-                    child: TodayView(
-                      onStart: () => setState(() {
-                        _index = 1;
-                        _collapsed = false;
-                      }),
-                    ),
-                  ),
-                if (_index == 1) const Expanded(child: PlansView()),
-                if (_index == 2) const Expanded(child: ProgressView()),
-                if (_index == 3) const Expanded(child: HistoryView()),
-              ],
+          // Each tab draws its own panels, which reach behind the status bar.
+          switch (_index) {
+            0 => TodayView(
+              onStart: () => setState(() {
+                _index = 1;
+                _collapsed = false;
+              }),
             ),
-          ),
+            1 => const PlansView(),
+            2 => const ProgressView(),
+            _ => const HistoryView(),
+          },
           // Full bar at the top of a list.
           Positioned(
             left: 16,

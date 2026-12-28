@@ -217,13 +217,13 @@ void main() {
     expect(inside('pick-newer', 'Choose'), findsOneWidget);
 
     await tap(t, 'pick-newer');
-    expect(find.text('SAME'), findsNothing);
+    expect(find.text('Same'), findsNothing);
     double y(Finder f) => t.getTopLeft(f).dy;
     final pec = key('pick-item-${id('Pec deck fly')}');
     final face = key('pick-item-${id('Face pull')}');
-    expect(y(find.text('SIMILAR')), lessThan(y(pec)));
-    expect(y(pec), lessThan(y(find.text('OTHERS'))));
-    expect(y(find.text('OTHERS')), lessThan(y(face)));
+    expect(y(find.text('Similar')), lessThan(y(pec)));
+    expect(y(pec), lessThan(y(find.text('Others'))));
+    expect(y(find.text('Others')), lessThan(y(face)));
 
     await tap(t, 'pick-item-${id('Face pull')}');
     expect(
@@ -290,10 +290,10 @@ void main() {
       }
       expect(find.text('Compare'), findsOneWidget);
       final list = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(key('only-newer'), 200, scrollable: list);
       await t.scrollUntilVisible(key('pick-older'), 200, scrollable: list);
       await tap(t, 'pick-older');
       await tap(t, 'pick-item-${id('Incline dumbbell press')}');
-      await t.scrollUntilVisible(key('only-newer'), 200, scrollable: list);
       expect(t.takeException(), isNull);
     });
   }
