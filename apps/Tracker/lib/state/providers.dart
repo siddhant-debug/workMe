@@ -251,7 +251,7 @@ typedef TodayStats = ({
   TodaySplit? split, // null when no split is active or it has no plan day
   List<TodayDay?> days, // the split's days, null for rest; else every plan
   TodaySession? session, // null when nothing was logged today
-  Set<int> daysTrained, // days of this month
+  Set<int> daysTrained, // weekday numbers, Monday = 1
   int sessionsThisWeek,
   double volume, // kg lifted this week
   double? shareAtLeast8, // null when no sets this week
@@ -363,10 +363,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     split: split,
     days: choices,
     session: session,
-    daysTrained: {
-      for (final d in dates)
-        if (d.year == now.year && d.month == now.month) d.day,
-    },
+    daysTrained: thisWeek.map((d) => d.weekday).toSet(),
     sessionsThisWeek: thisWeek.length,
     volume: volumeKg(sets),
     shareAtLeast8: sets.isEmpty ? null : shareOfSetsAtLeast8(sets),
