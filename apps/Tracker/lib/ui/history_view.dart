@@ -18,6 +18,7 @@ import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/plan_tabs_row.dart';
 import 'widgets/set_tokens.dart';
+import 'widgets/swipe_tabs.dart';
 
 List<SetLog> _logs(LoggedExercise e) => [
   for (final s in e.sets) SetLog(s.weightKg, s.reps),
@@ -220,7 +221,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
             ? const <WorkoutDetail>[]
             : shown.where(_hasSets).take(2).toList();
         // Above the list, so it stays in view while scrolling.
-        return Column(
+        final page = Column(
           children: [
             if (picked != null)
               _PickBar(
@@ -252,6 +253,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               ),
             ),
           ],
+        );
+        return SwipeTabs(
+          tabs,
+          selected: tab?.planId,
+          onSelect: (id) => setState(() => _planId = id),
+          child: page,
         );
       },
     );

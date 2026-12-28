@@ -100,10 +100,11 @@ void main() {
     await tap(find.text('Finish'));
     await finish(t);
 
-    // Progress: every range chip.
+    // Progress: every range in the drop-down.
     await goTab(t, 'Progress');
-    for (final r in ['1W', '1M', '3M', '6M', '1Y']) {
-      await tap(find.text(r));
+    for (final r in ['1W', '1M', '1Y', '6M', '3M']) {
+      await tap(find.byKey(const Key('range-menu')));
+      await tap(find.byKey(Key('range-$r')));
     }
 
     // A row opens the exercise's own screen.

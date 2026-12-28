@@ -215,8 +215,10 @@ void main() {
         find.text('1 more exercise not trained in this range.'),
         findsOneWidget,
       );
-      await t.tap(find.text('1Y'));
-      await t.pump();
+      await t.tap(find.byKey(const Key('range-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('range-1Y')));
+      await t.pumpAndSettle();
       expect(find.byKey(Key('progress-row-${pull.id}')), findsOneWidget);
       expect(find.byKey(const Key('hidden-note')), findsNothing);
     });

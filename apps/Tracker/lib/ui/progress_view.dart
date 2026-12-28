@@ -22,8 +22,15 @@ import 'widgets/section_head.dart';
 import 'widgets/segments.dart';
 import 'widgets/set_tokens.dart';
 import 'widgets/sheet_row.dart';
+import 'widgets/swipe_tabs.dart';
 
-const _ranges = <String, int>{'1W': 7, '1M': 30, '3M': 90, '6M': 182, '1Y': 365};
+const _ranges = <String, int>{
+  '1W': 7,
+  '1M': 30,
+  '3M': 90,
+  '6M': 182,
+  '1Y': 365,
+};
 
 /// The range as the hero caption says it.
 const _rangeNames = <String, String>{
@@ -39,6 +46,62 @@ class ProgressView extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<ProgressView> createState() => _ProgressViewState();
+}
+
+/// The chosen range as one button, with all the ranges in a drop-down.
+class _RangeMenu extends StatelessWidget {
+  const _RangeMenu({required this.selected, required this.onSelect});
+
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      key: const Key('range-menu'),
+      tooltip: 'Time range',
+      initialValue: selected,
+      position: PopupMenuPosition.under,
+      onSelected: onSelect,
+      itemBuilder: (_) => [
+        for (final r in _ranges.keys)
+          PopupMenuItem<String>(
+            key: Key('range-$r'),
+            value: r,
+            child: Text(
+              r,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: r == selected ? Tokens.accent : Tokens.text,
+              ),
+            ),
+          ),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.only(left: 16, right: 10),
+        decoration: BoxDecoration(
+          color: Tokens.control,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              selected,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Tokens.text,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.expand_more, size: 20, color: Tokens.muted),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// An exercise and its sessions inside the chosen range.
@@ -92,9 +155,10 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
         var hidden = 0;
         // A plan's exercises come in the plan's order.
         final of = {for (final p in all) p.exercise.id: p};
-        for (final p in tab == null
-            ? all
-            : [for (final id in tab.exerciseIds) ?of[id]]) {
+        for (final p
+            in tab == null
+                ? all
+                : [for (final id in tab.exerciseIds) ?of[id]]) {
           final inRange = [
             for (final s in p.sessions)
               if (!s.date.isBefore(from)) s,
@@ -113,26 +177,28 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           for (final e in shown)
             if (e.sessions.length == 1) e,
         ];
-        return PanelPage(
+        final page = PanelPage(
           top: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _title,
-              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Expanded(child: _title),
+                  const SizedBox(width: 12),
+                  _RangeMenu(
+                    selected: _range,
+                    onSelect: (r) => setState(() => _range = r),
+                  ),
+                ],
+              ),
               if (PlanTabsRow.shows(tabs)) ...[
+                const SizedBox(height: 12),
                 PlanTabsRow(
                   tabs,
                   selected: tab?.planId,
                   onSelect: (id) => setState(() => _planId = id),
                 ),
-                const SizedBox(height: 8),
               ],
-              Segments<String>(
-                values: _ranges.keys.toList(),
-                selected: _range,
-                label: (r) => r,
-                onSelect: (r) => setState(() => _range = r),
-              ),
             ],
           ),
           hero: shown.isEmpty ? null : _hero(shown, tab?.name),
@@ -185,6 +251,12 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
                 ),
               ),
           ],
+        );
+        return SwipeTabs(
+          tabs,
+          selected: tab?.planId,
+          onSelect: (id) => setState(() => _planId = id),
+          child: page,
         );
       },
     );
@@ -289,9 +361,7 @@ String _changeText(List<ExerciseSession> sessions) {
   final first = bestSet(sessions.first.sets)!;
   final last = bestSet(sessions.last.sets)!;
   final kg = roundKg(last.weightKg - first.weightKg);
-  return kg != 0
-      ? fmtChange(kg: kg)
-      : fmtChange(reps: last.reps - first.reps);
+  return kg != 0 ? fmtChange(kg: kg) : fmtChange(reps: last.reps - first.reps);
 }
 
 /// One lift that went up: its name and sets, and how much on the right.
@@ -324,10 +394,7 @@ class _HeroLift extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      exercise.name,
-                      style: small.copyWith(fontSize: 17),
-                    ),
+                    Text(exercise.name, style: small.copyWith(fontSize: 17)),
                     Text(
                       '${fmtSet(up.before, bodyweight: bw)} → '
                       '${fmtSet(up.after, bodyweight: bw)}',
@@ -572,9 +639,8 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
   /// Every session of the exercise, newest first, whatever range is chosen.
   List<Widget> _history(List<ExerciseSession> all, DateTime today, bool bw) {
     // "Fri 11 Dec", with the year when it is not this one.
-    String date(DateTime d) => d.year == today.year
-        ? fmtDayDate(d)
-        : '${fmtDayDate(d)} ${d.year}';
+    String date(DateTime d) =>
+        d.year == today.year ? fmtDayDate(d) : '${fmtDayDate(d)} ${d.year}';
     return [
       const Padding(
         key: Key('history-card'),
@@ -590,9 +656,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
           '',
           captionWidget: SetTokens(s.sets, bodyweight: bw),
           // The session's volume; none for bodyweight alone.
-          value: volumeKg(s.sets) > 0
-              ? fmtThousands(volumeKg(s.sets))
-              : null,
+          value: volumeKg(s.sets) > 0 ? fmtThousands(volumeKg(s.sets)) : null,
         ),
     ];
   }
@@ -682,8 +746,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
 
     final String when;
     if (wholeWeek) {
-      when =
-          'This week, ${sessions == 1 ? '1 session' : '$sessions sessions'}';
+      when = 'This week, ${sessions == 1 ? '1 session' : '$sessions sessions'}';
     } else if (_daily) {
       when = sel == last
           ? '${fmtDayDate(chosen.start)} (today)'
@@ -827,9 +890,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _daily
-                      ? 'Mon'
-                      : _dayText(totals.first.start),
+                  _daily ? 'Mon' : _dayText(totals.first.start),
                   style: const TextStyle(fontSize: 11, color: Tokens.muted),
                 ),
                 Text(
@@ -863,7 +924,9 @@ class _WeeklyCardState extends State<_WeeklyCard>
       final total = values.fold<num>(0, (a, b) => a + b);
       return switch (_metric) {
         _Metric.sessions =>
-          sessions == 1 ? '1 session this week.' : '$sessions sessions this week.',
+          sessions == 1
+              ? '1 session this week.'
+              : '$sessions sessions this week.',
         _ =>
           'This week so far ${_fmt(total)} over '
               '${sessions == 1 ? '1 session' : '$sessions sessions'}.',
@@ -880,8 +943,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
         : done.fold<num>(0, (a, b) => a + b) / done.length;
     final pct = prev > 0 ? ((cur - prev) / prev * 100).round() : null;
     final change = pct == null ? '' : ' (${pct >= 0 ? '+' : ''}$pct%)';
-    final text =
-        'This week ${_fmt(cur)} vs ${_fmt(prev)} last week$change.';
+    final text = 'This week ${_fmt(cur)} vs ${_fmt(prev)} last week$change.';
     return done.isEmpty
         ? text
         : '$text Average of the weeks you trained: ${_fmt(avg.round())}.';
@@ -936,10 +998,7 @@ class _Chart extends StatelessWidget {
     // Up to four dates, at least a day apart, none after today.
     final dateStep = math.max(1.0, now / 3);
     final weights = [...spots.map((s) => s.y), next.y];
-    final axis = weightAxis(
-      weights.reduce(math.min),
-      weights.reduce(math.max),
-    );
+    final axis = weightAxis(weights.reduce(math.min), weights.reduce(math.max));
 
     const label = TextStyle(color: Tokens.text, fontSize: 11);
     return LineChart(

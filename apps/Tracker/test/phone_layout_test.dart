@@ -16,7 +16,6 @@ import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/progress_view.dart';
 import 'package:tracker/ui/settings_screen.dart';
 import 'package:tracker/ui/widgets/floating_tab_bar.dart';
-import 'package:tracker/ui/widgets/segments.dart';
 import 'package:tracker/ui/today_view.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
@@ -90,11 +89,7 @@ void main() {
       });
 
       testWidgets('Today with the backup note and the gear', (t) async {
-        await pumpPhone(
-          t,
-          Scaffold(body: TodayView(onStart: () {})),
-          scale,
-        );
+        await pumpPhone(t, Scaffold(body: TodayView(onStart: () {})), scale);
         expect(find.byKey(const Key('backup-note')), findsOneWidget);
         expect(find.byKey(const Key('settings-button')), findsOneWidget);
         expect(t.takeException(), isNull);
@@ -165,18 +160,17 @@ void main() {
         }
       });
 
-      testWidgets('Progress plan tabs and range tabs line up', (t) async {
+      testWidgets('Progress range button sits on the title row', (t) async {
         final ex = (await db.catalogue())[1];
         final other = await db.createPlan('Arms', [ex.id]);
         final w = await db.startWorkout(other, DateTime(2026, 12, 11, 9));
         await db.logSet(w, ex.id, 20, 10, DateTime(2026, 12, 11, 9));
         await pumpPhone(t, const Scaffold(body: ProgressView()), scale);
-        // Segments is generic, so byType would not match.
-        final range = find.byWidgetPredicate((w) => w is Segments);
-        expect(
-          t.getTopLeft(find.byKey(const Key('plan-tab-0-current'))).dx,
-          t.getTopLeft(range).dx,
-        );
+        final range = find.byKey(const Key('range-menu'));
+        final title = find.text('Progress');
+        expect(t.getCenter(range).dy, closeTo(t.getCenter(title).dy, 8));
+        expect(t.getTopLeft(range).dx, greaterThan(t.getTopRight(title).dx));
+        expect(t.getSize(range).height, greaterThanOrEqualTo(44));
         expect(t.takeException(), isNull);
       });
 
@@ -221,9 +215,7 @@ void main() {
         expect(t.takeException(), isNull);
       });
 
-      testWidgets('Plan builder with a long plan and drag handles', (
-        t,
-      ) async {
+      testWidgets('Plan builder with a long plan and drag handles', (t) async {
         await pumpPhone(
           t,
           PlanBuilderScreen(editing: (await db.allDayPlans()).single),

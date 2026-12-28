@@ -40,10 +40,7 @@ void main() {
   tearDown(() => db.close());
 
   Future<void> log(DateTime at, int exercise, double kg, int reps) async {
-    final w = await db.startWorkout(
-      exercise == pull.id ? pullPlan : plan,
-      at,
-    );
+    final w = await db.startWorkout(exercise == pull.id ? pullPlan : plan, at);
     await db.logSet(w, exercise, kg, reps, at);
   }
 
@@ -114,7 +111,10 @@ void main() {
       ('6M', 'All lifts, past 6 months', '4 lifts up'),
       ('1Y', 'All lifts, past year', '5 lifts up'),
     ]) {
-      if (range != '3M') await choose(t, find.text(range));
+      if (range != '3M') {
+        await choose(t, find.byKey(const Key('range-menu')));
+        await choose(t, find.byKey(Key('range-$range')));
+      }
       expect(find.text(caption), findsOneWidget, reason: range);
       expect(heroCount(t), count, reason: range);
     }
@@ -257,17 +257,14 @@ void main() {
         await pump(t, size: size, text: text);
         expect(t.takeException(), isNull);
         expectInside(t, find.byKey(const Key('lifts-up')), size);
+        final menu = find.byKey(const Key('range-menu'));
+        expectTapTarget(t, menu);
+        await choose(t, menu);
         for (final r in ['1W', '1M', '3M', '6M', '1Y']) {
-          expectTapTarget(
-            t,
-            find
-                .ancestor(
-                  of: find.text(r),
-                  matching: find.byType(GestureDetector),
-                )
-                .first,
-          );
+          expectInside(t, find.byKey(Key('range-$r')), size);
         }
+        await choose(t, find.byKey(const Key('range-3M')));
+        expect(t.takeException(), isNull);
         final list = find.byType(Scrollable).first;
         for (final f in [
           find.byKey(Key('progress-row-$up')),
