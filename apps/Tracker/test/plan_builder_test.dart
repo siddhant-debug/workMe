@@ -182,7 +182,9 @@ void main() {
     testWidgets('empty state offers a New plan button', (t) async {
       await pumpApp(t, const Scaffold(body: PlansView()));
       expect(find.text('No plans yet'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'New plan'), findsOneWidget);
+      await t.tap(find.byTooltip('Add'));
+      await t.pumpAndSettle();
+      expect(find.text('New plan'), findsOneWidget);
     });
 
     testWidgets('lists each plan with its exercise count', (t) async {

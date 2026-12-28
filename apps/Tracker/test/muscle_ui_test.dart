@@ -51,9 +51,15 @@ void main() {
     await settle(t);
   }
 
+  Future<void> pumpOpened(WidgetTester t) async {
+    await pump(t, const PlansView());
+    await t.tap(find.text('Show exercises'));
+    await t.pumpAndSettle();
+  }
+
   group('plan card', () {
     testWidgets('each exercise says which muscles it works', (t) async {
-      await pump(t, const PlansView());
+      await pumpOpened(t);
       expect(find.text('Barbell bench press'), findsOneWidget);
       expect(find.text('Upper chest, lower chest'), findsOneWidget);
       expect(find.text('Biceps (short head)'), findsOneWidget);
@@ -62,7 +68,7 @@ void main() {
     testWidgets('the info button shows the body diagram and the lists', (
       t,
     ) async {
-      await pump(t, const PlansView());
+      await pumpOpened(t);
       await t.tap(find.byTooltip('Muscles for Barbell bench press'));
       await t.pumpAndSettle();
       expect(find.byType(BodyDiagram), findsOneWidget);
@@ -73,7 +79,7 @@ void main() {
     });
 
     testWidgets('the sheet highlights only that exercise', (t) async {
-      await pump(t, const PlansView());
+      await pumpOpened(t);
       await t.tap(find.byTooltip('Muscles for Preacher curl'));
       await t.pumpAndSettle();
       final d = t.widget<BodyDiagram>(find.byType(BodyDiagram));

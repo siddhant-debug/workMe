@@ -66,8 +66,8 @@ void main() {
     await pumpPlans(t);
     expect(find.text('2 exercises'), findsOneWidget);
     expect(find.text('1 exercise'), findsOneWidget);
-    expect(find.text(ex[0].name), findsOneWidget);
-    expect(find.text(ex[1].name), findsOneWidget);
+    expect(find.text('${ex[0].name}, ${ex[1].name}'), findsOneWidget);
+    expect(find.text(ex[2].name), findsOneWidget);
     expect(find.text('Never trained'), findsNWidgets(2));
   });
 
@@ -81,12 +81,21 @@ void main() {
     expect(find.text('Trained today'), findsOneWidget);
   });
 
-  testWidgets('a long plan shows the first four exercises and a count', (
-    t,
-  ) async {
+  testWidgets('a long plan shows two exercises until it is opened', (t) async {
     await t.runAsync(() => db.createPlan('Big', [for (final e in ex) e.id]));
     await pumpPlans(t);
-    expect(find.text('+2 more'), findsOneWidget);
+    // Push has the same first two.
+    expect(find.text('${ex[0].name}, ${ex[1].name}'), findsNWidgets(2));
+    expect(find.text(ex[5].name), findsNothing);
+    // Plans are listed by the order they were made, so Big is the last one.
+    await t.tap(find.text('Show exercises').last);
+    await t.pump();
+    for (final e in ex) {
+      expect(find.byTooltip('Muscles for ${e.name}'), findsOneWidget);
+    }
+    await t.tap(find.text('Hide exercises'));
+    await t.pump();
+    expect(find.text(ex[5].name), findsNothing);
   });
 
   testWidgets('Start opens that plan\'s workout', (t) async {

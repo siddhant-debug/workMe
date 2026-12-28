@@ -88,6 +88,8 @@ void main() {
 
   testWidgets('a split is built with a rest day and followed', (t) async {
     await pump(t, const PlansView());
+    await t.tap(find.byTooltip('Add'));
+    await t.pumpAndSettle();
     await t.tap(find.text('New split'));
     await settle(t);
     // Without a name or a plan day it says what is missing.
@@ -108,7 +110,17 @@ void main() {
     await t.pump();
     await t.tap(find.text('Save split'));
     await settle(t);
-    expect(find.text('Upper → Lower → Rest'), findsOneWidget);
+    // The followed split shows its days one by one, in order.
+    for (final (i, day) in ['Upper', 'Lower', 'Rest'].indexed) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('split-day-$i')),
+          matching: find.text(day),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.byKey(const Key('split-day-3')), findsNothing);
     expect(find.text('Following'), findsOneWidget);
     final saved = await t.runAsync(() async {
       final s = await db.activeSplit();

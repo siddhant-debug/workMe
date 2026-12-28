@@ -7,10 +7,22 @@ import '../theme/tokens.dart';
 import 'muscle_views.dart';
 import 'plan_builder_screen.dart';
 import 'split_builder_screen.dart';
-import 'widgets/glass_card.dart';
+import 'widgets/display.dart';
+import 'widgets/hero_caption.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/section_head.dart';
+import 'widgets/split_line.dart';
 import 'workout_screen.dart';
 
-const _shownExercises = 4;
+const _shownExercises = 2;
+
+const _muted = TextStyle(
+  fontSize: 14,
+  fontWeight: FontWeight.w500,
+  color: Tokens.muted,
+);
+
+const _divider = BorderSide(color: Tokens.line, width: 1.5);
 
 /// "Trained 3 days ago", from calendar days, not hours.
 String _trainedText(DateTime? last, DateTime now) {
@@ -25,9 +37,12 @@ String _trainedText(DateTime? last, DateTime now) {
   return 'Trained $days days ago';
 }
 
-/// The weekly splits: which one Today follows, and how to make one.
+/// One weekly split: the hero when Today follows it, a row of the sheet when
+/// not. With no split it is the hero that asks to pick one.
 class _SplitSection extends ConsumerWidget {
-  const _SplitSection({required this.onOpen});
+  const _SplitSection({super.key, required this.split, required this.onOpen});
+
+  final SplitSummary? split;
 
   /// Opens the builder, for a new split when the argument is null.
   final void Function(SplitSummary?) onOpen;
@@ -72,73 +87,97 @@ class _SplitSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final splits = ref.watch(splitsProvider).value ?? const [];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Weekly split',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        for (final s in splits)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: GlassCard(
-              radius: 22,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          s.split.name,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if (s.split.isActive)
-                        const Text(
-                          'Following',
-                          style: TextStyle(
-                            color: Tokens.green,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      else
-                        TextButton(
-                          onPressed: () => _follow(ref, s),
-                          child: const Text('Follow'),
-                        ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Options for ${s.split.name}',
-                        icon: const Icon(Icons.more_horiz),
-                        onSelected: (v) => v == 'edit'
-                            ? onOpen(s)
-                            : _delete(context, ref, s),
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          PopupMenuItem(value: 'delete', child: Text('Delete')),
-                        ],
-                      ),
-                    ],
+    final s = split;
+    if (s == null) return _pick();
+    final names = s.names.map((n) => n ?? 'Rest');
+    if (s.split.isActive) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: HeroCaption('Following', '')),
+              _menu(context, ref, s, Tokens.accent),
+            ],
+          ),
+          Display(s.split.name, 60, color: Tokens.accent),
+          const SizedBox(height: 8),
+          // No day is marked as today on this tab.
+          SplitLine(s.names, -1),
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.split.name,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
-                  Text(
-                    s.names.map((n) => n ?? 'Rest').join(' → '),
-                    style: const TextStyle(fontSize: 13, color: Tokens.muted),
-                  ),
-                ],
-              ),
+                ),
+                Text(names.join(' → '), style: _muted),
+              ],
             ),
           ),
-        TextButton.icon(
-          onPressed: () => onOpen(null),
-          icon: const Icon(Icons.add),
-          label: const Text('New split'),
+          const SizedBox(width: 12),
+          FilledButton(
+            onPressed: () => _follow(ref, s),
+            style: FilledButton.styleFrom(
+              backgroundColor: Tokens.control,
+              foregroundColor: Tokens.text,
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            child: const Text('Follow'),
+          ),
+          _menu(context, ref, s, Tokens.text),
+        ],
+      ),
+    );
+  }
+
+  Widget _pick() {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Display('Pick a split', 60, color: Tokens.accent),
+        SizedBox(height: 8),
+        Text(
+          'Follow one, or make a new split with the plus button.',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: Tokens.accent,
+          ),
         ),
+      ],
+    );
+  }
+
+  Widget _menu(
+    BuildContext context,
+    WidgetRef ref,
+    SplitSummary s,
+    Color color,
+  ) {
+    return PopupMenuButton<String>(
+      tooltip: 'Options for ${s.split.name}',
+      icon: Icon(Icons.more_horiz, color: color),
+      onSelected: (v) =>
+          v == 'edit' ? onOpen(s) : _delete(context, ref, s),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'edit', child: Text('Edit')),
+        PopupMenuItem(value: 'delete', child: Text('Delete')),
       ],
     );
   }
@@ -196,198 +235,260 @@ class PlansView extends ConsumerWidget {
     return plans.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Could not load plans: $e')),
-      data: (list) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+      data: (list) => _page(context, ref, list, now),
+    );
+  }
+
+  Widget _page(
+    BuildContext context,
+    WidgetRef ref,
+    List<PlanSummary> list,
+    DateTime now,
+  ) {
+    // Splits are made of plans, so without a plan there is nothing to show.
+    final splits = list.isEmpty
+        ? const <SplitSummary>[]
+        : ref.watch(splitsProvider).value ?? const [];
+    final followed = splits.where((s) => s.split.isActive).firstOrNull;
+    void openSplit(SplitSummary? editing) => _push(
+      context,
+      ref,
+      SplitBuilderScreen(
+        plans: [for (final s in list) s.plan],
+        editing: editing,
+      ),
+    );
+
+    return PanelPage(
+      top: Row(
         children: [
-          if (list.isNotEmpty) ...[
-            _SplitSection(
-              onOpen: (editing) => _push(
-                context,
-                ref,
-                SplitBuilderScreen(
-                  plans: [for (final s in list) s.plan],
-                  editing: editing,
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            const Text(
-              'Plans',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-          ],
-          FilledButton.icon(
-            onPressed: () => _push(context, ref, const PlanBuilderScreen()),
+          const Expanded(child: Display('Workout', 44)),
+          const SizedBox(width: 12),
+          PopupMenuButton<String>(
+            tooltip: 'Add',
             icon: const Icon(Icons.add),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              backgroundColor: Tokens.glassFill,
+            style: IconButton.styleFrom(
+              backgroundColor: Tokens.control,
               foregroundColor: Tokens.text,
-              side: const BorderSide(color: Tokens.glassBorder),
+              minimumSize: const Size(44, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
-            label: const Text(
-              'New plan',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
+            onSelected: (v) => v == 'plan'
+                ? _push(context, ref, const PlanBuilderScreen())
+                : openSplit(null),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'plan', child: Text('New plan')),
+              if (list.isNotEmpty)
+                const PopupMenuItem(value: 'split', child: Text('New split')),
+            ],
           ),
-          const SizedBox(height: 12),
-          if (list.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Column(
-                children: [
-                  Text(
-                    'No plans yet',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                  ),
-                  SizedBox(height: 6),
-                  Text(
-                    'Build one from the exercise catalogue.',
-                    style: TextStyle(color: Tokens.muted),
-                  ),
-                ],
-              ),
+        ],
+      ),
+      hero: list.isEmpty
+          ? null
+          : _SplitSection(
+              key: ValueKey(followed?.split.id),
+              split: followed,
+              onOpen: openSplit,
             ),
+      sheet: [
+        for (final s in splits)
+          if (!s.split.isActive)
+            _SplitSection(
+              key: ValueKey(s.split.id),
+              split: s,
+              onOpen: openSplit,
+            ),
+        if (list.isEmpty) ...[
+          const SectionHead('No plans yet'),
+          const Text('Build one from the exercise catalogue.', style: _muted),
+          const SizedBox(height: 16),
+        ] else ...[
+          const SectionHead('Plans'),
           for (final s in list)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: GestureDetector(
-                onTap: () =>
-                    _push(context, ref, WorkoutScreen(planId: s.plan.id)),
-                child: GlassCard(
-                  radius: 22,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              s.plan.name,
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          PopupMenuButton<String>(
-                            tooltip: 'Options for ${s.plan.name}',
-                            icon: const Icon(Icons.more_horiz),
-                            onSelected: (v) {
-                              if (v == 'edit') {
-                                _push(
-                                  context,
-                                  ref,
-                                  PlanBuilderScreen(editing: s.plan),
-                                );
-                              } else {
-                                _delete(context, ref, s);
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      Text(
-                        s.count == 1 ? '1 exercise' : '${s.count} exercises',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Tokens.muted,
-                        ),
-                      ),
-                      Text(
-                        _trainedText(s.lastTrained, now),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Tokens.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      for (final n in s.names.take(_shownExercises))
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      n,
-                                      style: const TextStyle(fontSize: 15),
-                                    ),
-                                    if (muscleInfo(n).summary.isNotEmpty)
-                                      Text(
-                                        muscleInfo(n).summary,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Tokens.muted,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Muscles for $n',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => showMuscleSheet(context, n),
-                                icon: const Icon(
-                                  Icons.accessibility_new,
-                                  size: 20,
-                                  color: Tokens.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      if (s.names.length > _shownExercises)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text(
-                            '+${s.names.length - _shownExercises} more',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Tokens.muted,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 12),
-                      Tooltip(
-                        message: 'Start ${s.plan.name}',
-                        child: FilledButton.icon(
-                          onPressed: () => _push(
-                            context,
-                            ref,
-                            WorkoutScreen(planId: s.plan.id),
-                          ),
-                          icon: const Icon(Icons.play_arrow, size: 20),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(46),
-                            backgroundColor: Tokens.red,
-                            foregroundColor: Colors.white,
-                          ),
-                          label: const Text(
-                            'Start',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            _PlanRow(
+              key: ValueKey(s.plan.id),
+              summary: s,
+              trained: _trainedText(s.lastTrained, now),
+              onStart: () =>
+                  _push(context, ref, WorkoutScreen(planId: s.plan.id)),
+              onMenu: (v) {
+                if (v == 'edit') {
+                  _push(context, ref, PlanBuilderScreen(editing: s.plan));
+                } else {
+                  _delete(context, ref, s);
+                }
+              },
             ),
-          TextButton.icon(
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
             onPressed: () => _push(context, ref, const MuscleGuideScreen()),
             icon: const Icon(Icons.accessibility_new),
             label: const Text('Muscle guide'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One plan. Tapping it or its play button starts it.
+class _PlanRow extends StatefulWidget {
+  const _PlanRow({
+    super.key,
+    required this.summary,
+    required this.trained,
+    required this.onStart,
+    required this.onMenu,
+  });
+
+  final PlanSummary summary;
+  final String trained;
+  final VoidCallback onStart;
+  final void Function(String) onMenu;
+
+  @override
+  State<_PlanRow> createState() => _PlanRowState();
+}
+
+class _PlanRowState extends State<_PlanRow> with AutomaticKeepAliveClientMixin {
+  bool _open = false;
+
+  /// An open list stays open when it is scrolled out of sight.
+  @override
+  bool get wantKeepAlive => _open;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final s = widget.summary;
+    const count = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onStart,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: const BoxDecoration(border: Border(top: _divider)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.plan.name,
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.05,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.count == 1 ? '1 exercise' : '${s.count} exercises',
+                        style: count,
+                      ),
+                      Text(widget.trained, style: count),
+                      if (!_open && s.names.isNotEmpty)
+                        Text(
+                          s.names.take(_shownExercises).join(', '),
+                          style: _muted,
+                        ),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Options for ${s.plan.name}',
+                  icon: const Icon(Icons.more_horiz),
+                  onSelected: widget.onMenu,
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+                IconButton(
+                  tooltip: 'Start ${s.plan.name}',
+                  onPressed: widget.onStart,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Tokens.accent,
+                    foregroundColor: Tokens.bg,
+                    fixedSize: const Size(56, 56),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                  icon: const Icon(Icons.play_arrow),
+                ),
+              ],
+            ),
+            if (_open)
+              for (final n in s.names) _ExerciseRow(n),
+            if (s.names.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () {
+                    setState(() => _open = !_open);
+                    updateKeepAlive();
+                  },
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 44),
+                  ),
+                  child: Text(_open ? 'Hide exercises' : 'Show exercises'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One exercise of an open plan, with its muscles.
+class _ExerciseRow extends StatelessWidget {
+  const _ExerciseRow(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final muscles = muscleInfo(name).summary;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (muscles.isNotEmpty) Text(muscles, style: _muted),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Muscles for $name',
+            onPressed: () => showMuscleSheet(context, name),
+            icon: const Icon(
+              Icons.accessibility_new,
+              size: 20,
+              color: Tokens.muted,
+            ),
           ),
         ],
       ),
