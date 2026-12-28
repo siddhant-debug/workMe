@@ -7,6 +7,12 @@ class SectionHead extends StatelessWidget {
   final String title;
   final Widget? trailing;
 
+  static const style = TextStyle(
+    fontSize: 25,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.875,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -16,11 +22,7 @@ class SectionHead extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.875,
-              ),
+              style: style,
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],

@@ -409,11 +409,11 @@ void main() {
     await tap(find.byTooltip('Back'));
     await finish(t);
 
-    // Today offers to carry on; the set is still there.
+    // Today shows it as done and can reopen it; the set is still there.
     await goTab(t, 'Today');
-    expect(find.text('Continue $plan'), findsOneWidget);
-    expect(find.text('1 set logged today'), findsOneWidget);
-    await tap(find.byKey(const Key('continue-workout')));
+    expect(find.text('Done today'), findsOneWidget);
+    expect(find.text('1 set'), findsOneWidget);
+    await tap(find.byKey(const Key('reopen-workout')));
     expect(find.text('Log set 2'), findsOneWidget);
     await tap(find.text('Log set 2'));
     await tap(find.byTooltip('Back'));
@@ -421,7 +421,7 @@ void main() {
 
     // One session, two sets.
     await goTab(t, 'Today');
-    expect(find.text('2 sets logged today'), findsOneWidget);
+    expect(find.text('2 sets'), findsOneWidget);
 
     // History: add a set and an exercise to it.
     await goTab(t, 'History');
@@ -434,7 +434,7 @@ void main() {
     await tap(find.widgetWithText(ListTile, 'Pull-ups'));
     await tap(find.byTooltip('Back'));
     await goTab(t, 'Today');
-    expect(find.text('4 sets logged today'), findsOneWidget);
+    expect(find.text('4 sets'), findsOneWidget);
 
     // Clean up.
     await goTab(t, 'History');

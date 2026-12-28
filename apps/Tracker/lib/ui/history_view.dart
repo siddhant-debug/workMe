@@ -7,6 +7,7 @@ import '../logic/compare.dart';
 import '../logic/format.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
+import '../logic/volume_change.dart';
 import '../logic/week_total.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
@@ -89,12 +90,16 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       setState(() => _picked = [w]);
       return;
     }
+    _compare(picked.first, w);
+  }
+
+  void _compare(WorkoutDetail first, WorkoutDetail second) {
     setState(() => _picked = null);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CompareScreen(
-          first: picked.first,
-          second: w,
+          first: first,
+          second: second,
           now: ref.read(clockProvider)(),
         ),
       ),
@@ -168,9 +173,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       Segments<ExerciseCategory?>(
         values: const [null, ...ExerciseCategory.values],
         selected: _filter,
-        label: (c) => c == null
-            ? 'All'
-            : '${c.name[0].toUpperCase()}${c.name.substring(1)}',
+        label: (c) => c == null ? 'All' : _categoryName(c),
         onSelect: (c) => setState(() => _filter = c),
       ),
     ],
@@ -178,10 +181,14 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   /// The kg moved this week by the sessions the filter keeps.
   Widget _hero(List<WorkoutDetail> shown, DateTime now) {
-    final week = weekTotal([
-      for (final w in shown)
-        (start: w.workout.startedAt, sets: _allLogs(w)),
-    ], now);
+    final sessions = [
+      for (final w in shown) (start: w.workout.startedAt, sets: _allLogs(w)),
+    ];
+    final week = weekTotal(sessions, now);
+    final last = weekTotal(
+      sessions,
+      DateTime(now.year, now.month, now.day - 7),
+    ).volumeKg;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -195,6 +202,30 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           color: Tokens.accent,
           textKey: const Key('week-total'),
         ),
+        if (last > 0) ...[
+          const SizedBox(height: 10),
+          // How far this week is towards last week.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: (week.volumeKg / last).clamp(0.0, 1.0),
+              minHeight: 12,
+              color: Tokens.accent,
+              backgroundColor: Tokens.accent.withValues(alpha: 0.2),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${(week.volumeKg / last * 100).round()}% of last week\'s '
+            '${fmtThousands(last)} kg',
+            key: const Key('week-ratio'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Tokens.text,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -216,12 +247,21 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         ];
         final canPick = all.where(_hasSets).length >= 2;
         final picked = _picked;
+        // Newest first, so these are the two latest of the chosen kind.
+        final filter = _filter;
+        final latest = filter == null
+            ? const <WorkoutDetail>[]
+            : shown.where(_hasSets).take(2).toList();
         // Above the list, so it stays in view while scrolling.
         return Column(
           children: [
             if (picked != null)
               _PickBar(
                 count: picked.length,
+                latestLabel: filter == null || latest.length < 2
+                    ? null
+                    : 'Last 2 ${_categoryName(filter)}',
+                onLatest: () => _compare(latest[0], latest[1]),
                 onCancel: () => setState(() => _picked = null),
               ),
             Expanded(
@@ -252,15 +292,23 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       weeks.putIfAbsent(weekStart(w.workout.startedAt), () => []).add(w);
     }
     final thisWeek = weekStart(now);
+    final volumes = {
+      for (final e in weeks.entries)
+        e.key: e.value.fold(0.0, (s, w) => s + _volume(w)),
+    };
     return [
       for (final e in weeks.entries) ...[
         // This week's total is the hero, so it has no heading.
         if (e.key != thisWeek)
           Padding(
             padding: const EdgeInsets.only(top: 18),
-            child: SectionHead(
-              '${_weekLabel(e.key, now)}, '
-              '${fmtThousands(e.value.fold(0.0, (s, w) => s + _volume(w)))} kg',
+            child: _WeekHead(
+              _weekLabel(e.key, now),
+              volumes[e.key]!,
+              volumeChange(
+                volumes[DateTime(e.key.year, e.key.month, e.key.day - 7)] ?? 0,
+                volumes[e.key]!,
+              ).percent,
             ),
           ),
         for (final (i, w) in e.value.indexed)
@@ -301,11 +349,73 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
 bool _hasSets(WorkoutDetail w) => canCompare(toCompareSession(w));
 
-/// "Pick two sessions" with a way out.
+String _categoryName(ExerciseCategory c) =>
+    '${c.name[0].toUpperCase()}${c.name.substring(1)}';
+
+/// A past week: its kg, and the change from the week before it.
+class _WeekHead extends StatelessWidget {
+  const _WeekHead(this.label, this.volumeKg, this.percent);
+
+  final String label;
+  final double volumeKg;
+
+  /// Null when nothing was moved in the week before.
+  final int? percent;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = percent;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Large text moves the kg below.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            Text(label, style: SectionHead.style),
+            Text(
+              '${fmtThousands(volumeKg)} kg',
+              style: SectionHead.style.copyWith(color: Tokens.accent),
+            ),
+          ],
+        ),
+        if (p != null)
+          Text(
+            p == 0
+                ? 'Same as the week before'
+                : '${fmtSigned(p)}% on the week before',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: p > 0
+                  ? Tokens.accent
+                  : p < 0
+                  ? Tokens.coral
+                  : Tokens.muted,
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+/// "Pick two sessions" with a way out, and a shortcut to the latest two.
 class _PickBar extends StatelessWidget {
-  const _PickBar({required this.count, required this.onCancel});
+  const _PickBar({
+    required this.count,
+    required this.latestLabel,
+    required this.onLatest,
+    required this.onCancel,
+  });
 
   final int count;
+
+  /// Null when there are no two sessions to offer.
+  final String? latestLabel;
+  final VoidCallback onLatest;
   final VoidCallback onCancel;
 
   @override
@@ -315,23 +425,37 @@ class _PickBar extends StatelessWidget {
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Tokens.side, 4, 12, 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
+        child: SizedBox(
+          width: double.infinity,
+          // The buttons drop below the text when they do not fit next to it.
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
                 count == 0 ? 'Pick two sessions' : '$count of 2 picked',
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
-            TextButton(
-              key: const Key('compare-cancel'),
-              onPressed: onCancel,
-              child: const Text('Cancel'),
-            ),
-          ],
+              Wrap(
+                children: [
+                  if (latestLabel != null && count == 0)
+                    TextButton(
+                      key: const Key('compare-latest'),
+                      onPressed: onLatest,
+                      child: Text(latestLabel!),
+                    ),
+                  TextButton(
+                    key: const Key('compare-cancel'),
+                    onPressed: onCancel,
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     ),

@@ -140,3 +140,23 @@ int weekStreak(
   }
   return streak;
 }
+
+/// The days trained since the first week of the [weekStreak], this week's
+/// included. 0 without a streak.
+int streakDays(
+  List<DateTime> sessionDates,
+  DateTime today, {
+  int goal = weeklySessionGoal,
+}) {
+  final streak = weekStreak(sessionDates, today, goal: goal);
+  if (streak == 0) return 0;
+  final week = weekStart(today);
+  final reached =
+      sessionDates.where((d) => weekStart(d) == week).length >= goal;
+  final weeksBack = reached ? streak - 1 : streak;
+  final from = DateTime(week.year, week.month, week.day - 7 * weeksBack);
+  return {
+    for (final d in sessionDates)
+      if (!d.isBefore(from)) _dayNumber(d),
+  }.length;
+}

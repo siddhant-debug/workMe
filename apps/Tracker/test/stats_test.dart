@@ -79,6 +79,20 @@ void main() {
     });
     test('no sessions is 0', () {
       expect(weekStreak([], today), 0);
+      expect(streakDays([], today), 0);
+    });
+    test('streak days run from its first week to today', () {
+      // w3 is before the streak: w2 was missed.
+      final old = [...week(w3, 5), ...week(w2, 4)];
+      expect(streakDays([...old, ...week(w1, 5), ...week(w0, 3)], today), 8);
+      expect(streakDays([...old, ...week(w1, 5), ...week(w0, 5)], today), 10);
+    });
+    test('two sessions on one day are one streak day', () {
+      final evening = w0.add(const Duration(hours: 19));
+      expect(streakDays([...week(w0, 5), evening], today), 5);
+    });
+    test('days without a streak are not counted', () {
+      expect(streakDays(week(w0, 3), today), 0);
     });
     test('six sessions in a week still count once', () {
       final dates = [...week(w0, 6), ...week(w1, 6), ...week(w3, 5)];

@@ -8,6 +8,7 @@ import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/today_view.dart';
+import 'package:tracker/ui/workout_screen.dart';
 
 import 'support/app_font.dart';
 import 'support/widget_harness.dart';
@@ -111,9 +112,53 @@ void main() {
       );
     });
     await pump(t);
-    expect(find.text('Day 1 of 9'), findsOneWidget);
+    expect(find.text('Today\'s workout'), findsOneWidget);
     expect(find.byKey(const Key('split-day-0-current')), findsOneWidget);
     expect(find.byKey(const Key('split-day-8')), findsOneWidget);
+  });
+
+  testWidgets('without a split every plan can be picked', (t) async {
+    late int pull;
+    await t.runAsync(() async {
+      await plan('Push');
+      pull = await plan('Pull');
+      await session(pull, DateTime(2026, 12, 14, 9));
+    });
+    await pump(t);
+    expect(textOf(t, 'today-title'), 'Push');
+    await t.tap(find.byKey(const Key('split-day-1')));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await t.pumpAndSettle();
+    expect(textOf(t, 'today-title'), 'Pull');
+    expect(find.text('Your pick'), findsOneWidget);
+    // Its own targets, and Start opens it.
+    expect(find.text('Last 40×10'), findsOneWidget);
+    await t.tap(find.byKey(const Key('start-workout')));
+    await t.pumpAndSettle();
+    expect(t.widget<WorkoutScreen>(find.byType(WorkoutScreen)).planId, pull);
+  });
+
+  testWidgets('a rest day cannot be picked, tapping today ends the pick', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      final upper = await plan('Upper');
+      final lower = await plan('Lower');
+      await db.saveSplit(name: 'UL', days: [upper, null, lower]);
+    });
+    await pump(t);
+    await t.tap(find.byKey(const Key('split-day-1')), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(textOf(t, 'today-title'), 'Upper');
+    await t.tap(find.byKey(const Key('split-day-2')));
+    await t.pumpAndSettle();
+    expect(textOf(t, 'today-title'), 'Lower');
+    await t.tap(find.byKey(const Key('split-day-0')));
+    await t.pumpAndSettle();
+    expect(textOf(t, 'today-title'), 'Upper');
+    expect(find.text('Your pick'), findsNothing);
   });
 
   testWidgets('a rest day says when the next plan is', (t) async {
@@ -126,27 +171,93 @@ void main() {
     await pump(t);
     expect(textOf(t, 'today-title'), 'Rest');
     expect(textOf(t, 'week-headline'), 'Nothing to beat today');
-    expect(find.text('Day 2 of 4'), findsOneWidget);
+    expect(find.text('Rest day'), findsOneWidget);
     expect(find.text('1 of 5 this week'), findsOneWidget);
     expect(find.text('Next: Lower'), findsOneWidget);
-    expect(find.text('Day 4 of 4'), findsOneWidget);
+    expect(find.text('1 exercise'), findsOneWidget);
     expect(find.text('In 2 days'), findsOneWidget);
     expect(find.byKey(const Key('rest-marker')), findsOneWidget);
   });
 
-  testWidgets('trained today, rest comes next', (t) async {
+  /// Finished in the morning of today.
+  Future<void> doneToday(int planId) async {
+    final at = DateTime(2026, 12, 18, 9);
+    final w = await db.startWorkout(planId, at);
+    await db.logSet(w, exercise, 40, 10, at);
+    await db.finishWorkout(w, at.add(const Duration(hours: 1)));
+  }
+
+  testWidgets('after today\'s workout Today shows it, then the next one', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      final push = await plan('Push');
+      final pull = await plan('Pull');
+      await db.saveSplit(name: 'PP', days: [push, pull]);
+      await doneToday(push);
+    });
+    await pump(t);
+    expect(textOf(t, 'today-title'), 'Push');
+    expect(find.text('Done today'), findsOneWidget);
+    expect(find.text('1 set'), findsOneWidget);
+    expect(find.text('400 kg moved'), findsOneWidget);
+    expect(find.byKey(const Key('split-day-0-current')), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNWidgets(2)); // week row and day
+    expect(find.text('Next: Pull'), findsOneWidget);
+    expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.text('What to beat'), findsOneWidget);
+    // It is over: nothing asks to go on with it or to start it again.
+    expect(find.byKey(const Key('continue-workout')), findsNothing);
+    expect(find.byKey(const Key('start-workout')), findsNothing);
+    expect(find.byKey(const Key('reopen-workout')), findsOneWidget);
+    // A second workout is one tap away.
+    await t.tap(find.byKey(const Key('split-day-1')));
+    await t.pumpAndSettle();
+    expect(textOf(t, 'today-title'), 'Pull');
+    expect(find.byKey(const Key('start-workout')), findsOneWidget);
+  });
+
+  testWidgets('trained today with rest next, the next plan is in 2 days', (
+    t,
+  ) async {
     await t.runAsync(() async {
       final upper = await plan('Upper');
       final lower = await plan('Lower');
       await db.saveSplit(name: 'UL', days: [upper, null, lower]);
-      await session(upper, DateTime(2026, 12, 18, 9));
+      await doneToday(upper);
     });
     await pump(t);
-    expect(textOf(t, 'today-title'), 'Rest comes next');
-    expect(find.text('Day 3 of 3'), findsOneWidget);
-    expect(find.textContaining('In '), findsNothing);
+    expect(textOf(t, 'today-title'), 'Upper');
+    expect(textOf(t, 'week-headline'), '1 of 5');
+    expect(find.text('Next: Lower'), findsOneWidget);
+    expect(find.text('In 2 days'), findsOneWidget);
     expect(find.byKey(const Key('rest-marker')), findsNothing);
+  });
+
+  testWidgets('a workout outside the split is shown without a day', (t) async {
+    await t.runAsync(() async {
+      final upper = await plan('Upper');
+      final arms = await plan('Arms');
+      await db.saveSplit(name: 'U', days: [upper, null]);
+      await doneToday(arms);
+    });
+    await pump(t);
+    expect(textOf(t, 'today-title'), 'Arms');
+    expect(find.byKey(const Key('split-day-0')), findsOneWidget);
+    expect(find.text('Next: Upper'), findsOneWidget);
+    expect(find.text('Tomorrow'), findsNothing);
+  });
+
+  testWidgets('a workout that was cut short can be continued', (t) async {
+    await t.runAsync(() async {
+      final push = await plan('Push');
+      await session(push, DateTime(2026, 12, 18, 9));
+    });
+    await pump(t);
+    expect(textOf(t, 'today-title'), 'Push');
+    expect(find.text('Not finished yet'), findsOneWidget);
     expect(find.byKey(const Key('continue-workout')), findsOneWidget);
+    expect(find.byKey(const Key('reopen-workout')), findsNothing);
   });
 
   testWidgets('first open shows how it works', (t) async {
@@ -207,7 +318,17 @@ void main() {
       final long = await plan(longName);
       final other = await plan('Lower');
       await db.saveSplit(name: longName, days: [other, null, null, long]);
-      await session(other, DateTime(2026, 12, 18, 9));
+      await session(other, DateTime(2026, 12, 17, 9));
+    },
+    'a finished day': () async {
+      final long = await plan(longName);
+      final other = await plan('Lower body and core work');
+      await db.saveSplit(name: longName, days: [other, null, long, other]);
+      await doneToday(long);
+    },
+    'a day before any workout': () async {
+      final long = await plan(longName);
+      await db.saveSplit(name: longName, days: [long, null, long]);
     },
     'first open': () async {
       final long = await plan(longName);

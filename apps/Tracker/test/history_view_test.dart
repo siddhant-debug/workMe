@@ -87,8 +87,25 @@ void main() {
       t.widget<Text>(find.byKey(const Key('week-total'))).data,
       '1,200',
     );
-    expect(find.text('Last week, 800 kg'), findsOneWidget);
-    expect(find.text('Week of 30 Nov, 400 kg'), findsOneWidget);
+    expect(find.text('150% of last week\'s 800 kg'), findsOneWidget);
+    expect(find.text('Last week'), findsOneWidget);
+    expect(find.text('800 kg'), findsNWidgets(2)); // the week and its session
+    expect(find.text('+100% on the week before'), findsOneWidget);
+    // Nothing before it to compare with.
+    expect(find.text('Week of 30 Nov'), findsOneWidget);
+    expect(find.textContaining('on the week before'), findsOneWidget);
+  });
+
+  testWidgets('no ratio without a last week, a loss is coral', (t) async {
+    await t.runAsync(() async {
+      await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
+      await session(DateTime(2026, 12, 1, 9), pushPlan, push, [10]);
+      await session(DateTime(2026, 11, 24, 9), pushPlan, push, [10, 10]);
+    });
+    await pumpHistory(t);
+    expect(find.byKey(const Key('week-ratio')), findsNothing);
+    final loss = t.widget<Text>(find.text('−50% on the week before'));
+    expect(loss.style!.color, Tokens.coral);
   });
 
   testWidgets('a session card shows plan, volume, date, length and sets', (

@@ -187,13 +187,22 @@ typedef TodayRow = ({
 });
 typedef TodayPlan = ({DayPlan plan, List<TodayRow> rows});
 
-/// The active split as Today shows it. [days] are plan names, null for rest.
-typedef TodaySplit = ({
-  String name,
-  List<String?> days,
-  int current,
-  bool rest,
-  bool trainedToday,
+/// The active split as Today shows it. [current] and [upNext] are positions in
+/// [TodayStats.days].
+typedef TodaySplit = ({String name, int current, int upNext, bool rest});
+
+/// One day that can be picked on Today.
+typedef TodayDay = ({int planId, String name});
+
+/// The latest session of today. [finished] is false when it was cut short,
+/// for example because the app was closed.
+typedef TodaySession = ({
+  int workoutId,
+  int planId,
+  String planName,
+  int sets,
+  double volume,
+  bool finished,
 });
 
 typedef SplitSummary = ({
@@ -217,12 +226,49 @@ final splitsProvider = FutureProvider.autoDispose<List<SplitSummary>>((
 
 typedef TodayStats = ({
   TodaySplit? split, // null when no split is active or it has no plan day
+  List<TodayDay?> days, // the split's days, null for rest; else every plan
+  TodaySession? session, // null when nothing was logged today
   Set<int> daysTrained, // weekday numbers, Monday = 1
   int sessionsThisWeek,
   double volume, // kg lifted this week
   double? shareAtLeast8, // null when no sets this week
   int streak,
+  int streakDays, // days trained since the streak began
   TodayPlan? next, // null when there are no plans
+});
+
+/// The plan with its targets, from the last session of each exercise.
+Future<TodayPlan> _withTargets(
+  AppDatabase db,
+  DayPlan plan,
+  DateTime now,
+) async {
+  final rows = <TodayRow>[];
+  for (final e in await db.exercisesOfPlan(plan.id)) {
+    final last = await db.lastSessionSetsBefore(e.id, now);
+    rows.add((
+      name: e.name,
+      bodyweight: e.equipment == 'Bodyweight',
+      last: last,
+      target: nextTarget(last, step: stepForEquipment(e.equipment)),
+    ));
+  }
+  return (plan: plan, rows: rows);
+}
+
+/// The plan picked on Today instead of the suggested one. Re-reads when
+/// Today's numbers do. Null when the plan is gone.
+final pickedPlanProvider = FutureProvider.autoDispose.family<TodayPlan?, int>((
+  ref,
+  planId,
+) async {
+  await ref.watch(todayStatsProvider.future);
+  final db = await ref.watch(databaseProvider.future);
+  final now = ref.watch(clockProvider)();
+  for (final p in await db.allDayPlans()) {
+    if (p.id == planId) return _withTargets(db, p, now);
+  }
+  return null;
 });
 
 final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
@@ -238,6 +284,9 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
   TodayPlan? next;
   TodaySplit? split;
   final plans = await db.allDayPlans();
+  var choices = <TodayDay?>[
+    for (final p in plans) (planId: p.id, name: p.name),
+  ];
   if (plans.isNotEmpty) {
     DayPlan? fromSplit;
     final active = await db.activeSplit();
@@ -247,12 +296,15 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
       if (at != null) {
         fromSplit = plans.firstWhere((p) => p.id == days[at.upNext]);
         final names = {for (final p in plans) p.id: p.name};
+        choices = [
+          for (final d in days)
+            d == null ? null : (planId: d, name: names[d]!),
+        ];
         split = (
           name: active.name,
-          days: [for (final d in days) names[d]],
           current: at.current,
+          upNext: at.upNext,
           rest: at.rest,
-          trainedToday: at.trainedToday,
         );
       }
     }
@@ -264,49 +316,37 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
           (a, b) =>
               (trained[b.id] ?? epoch).isBefore(trained[a.id] ?? epoch) ? b : a,
         );
-    final rows = <TodayRow>[];
-    for (final e in await db.exercisesOfPlan(pick.id)) {
-      final last = await db.lastSessionSetsBefore(e.id, now);
-      rows.add((
-        name: e.name,
-        bodyweight: e.equipment == 'Bodyweight',
-        last: last,
-        target: nextTarget(last, step: stepForEquipment(e.equipment)),
-      ));
-    }
-    next = (plan: pick, rows: rows);
+    next = await _withTargets(db, pick, now);
+  }
+
+  TodaySession? session;
+  final latest = await db.latestWorkoutOn(now);
+  if (latest != null) {
+    final w = latest.workout;
+    session = (
+      workoutId: w.id,
+      planId: w.planId!,
+      planName: latest.planName,
+      sets: latest.sets,
+      volume: volumeKg([
+        for (final s in await db.setsOfWorkout(w.id))
+          SetLog(s.weightKg, s.reps),
+      ]),
+      finished: w.endedAt != null,
+    );
   }
 
   return (
     split: split,
+    days: choices,
+    session: session,
     daysTrained: thisWeek.map((d) => d.weekday).toSet(),
     sessionsThisWeek: thisWeek.length,
     volume: volumeKg(sets),
     shareAtLeast8: sets.isEmpty ? null : shareOfSetsAtLeast8(sets),
     streak: weekStreak(dates, now),
+    streakDays: streakDays(dates, now),
     next: next,
-  );
-});
-
-typedef ContinueInfo = ({
-  int workoutId,
-  int planId,
-  String planName,
-  int sets,
-});
-
-/// The session started earlier today, so Today can offer to continue it.
-/// Re-reads when Today's numbers do.
-final continueProvider = FutureProvider.autoDispose<ContinueInfo?>((ref) async {
-  await ref.watch(todayStatsProvider.future);
-  final db = await ref.watch(databaseProvider.future);
-  final latest = await db.latestWorkoutOn(ref.watch(clockProvider)());
-  if (latest == null) return null;
-  return (
-    workoutId: latest.workout.id,
-    planId: latest.workout.planId!,
-    planName: latest.planName,
-    sets: latest.sets,
   );
 });
 

@@ -69,7 +69,7 @@ void main() {
     await pumpToday(t);
     expect(find.text('Wednesday, 16 December'), findsOneWidget);
     expect(find.text('Today'), findsNothing);
-    expect(find.text('0 week streak'), findsOneWidget);
+    expect(find.text('5 this week starts a streak'), findsOneWidget);
   });
 
   testWidgets('shows the week streak', (t) async {
@@ -79,7 +79,7 @@ void main() {
       }
     });
     await pumpToday(t);
-    expect(find.text('1 week streak'), findsOneWidget);
+    expect(find.text('1 week streak, 5 days trained'), findsOneWidget);
   });
 
   testWidgets('counts sessions this week against the goal of 5', (t) async {
@@ -123,7 +123,10 @@ void main() {
     await t.runAsync(() => session(DateTime(2026, 12, 14, 9), [10]));
     await pumpToday(t);
     // Push was trained, Pull never, so Pull is next.
-    expect(find.text('Pull'), findsOneWidget);
+    expect(
+      t.widget<Text>(find.byKey(const Key('today-title'))).data,
+      'Pull',
+    );
     expect(find.text('Beat last time'), findsOneWidget);
     expect(find.text(pullEx.first.name), findsOneWidget);
   });

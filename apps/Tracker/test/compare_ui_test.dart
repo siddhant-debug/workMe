@@ -161,6 +161,24 @@ void main() {
     expect(key('compare-start'), findsOneWidget);
   });
 
+  testWidgets('one tap compares the last two of the chosen kind', (t) async {
+    await t.runAsync(threeSessions);
+    await pumpHistory(t);
+    await tap(t, 'compare-start');
+    // Push against pull says nothing, so All has no shortcut.
+    expect(key('compare-latest'), findsNothing);
+    await t.tap(find.text('Pull'));
+    await t.pumpAndSettle();
+    expect(key('compare-latest'), findsNothing); // only one pull session
+    await t.tap(find.text('Push'));
+    await t.pumpAndSettle();
+    expect(find.text('Last 2 Push'), findsOneWidget);
+    await tap(t, 'compare-latest');
+    expect(inside('compare-older', 'Push Day'), findsOneWidget);
+    expect(inside('compare-newer', 'Second Push day'), findsOneWidget);
+    expect(find.text('Incline dumbbell press'), findsOneWidget);
+  });
+
   testWidgets('the older is on the left whichever is tapped first', (t) async {
     await t.runAsync(threeSessions);
     await pumpHistory(t);

@@ -381,7 +381,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         builder: (dialog) => AlertDialog(
           title: const Text('Finish workout?'),
           content: const Text(
-            'You can continue it later today from the Today tab.',
+            'If you finish by mistake, you can reopen it today from the Today '
+            'tab.',
           ),
           actions: [
             TextButton(

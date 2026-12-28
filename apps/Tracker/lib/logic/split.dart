@@ -57,5 +57,16 @@ SplitNext? nextInSplit(
   );
 }
 
+/// How many days before [upNext] the plan day before it is, going around the
+/// split. The whole length when [upNext] is the only plan day.
+int daysSincePlan(List<int?> days, int upNext) {
+  final n = days.length;
+  var k = 1;
+  while (k < n && days[(upNext - k) % n] == null) {
+    k++;
+  }
+  return k;
+}
+
 int _dayNumber(DateTime d) =>
     DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;

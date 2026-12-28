@@ -151,10 +151,13 @@ void main() {
   group('Today', () {
     Widget today() => Scaffold(body: TodayView(onStart: () {}));
 
-    testWidgets('offers to continue today\'s session', (t) async {
+    testWidgets('a finished session is done, not offered to continue', (
+      t,
+    ) async {
       await pump(t, today());
-      expect(find.text('Continue Push'), findsOneWidget);
-      expect(find.text('3 sets logged today'), findsOneWidget);
+      expect(find.text('Done today'), findsOneWidget);
+      expect(find.text('3 sets'), findsOneWidget);
+      expect(find.byKey(const Key('continue-workout')), findsNothing);
     });
 
     testWidgets('shows nothing when the session was another day', (t) async {
@@ -164,10 +167,22 @@ void main() {
       await db.logSet(w, ex[0].id, 40, 10, y);
       await pump(t, today());
       expect(find.byKey(const Key('continue-workout')), findsNothing);
+      expect(find.byKey(const Key('reopen-workout')), findsNothing);
     });
 
-    testWidgets('Continue opens the workout where it stopped', (t) async {
+    testWidgets('one finished by mistake reopens where it stopped', (t) async {
       await pump(t, today());
+      await t.tap(find.byKey(const Key('reopen-workout')));
+      await settle(t);
+      expect(find.text('Exercise 2 of 2'), findsOneWidget);
+    });
+
+    testWidgets('Continue opens a cut short workout where it stopped', (
+      t,
+    ) async {
+      await db.customStatement('UPDATE workouts SET ended_at = NULL');
+      await pump(t, today());
+      expect(find.text('Not finished yet'), findsOneWidget);
       await t.tap(find.byKey(const Key('continue-workout')));
       await settle(t);
       expect(find.text('Exercise 2 of 2'), findsOneWidget);

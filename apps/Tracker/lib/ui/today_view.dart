@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logic/backup.dart';
 import '../logic/format.dart';
+import '../logic/split.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 import '../logic/target_kind.dart';
@@ -10,13 +11,13 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'plan_builder_screen.dart';
 import 'settings_screen.dart';
+import 'widgets/day_picker.dart';
 import 'widgets/display.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/section_head.dart';
 import 'widgets/sheet_row.dart';
-import 'widgets/split_line.dart';
 import 'widgets/square_button.dart';
 import 'workout_screen.dart';
 
@@ -51,15 +52,24 @@ const _muted = TextStyle(
   color: Tokens.muted,
 );
 
-class TodayView extends ConsumerWidget {
+class TodayView extends ConsumerStatefulWidget {
   const TodayView({super.key, required this.onStart});
 
   /// Called when there is no plan to start. It opens the Workout tab.
   final VoidCallback onStart;
 
+  @override
+  ConsumerState<TodayView> createState() => _TodayViewState();
+}
+
+class _TodayViewState extends ConsumerState<TodayView> {
+  /// The day picked instead of the suggested one, and when it was picked: a
+  /// pick does not last into tomorrow.
+  ({int index, DateTime day})? _pick;
+
   Future<void> _start(BuildContext context, WidgetRef ref, int? planId) async {
     if (planId == null) {
-      onStart();
+      widget.onStart();
       return;
     }
     await Navigator.of(context).push(
@@ -71,7 +81,7 @@ class TodayView extends ConsumerWidget {
   Future<void> _continue(
     BuildContext context,
     WidgetRef ref,
-    ContinueInfo c,
+    TodaySession c,
   ) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -107,7 +117,15 @@ class TodayView extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    // A workout started or removed since the pick ends the pick.
+    ref.listen(todayStatsProvider, (before, after) {
+      if (_pick != null &&
+          before?.value?.session?.workoutId !=
+              after.value?.session?.workoutId) {
+        setState(() => _pick = null);
+      }
+    });
     final stats = ref.watch(todayStatsProvider);
     final now = ref.watch(clockProvider)();
     return stats.when(
@@ -127,7 +145,47 @@ class TodayView extends ConsumerWidget {
     DateTime now,
   ) {
     final split = s.split;
-    final rest = split?.rest ?? false;
+    final session = s.session;
+    final days = s.days;
+    final ids = [for (final d in days) d?.planId];
+
+    // Which day was trained today, and what Today would show by itself: that
+    // day, else what the split or the oldest plan says.
+    final back = split == null ? 0 : daysSincePlan(ids, split.upNext);
+    int? trained;
+    if (session != null) {
+      final i = split == null
+          ? ids.indexOf(session.planId)
+          : (split.upNext - back) % ids.length;
+      if (i >= 0 && ids[i] == session.planId) trained = i;
+    }
+    final suggested = session != null
+        ? trained
+        : split?.current ?? ids.indexOf(next.plan.id);
+
+    final pick = _pick;
+    final picked =
+        pick != null &&
+            pick.day == DateTime(now.year, now.month, now.day) &&
+            pick.index != suggested &&
+            pick.index < days.length
+        ? days[pick.index]
+        : null;
+    final plan = picked == null || picked.planId == next.plan.id
+        ? next
+        : ref.watch(pickedPlanProvider(picked.planId)).value;
+    // Empty for the moment it takes to read a picked plan.
+    final rows = plan?.rows ?? const <TodayRow>[];
+
+    final shownSession = picked == null ? session : null;
+    final rest =
+        picked == null && session == null && (split?.rest ?? false);
+    final when = split == null || (session != null && trained == null)
+        ? null
+        : switch (session != null ? back : _daysAhead(ids, split.current)) {
+            1 => 'Tomorrow',
+            final n => 'In $n days',
+          };
     final sessions = s.sessionsThisWeek;
     final count = sessions < weeklySessionGoal
         ? '$sessions of $weeklySessionGoal'
@@ -149,7 +207,13 @@ class TodayView extends ConsumerWidget {
                   spacing: 12,
                   children: [
                     Text(date, style: _topStyle),
-                    Text('${s.streak} week streak', style: _topStyle),
+                    Text(
+                      s.streak == 0
+                          ? '$weeklySessionGoal this week starts a streak'
+                          : '${s.streak} week streak, '
+                                '${s.streakDays} days trained',
+                      style: _topStyle,
+                    ),
                   ],
                 ),
               ),
@@ -182,7 +246,7 @@ class TodayView extends ConsumerWidget {
                   letter: _letters[i],
                   trained: s.daysTrained.contains(i + 1),
                   isToday: now.weekday == i + 1,
-                  rest: now.weekday == i + 1 && rest && !split!.trainedToday,
+                  rest: now.weekday == i + 1 && rest,
                 ),
             ],
           ),
@@ -193,30 +257,38 @@ class TodayView extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HeroCaption(
-            split == null
-                ? ''
-                : 'Day ${split.current + 1} of ${split.days.length}',
-            // A rest day has no exercises, so it shows the week's sessions.
-            rest
+            shownSession != null
+                ? (shownSession.finished ? 'Done today' : 'Not finished yet')
+                : picked != null
+                ? 'Your pick'
+                : rest
+                ? 'Rest day'
+                : 'Today\'s workout',
+            shownSession != null
+                ? '${shownSession.sets} '
+                      '${shownSession.sets == 1 ? 'set' : 'sets'}'
+                // A rest day has no exercises, so it shows the week's sessions.
+                : rest
                 ? (sessions > weeklySessionGoal ? count : '$count this week')
-                : '${next.rows.length} '
-                      '${next.rows.length == 1 ? 'exercise' : 'exercises'}',
+                : plan == null
+                ? ''
+                : _exercises(rows.length),
           ),
           const SizedBox(height: 4),
           Display(
-            !rest
-                ? next.plan.name
-                : split!.trainedToday
-                ? 'Rest comes next'
-                : 'Rest',
+            shownSession?.planName ??
+                picked?.name ??
+                (rest ? 'Rest' : next.plan.name),
             rest ? 148 : 88,
             color: Tokens.accent,
             textKey: const Key('today-title'),
           ),
-          if (split != null) ...[
+          if (days.length > 1) ...[
             const SizedBox(height: 4),
             Text(
-              split.name,
+              split == null
+                  ? 'Tap a plan to train it instead'
+                  : '${split.name}. Tap a day to train it instead',
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -224,30 +296,73 @@ class TodayView extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 8),
-            SplitLine(split.days, split.current),
+            DayPicker(
+              [for (final d in days) d?.name],
+              selected: picked != null ? pick!.index : suggested,
+              done: session != null && session.finished ? trained : null,
+              onSelect: (i) => setState(
+                () => _pick = (
+                  index: i,
+                  day: DateTime(now.year, now.month, now.day),
+                ),
+              ),
+            ),
           ],
-          if (!rest) ...[
+          if (shownSession != null) ...[
             const SizedBox(height: 16),
-            _Counts(rows: next.rows),
+            if (shownSession.finished) ...[
+              Text(
+                '${fmtAmount(shownSession.volume)} kg moved',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Tokens.accent,
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const Key('reopen-workout'),
+                  onPressed: () => _continue(context, ref, shownSession),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    padding: EdgeInsets.zero,
+                    foregroundColor: Tokens.text,
+                  ),
+                  child: const Text('Finished by mistake? Reopen it'),
+                ),
+              ),
+            ] else
+              PrimaryButton(
+                'Continue workout',
+                () => _continue(context, ref, shownSession),
+                key: const Key('continue-workout'),
+              ),
+          ] else if (!rest) ...[
+            const SizedBox(height: 16),
+            _Counts(rows: rows),
             PrimaryButton(
               'Start workout',
-              () => _start(context, ref, next.plan.id),
+              () => _start(context, ref, picked?.planId ?? next.plan.id),
               key: const Key('start-workout'),
             ),
           ],
         ],
       ),
       sheet: [
-        _ContinueCard(onTap: (c) => _continue(context, ref, c)),
-        if (rest) ...[
+        if (shownSession != null) ...[
+          SectionHead(
+            'Next: ${next.plan.name}',
+            trailing: when == null ? null : Text(when, style: _muted),
+          ),
+          const Text('What to beat', style: _muted),
+          for (final (i, r) in next.rows.indexed)
+            _TargetRow(row: r, first: i == 0),
+        ] else if (rest) ...[
           SheetRow(
             'Next: ${next.plan.name}',
-            'Day ${(split!.current + _daysAhead(split)) % split.days.length + 1} '
-                'of ${split.days.length}',
-            valueCaption: split.trainedToday
-                ? null
-                : 'In ${_daysAhead(split)} '
-                      '${_daysAhead(split) == 1 ? 'day' : 'days'}',
+            _exercises(next.rows.length),
+            valueCaption: when,
             first: true,
           ),
           const SizedBox(height: 8),
@@ -265,7 +380,7 @@ class TodayView extends ConsumerWidget {
             'Beat last time',
             trailing: Text('kg × reps', style: _muted),
           ),
-          for (final (i, r) in next.rows.indexed)
+          for (final (i, r) in rows.indexed)
             _TargetRow(row: r, first: i == 0),
         ],
       ],
@@ -314,7 +429,6 @@ class TodayView extends ConsumerWidget {
         ],
       ),
       sheet: [
-        _ContinueCard(onTap: (c) => _continue(context, ref, c)),
         const SectionHead('How it works'),
         const _Step(
           1,
@@ -356,11 +470,13 @@ final _quiet = FilledButton.styleFrom(
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
 );
 
-/// How many days from today to the next day of the split with a plan.
-int _daysAhead(TodaySplit split) {
-  final n = split.days.length;
+String _exercises(int n) => '$n ${n == 1 ? 'exercise' : 'exercises'}';
+
+/// How many days from [current] to the next day of the split with a plan.
+int _daysAhead(List<int?> days, int current) {
+  final n = days.length;
   for (var k = 1; k < n; k++) {
-    if (split.days[(split.current + k) % n] != null) return k;
+    if (days[(current + k) % n] != null) return k;
   }
   return n;
 }
@@ -414,52 +530,6 @@ class _Counts extends StatelessWidget {
                 ),
               ],
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Offers to carry on the session started earlier today. Shows nothing when
-/// there is none.
-class _ContinueCard extends ConsumerWidget {
-  const _ContinueCard({required this.onTap});
-
-  final void Function(ContinueInfo) onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = ref.watch(continueProvider).value;
-    if (c == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Continue ${c.planName}',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '${c.sets} ${c.sets == 1 ? 'set' : 'sets'} logged today',
-                  style: _muted,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          FilledButton(
-            key: const Key('continue-workout'),
-            onPressed: () => onTap(c),
-            style: _quiet,
-            child: const Text('Continue'),
-          ),
         ],
       ),
     );

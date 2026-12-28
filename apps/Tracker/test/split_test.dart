@@ -11,6 +11,14 @@ void main() {
   DateTime dec(int d, [int h = 9]) => DateTime(2026, 12, d, h);
   PlanSession s(int plan, int day) => (planId: plan, date: dec(day));
 
+  test('daysSincePlan counts back over rest days and around the end', () {
+    expect(daysSincePlan([upper, lower], 1), 1);
+    expect(daysSincePlan([upper, null, lower], 2), 2);
+    expect(daysSincePlan([upper, null, lower, null, null], 0), 3);
+    expect(daysSincePlan([upper, null, null], 0), 3);
+    expect(daysSincePlan([upper], 0), 1);
+  });
+
   group('nextInSplit', () {
     test('no plan day at all gives nothing', () {
       expect(nextInSplit([], [], dec(1)), isNull);

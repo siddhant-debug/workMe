@@ -104,7 +104,8 @@ void main() {
     await pumpHistory(t);
     expect(total(t), '0');
     expect(find.text('0 sessions'), findsOneWidget);
-    expect(find.text('Last week, 8,610 kg'), findsOneWidget);
+    expect(find.text('0% of last week\'s 8,610 kg'), findsOneWidget);
+    expect(find.text('Last week'), findsOneWidget);
   });
 
   testWidgets('an unfinished session counts and shows only its date', (
@@ -186,6 +187,11 @@ void main() {
       await t.tap(key('compare-start'));
       await t.pumpAndSettle();
       expectTapTarget(t, key('compare-cancel'));
+      await t.tap(find.text('Push'));
+      await t.pumpAndSettle();
+      expectTapTarget(t, key('compare-latest'));
+      expectInside(t, key('compare-latest'), size);
+      expect(t.takeException(), isNull);
       await reach(t, key('pick-session-$newer'));
       expect(t.takeException(), isNull);
       await t.tap(key('compare-cancel'));

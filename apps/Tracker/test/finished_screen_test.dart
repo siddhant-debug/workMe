@@ -212,7 +212,9 @@ void main() {
     expect(find.byType(WorkoutScreen), findsNothing);
     expect(find.text('No sets logged this week'), findsNothing);
     expect(find.text('1 of 5'), findsOneWidget);
-    expect(find.text('1 set logged today'), findsOneWidget);
+    expect(find.text('Done today'), findsOneWidget);
+    expect(find.text('1 set'), findsOneWidget);
+    expect(find.byKey(const Key('continue-workout')), findsNothing);
   });
 
   group('layout', () {

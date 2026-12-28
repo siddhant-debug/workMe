@@ -66,7 +66,7 @@ void main() {
     });
     await pump(t, TodayView(onStart: () {}));
     expect(title(t), 'Lower');
-    expect(find.text('UL'), findsOneWidget);
+    expect(find.text('UL. Tap a day to train it instead'), findsOneWidget);
     // The fourth day is marked as today.
     expect(find.byKey(const Key('split-day-3-current')), findsOneWidget);
   });
