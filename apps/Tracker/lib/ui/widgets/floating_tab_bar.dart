@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../theme/tokens.dart';
@@ -9,6 +7,14 @@ class TabItem {
   final String label;
   final IconData icon;
 }
+
+const _barRadius = 22.0;
+
+final _barBox = BoxDecoration(
+  color: Tokens.control,
+  borderRadius: BorderRadius.circular(_barRadius),
+  border: Border.all(color: Tokens.line, width: 1.5),
+);
 
 class FloatingTabBar extends StatelessWidget {
   const FloatingTabBar({
@@ -24,71 +30,50 @@ class FloatingTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(33),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
-          height: 66,
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: const Color(0x8C0C1410),
-            borderRadius: BorderRadius.circular(33),
-            border: Border.all(color: Tokens.glassBorder),
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == index,
-                    label: items[i].label,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onTap(i),
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                        decoration: BoxDecoration(
-                          color: i == index
-                              ? const Color(0x296BBF98)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(27),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              items[i].icon,
-                              size: 24,
-                              color: i == index ? Tokens.green : Tokens.muted,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              items[i].label,
-                              maxLines: 1,
-                              softWrap: false,
-                              // The bar has a fixed height.
-                              textScaler: MediaQuery.textScalerOf(
-                                context,
-                              ).clamp(maxScaleFactor: 1.4),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: i == index
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: i == index ? Tokens.green : Tokens.muted,
-                              ),
-                            ),
-                          ],
+    return Container(
+      height: 66,
+      padding: const EdgeInsets.all(4),
+      decoration: _barBox,
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == index,
+                label: items[i].label,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onTap(i),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        items[i].icon,
+                        size: 24,
+                        color: i == index ? Tokens.accent : Tokens.muted,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        items[i].label,
+                        maxLines: 1,
+                        softWrap: false,
+                        // The bar has a fixed height.
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.4),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: i == index ? Tokens.accent : Tokens.muted,
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -110,22 +95,12 @@ class CollapsedTabButton extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(33),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
-              width: 66,
-              height: 66,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0x8C0C1410),
-                borderRadius: BorderRadius.circular(33),
-                border: Border.all(color: Tokens.glassBorder),
-              ),
-              child: Icon(item.icon, size: 26, color: Tokens.green),
-            ),
-          ),
+        child: Container(
+          width: 66,
+          height: 66,
+          alignment: Alignment.center,
+          decoration: _barBox,
+          child: Icon(item.icon, size: 26, color: Tokens.accent),
         ),
       ),
     );
