@@ -207,8 +207,11 @@ void main() {
               150,
               scrollable: list,
             );
+            await t.ensureVisible(find.text('Show exercises'));
+            await t.pumpAndSettle();
             await t.tap(find.text('Show exercises'));
             await t.pumpAndSettle();
+            expect(find.text('Hide exercises'), findsOneWidget);
             await t.scrollUntilVisible(
               find.text('Muscle guide'),
               150,
