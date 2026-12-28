@@ -1,15 +1,23 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logic/backup.dart';
 import '../logic/format.dart';
 import '../logic/stats.dart';
+import '../logic/suggestion.dart';
+import '../logic/target_kind.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'plan_builder_screen.dart';
 import 'settings_screen.dart';
-import 'widgets/glass_card.dart';
+import 'widgets/display.dart';
+import 'widgets/hero_caption.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/primary_button.dart';
+import 'widgets/section_head.dart';
+import 'widgets/sheet_row.dart';
+import 'widgets/split_line.dart';
+import 'widgets/square_button.dart';
 import 'workout_screen.dart';
 
 const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -36,6 +44,12 @@ const _months = [
   'November',
   'December',
 ];
+
+const _muted = TextStyle(
+  fontSize: 14,
+  fontWeight: FontWeight.w500,
+  color: Tokens.muted,
+);
 
 class TodayView extends ConsumerWidget {
   const TodayView({super.key, required this.onStart});
@@ -82,6 +96,16 @@ class TodayView extends ConsumerWidget {
       ..invalidate(historyProvider);
   }
 
+  Future<void> _buildFirstPlan(BuildContext context, WidgetRef ref) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PlanBuilderScreen()),
+    );
+    ref
+      ..invalidate(plansProvider)
+      ..invalidate(splitsProvider)
+      ..invalidate(todayStatsProvider);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(todayStatsProvider);
@@ -89,42 +113,67 @@ class TodayView extends ConsumerWidget {
     return stats.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Could not load: $e')),
-      data: (s) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+      data: (s) => s.next == null
+          ? _firstOpen(context, ref)
+          : _today(context, ref, s, s.next!, now),
+    );
+  }
+
+  Widget _today(
+    BuildContext context,
+    WidgetRef ref,
+    TodayStats s,
+    TodayPlan next,
+    DateTime now,
+  ) {
+    final split = s.split;
+    final rest = split?.rest ?? false;
+    final sessions = s.sessionsThisWeek;
+    final count = sessions < weeklySessionGoal
+        ? '$sessions of $weeklySessionGoal'
+        : sessions == weeklySessionGoal
+        ? '$weeklySessionGoal for $weeklySessionGoal'
+        : '$sessions this week';
+    final date =
+        '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}';
+
+    return PanelPage(
+      top: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
                   children: [
-                    Text(
-                      '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
-                      style: const TextStyle(fontSize: 13, color: Tokens.muted),
-                    ),
-                    const Text(
-                      'Today',
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.8,
-                      ),
-                    ),
+                    Text(date, style: _topStyle),
+                    Text('${s.streak} week streak', style: _topStyle),
                   ],
                 ),
               ),
-              _StreakPill(weeks: s.streak),
-              IconButton(
-                key: const Key('settings-button'),
-                tooltip: 'Settings',
-                onPressed: () => _openSettings(context, ref),
-                icon: const Icon(Icons.settings_outlined),
-              ),
+              const SizedBox(width: 12),
+              _settingsButton(context, ref),
             ],
           ),
-          _BackupNote(onTap: () => _openSettings(context, ref)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
+          rest
+              ? const Display(
+                  'Nothing to beat today',
+                  36,
+                  textKey: Key('week-headline'),
+                )
+              : Display(count, 64, textKey: const Key('week-headline')),
+          const SizedBox(height: 4),
+          Text(
+            s.shareAtLeast8 == null
+                ? 'No sets logged this week'
+                : '${fmtThousands(s.volume)} kg moved, '
+                      '${(s.shareAtLeast8! * 100).round()}% of sets at 8+ reps',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -133,176 +182,238 @@ class TodayView extends ConsumerWidget {
                   letter: _letters[i],
                   trained: s.daysTrained.contains(i + 1),
                   isToday: now.weekday == i + 1,
-                  rest:
-                      now.weekday == i + 1 &&
-                      (s.split?.rest ?? false) &&
-                      !s.split!.trainedToday,
+                  rest: now.weekday == i + 1 && rest && !split!.trainedToday,
                 ),
             ],
           ),
+          _BackupNote(onTap: () => _openSettings(context, ref)),
+        ],
+      ),
+      hero: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HeroCaption(
+            split == null
+                ? ''
+                : 'Day ${split.current + 1} of ${split.days.length}',
+            // A rest day has no exercises, so it shows the week's sessions.
+            rest
+                ? (sessions > weeklySessionGoal ? count : '$count this week')
+                : '${next.rows.length} '
+                      '${next.rows.length == 1 ? 'exercise' : 'exercises'}',
+          ),
+          const SizedBox(height: 4),
+          Display(
+            !rest
+                ? next.plan.name
+                : split!.trainedToday
+                ? 'Rest comes next'
+                : 'Rest',
+            rest ? 148 : 88,
+            color: Tokens.accent,
+            textKey: const Key('today-title'),
+          ),
+          if (split != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              split.name,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: Tokens.accent,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SplitLine(split.days, split.current),
+          ],
+          if (!rest) ...[
+            const SizedBox(height: 16),
+            _Counts(rows: next.rows),
+            PrimaryButton(
+              'Start workout',
+              () => _start(context, ref, next.plan.id),
+              key: const Key('start-workout'),
+            ),
+          ],
+        ],
+      ),
+      sheet: [
+        _ContinueCard(onTap: (c) => _continue(context, ref, c)),
+        if (rest) ...[
+          SheetRow(
+            'Next: ${next.plan.name}',
+            'Day ${(split!.current + _daysAhead(split)) % split.days.length + 1} '
+                'of ${split.days.length}',
+            valueCaption: split.trainedToday
+                ? null
+                : 'In ${_daysAhead(split)} '
+                      '${_daysAhead(split) == 1 ? 'day' : 'days'}',
+            first: true,
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('start-workout'),
+            onPressed: () => _start(context, ref, next.plan.id),
+            style: _quiet,
+            child: Text(
+              'Start ${next.plan.name} anyway',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ] else ...[
+          const SectionHead(
+            'Beat last time',
+            trailing: Text('kg × reps', style: _muted),
+          ),
+          for (final (i, r) in next.rows.indexed)
+            _TargetRow(row: r, first: i == 0),
+        ],
+      ],
+    );
+  }
+
+  /// There is no plan yet.
+  Widget _firstOpen(BuildContext context, WidgetRef ref) {
+    return PanelPage(
+      top: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Welcome to PlusOne', style: _topStyle),
+              ),
+              const SizedBox(width: 12),
+              _settingsButton(context, ref),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Display('Beat last time.', 48),
+          _BackupNote(onTap: () => _openSettings(context, ref)),
+        ],
+      ),
+      hero: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Display('No plans yet', 60, color: Tokens.accent),
+          const SizedBox(height: 8),
+          const Text(
+            'Pick exercises from the catalogue.',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: Tokens.accent,
+            ),
+          ),
           const SizedBox(height: 16),
-          GlassCard(
-            radius: 24,
-            child: Row(
+          PrimaryButton(
+            'Build your first plan',
+            () => _buildFirstPlan(context, ref),
+            key: const Key('start-workout'),
+          ),
+        ],
+      ),
+      sheet: [
+        _ContinueCard(onTap: (c) => _continue(context, ref, c)),
+        const SectionHead('How it works'),
+        const _Step(
+          1,
+          'Log your sets',
+          'Weight and reps, one tap each',
+          first: true,
+        ),
+        const _Step(
+          2,
+          'Get a target',
+          'Worked out from what you did last time',
+        ),
+        const _Step(3, 'Beat it', 'One more rep, or a little more weight'),
+        const SizedBox(height: 16),
+        const Text(
+          'No account, no ads. Your workouts stay on this phone.',
+          style: _muted,
+        ),
+      ],
+    );
+  }
+
+  Widget _settingsButton(BuildContext context, WidgetRef ref) => SquareButton(
+    Icons.settings_outlined,
+    'Settings',
+    () => _openSettings(context, ref),
+    key: const Key('settings-button'),
+  );
+}
+
+const _topStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+
+/// A button that is not the lime one.
+final _quiet = FilledButton.styleFrom(
+  backgroundColor: Tokens.control,
+  foregroundColor: Tokens.text,
+  minimumSize: const Size(44, 44),
+  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+);
+
+/// How many days from today to the next day of the split with a plan.
+int _daysAhead(TodaySplit split) {
+  final n = split.days.length;
+  for (var k = 1; k < n; k++) {
+    if (split.days[(split.current + k) % n] != null) return k;
+  }
+  return n;
+}
+
+/// "3 to beat, 4 to match, 1 brand new". A zero count is left out.
+class _Counts extends StatelessWidget {
+  const _Counts({required this.rows});
+
+  final List<TodayRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final kinds = [for (final r in rows) targetKind(r.last, r.target)];
+    final counts = [
+      for (final (kind, label) in const [
+        (TargetKind.beat, 'to\nbeat'),
+        (TargetKind.match, 'to\nmatch'),
+        (TargetKind.fresh, 'brand\nnew'),
+      ])
+        if (kinds.contains(kind)) (kinds.where((k) => k == kind).length, label),
+    ];
+    if (counts.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Wrap(
+        spacing: 22,
+        runSpacing: 8,
+        children: [
+          for (final (n, label) in counts)
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 110,
-                  height: 110,
-                  child: CustomPaint(
-                    painter: _RingsPainter(
-                      outer: (s.sessionsThisWeek / weeklySessionGoal).clamp(
-                        0,
-                        1,
-                      ),
-                      inner: s.shareAtLeast8 ?? 0,
-                    ),
+                Text(
+                  '$n',
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    height: 1.05,
+                    color: Tokens.accent,
                   ),
                 ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _Label('Sessions', Tokens.green),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            '${s.sessionsThisWeek}/$weeklySessionGoal',
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const Flexible(
-                            child: Text(
-                              ' this week',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Tokens.muted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      const _Label('Volume', Tokens.coral),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            fmtThousands(s.volume),
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const Flexible(
-                            child: Text(
-                              ' kg',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Tokens.muted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        s.shareAtLeast8 == null
-                            ? 'No sets logged this week'
-                            : '${(s.shareAtLeast8! * 100).round()}% of sets at 8+ reps',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Tokens.muted,
-                        ),
-                      ),
-                    ],
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                    color: Tokens.accent,
                   ),
                 ),
               ],
             ),
-          ),
-          _ContinueCard(onTap: (c) => _continue(context, ref, c)),
-          const SizedBox(height: 14),
-          GlassCard(
-            radius: 24,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                FilledButton.icon(
-                  key: const Key('start-workout'),
-                  onPressed: () => _start(context, ref, s.next?.plan.id),
-                  icon: const Icon(Icons.play_arrow, size: 20),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    backgroundColor: Tokens.red,
-                    foregroundColor: Colors.white,
-                  ),
-                  label: Text(
-                    s.split?.rest ?? false
-                        ? 'Start ${s.next!.plan.name} anyway'
-                        : 'Start workout',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                if (s.split != null) _SplitStrip(split: s.split!),
-                if (s.split?.rest ?? false) ...[
-                  Text(
-                    s.split!.trainedToday ? 'Rest comes next' : 'Rest day',
-                    key: const Key('today-title'),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    'Next: ${s.next!.plan.name}',
-                    style: const TextStyle(color: Tokens.muted),
-                  ),
-                ] else if (s.next == null)
-                  const Text(
-                    'No plans yet',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                  )
-                else ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          s.next!.plan.name,
-                          key: const Key('today-title'),
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const Text(
-                        'TARGETS TO BEAT',
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 0.6,
-                          fontWeight: FontWeight.w700,
-                          color: Tokens.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  for (final r in s.next!.rows) _TargetRow(row: r),
-                ],
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -321,37 +432,35 @@ class _ContinueCard extends ConsumerWidget {
     final c = ref.watch(continueProvider).value;
     if (c == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: GlassCard(
-        radius: 24,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Continue ${c.planName}',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Continue ${c.planName}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
-                  Text(
-                    '${c.sets} ${c.sets == 1 ? 'set' : 'sets'} logged today',
-                    style: const TextStyle(fontSize: 12, color: Tokens.muted),
-                  ),
-                ],
-              ),
+                ),
+                Text(
+                  '${c.sets} ${c.sets == 1 ? 'set' : 'sets'} logged today',
+                  style: _muted,
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            FilledButton.tonal(
-              key: const Key('continue-workout'),
-              onPressed: () => onTap(c),
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            key: const Key('continue-workout'),
+            onPressed: () => onTap(c),
+            style: _quiet,
+            child: const Text('Continue'),
+          ),
+        ],
       ),
     );
   }
@@ -380,121 +489,29 @@ class _BackupNote extends ConsumerWidget {
               '${status.sessionsSince == 1 ? 'session is' : 'sessions are'} '
               'not saved.';
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: 14),
       child: InkWell(
         key: const Key('backup-note'),
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: Tokens.coral.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Tokens.coral.withValues(alpha: 0.5)),
+            border: Border.all(color: Tokens.coral, width: 1.5),
           ),
           child: Row(
             children: [
               const Icon(Icons.cloud_off_outlined, size: 18),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(text, style: const TextStyle(fontSize: 13)),
+                child: Text(text, style: const TextStyle(fontSize: 14)),
               ),
               const Icon(Icons.chevron_right, size: 18),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _StreakPill extends StatelessWidget {
-  const _StreakPill({required this.weeks});
-
-  final int weeks;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Tokens.glassFill,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Tokens.glassBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.local_fire_department,
-            size: 16,
-            color: Tokens.coral,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '$weeks week streak',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The active split's name and its days, today's one marked.
-class _SplitStrip extends StatelessWidget {
-  const _SplitStrip({required this.split});
-
-  final TodaySplit split;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            split.name,
-            style: const TextStyle(fontSize: 12, color: Tokens.muted),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (var i = 0; i < split.days.length; i++)
-                Container(
-                  key: Key(
-                    'split-day-$i${i == split.current ? '-current' : ''}',
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: i == split.current
-                        ? Tokens.green.withValues(alpha: 0.22)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: i == split.current
-                          ? Tokens.green
-                          : Tokens.glassBorder,
-                    ),
-                  ),
-                  child: Text(
-                    split.days[i] ?? 'Rest',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: split.days[i] == null ? Tokens.muted : Tokens.soft,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -527,20 +544,17 @@ class _Day extends StatelessWidget {
             color: isToday ? Tokens.text : Tokens.muted,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Container(
-          width: 38,
-          height: 38,
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: trained ? Tokens.greenDeep : Tokens.glassFill,
-            border: Border.all(
-              color: isToday ? Tokens.coral : Tokens.glassBorder,
-              width: isToday ? 2 : 1,
-            ),
+            color: Tokens.control,
+            border: isToday ? Border.all(color: Tokens.text, width: 2) : null,
           ),
           child: trained
-              ? const Icon(Icons.check, size: 18, color: Tokens.text)
+              ? const Icon(Icons.check, size: 20, color: Tokens.accent)
               : rest
               ? const Icon(
                   Icons.bedtime_outlined,
@@ -550,7 +564,7 @@ class _Day extends StatelessWidget {
                 )
               : isToday
               ? const Center(
-                  child: Icon(Icons.circle, size: 8, color: Tokens.coral),
+                  child: Icon(Icons.circle, size: 8, color: Tokens.text),
                 )
               : null,
         ),
@@ -559,106 +573,82 @@ class _Day extends StatelessWidget {
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text, this.color);
-
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
-  );
-}
-
+/// One exercise of the plan: what was done last time and what to do now.
 class _TargetRow extends StatelessWidget {
-  const _TargetRow({required this.row});
+  const _TargetRow({required this.row, required this.first});
 
   final TodayRow row;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     final t = row.target;
+    final last = [
+      for (final s in row.last) fmtSet(s, bodyweight: row.bodyweight),
+    ];
+    return SheetRow(
+      row.name,
+      row.last.isEmpty ? 'No previous session' : 'Last ${last.join(', ')}',
+      value: t == null
+          ? 'New'
+          : fmtSet(SetLog(t.weightKg, t.reps), bodyweight: row.bodyweight),
+      valueCaption: targetHint(row.last, t),
+      first: first,
+    );
+  }
+}
+
+/// One numbered line of "How it works".
+class _Step extends StatelessWidget {
+  const _Step(this.number, this.title, this.caption, {this.first = false});
+
+  final int number;
+  final String title;
+  final String caption;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
+      constraints: const BoxConstraints(minHeight: 62),
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Tokens.hairline)),
+      decoration: BoxDecoration(
+        border: Border(
+          top: first
+              ? BorderSide.none
+              : const BorderSide(color: Tokens.line, width: 1.5),
+        ),
       ),
       child: Row(
         children: [
+          SizedBox(
+            width: 38,
+            child: Text(
+              '$number',
+              style: const TextStyle(
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                color: Tokens.accent,
+              ),
+            ),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  row.name,
+                  title,
                   style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  row.last.isEmpty
-                      ? 'No previous session'
-                      : 'Last: ${fmtSets(row.last, bodyweight: row.bodyweight)}',
-                  style: const TextStyle(fontSize: 12, color: Tokens.muted),
-                ),
+                Text(caption, style: _muted),
               ],
             ),
           ),
-          if (t != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: Tokens.greenDeep.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Tokens.green.withValues(alpha: 0.4)),
-              ),
-              child: Text(
-                '${row.bodyweight ? (t.weightKg == 0 ? 'BW' : '+${fmtKg(t.weightKg)}') : fmtKg(t.weightKg)} × ${t.reps}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Tokens.green,
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
-}
-
-/// Two rings: sessions this week (outside) and the 8+ rep share (inside).
-class _RingsPainter extends CustomPainter {
-  _RingsPainter({required this.outer, required this.inner});
-
-  final double outer;
-  final double inner;
-
-  void _ring(Canvas canvas, Rect box, double progress, Color color) {
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..color = Tokens.hairline;
-    canvas.drawArc(box, 0, math.pi * 2, false, track);
-    final arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawArc(box, -math.pi / 2, math.pi * 2 * progress, false, arc);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final box = (Offset.zero & size).deflate(6);
-    _ring(canvas, box, outer, Tokens.green);
-    _ring(canvas, box.deflate(14), inner, Tokens.coral);
-  }
-
-  @override
-  bool shouldRepaint(_RingsPainter old) =>
-      old.outer != outer || old.inner != inner;
 }

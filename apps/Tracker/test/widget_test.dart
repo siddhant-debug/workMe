@@ -31,8 +31,8 @@ void main() {
     // The tab bar spans the screen minus its 16 px margins.
     expect(tester.getSize(find.byType(FloatingTabBar)).width, 358);
 
-    // "Today" is both the screen header and a tab label.
-    expect(find.text('Today'), findsNWidgets(2));
+    // Today has no title of its own; the word is only the tab label.
+    expect(find.text('Today'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pump();

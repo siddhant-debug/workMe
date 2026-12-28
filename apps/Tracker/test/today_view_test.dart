@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
+import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/today_view.dart';
 
 void main() {
@@ -64,10 +65,10 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('header shows the date, Today and the streak', (t) async {
+  testWidgets('header shows the date and the streak', (t) async {
     await pumpToday(t);
     expect(find.text('Wednesday, 16 December'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
     expect(find.text('0 week streak'), findsOneWidget);
   });
 
@@ -89,21 +90,23 @@ void main() {
       await session(DateTime(2026, 12, 10, 9), [10]);
     });
     await pumpToday(t);
-    expect(find.text('2/5'), findsOneWidget);
+    expect(find.text('2 of 5'), findsOneWidget);
   });
 
   testWidgets('shows this week\'s volume and the 8+ rep share', (t) async {
     // 40 kg x (10 + 9 + 6 + 8) = 1,320 kg; 3 of 4 sets have 8+ reps.
     await t.runAsync(() => session(DateTime(2026, 12, 14, 9), [10, 9, 6, 8]));
     await pumpToday(t);
-    expect(find.text('1,320'), findsOneWidget);
-    expect(find.text('75% of sets at 8+ reps'), findsOneWidget);
+    expect(
+      find.text('1,320 kg moved, 75% of sets at 8+ reps'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('no sets yet shows zero volume and no share', (t) async {
     await pumpToday(t);
-    expect(find.text('0/5'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
+    expect(find.text('0 of 5'), findsOneWidget);
+    expect(find.textContaining('kg moved'), findsNothing);
     expect(find.text('No sets logged this week'), findsOneWidget);
   });
 
@@ -121,7 +124,7 @@ void main() {
     await pumpToday(t);
     // Push was trained, Pull never, so Pull is next.
     expect(find.text('Pull'), findsOneWidget);
-    expect(find.text('TARGETS TO BEAT'), findsOneWidget);
+    expect(find.text('Beat last time'), findsOneWidget);
     expect(find.text(pullEx.first.name), findsOneWidget);
   });
 
@@ -136,9 +139,9 @@ void main() {
       await session(DateTime(2026, 12, 14, 9), [10]);
     });
     await pumpToday(t);
-    expect(find.text('Last: 40 × 10, 10, 10'), findsOneWidget);
+    expect(find.text('Last 40×10, 40×10, 40×10'), findsOneWidget);
     // 3 x 10 reached: +2.5 kg and back to 8 reps.
-    expect(find.text('42.5 × 8'), findsOneWidget);
+    expect(find.text('42.5×8'), findsOneWidget);
   });
 
   testWidgets('Start workout opens the suggested plan', (t) async {
@@ -153,15 +156,16 @@ void main() {
     expect(find.text('Exercise 1 of 2'), findsOneWidget);
   });
 
-  testWidgets('with no plans, Start workout calls onStart', (t) async {
+  testWidgets('with no plans, the button opens the plan builder', (t) async {
     await t.runAsync(() async {
       await db.customStatement('DELETE FROM day_plan_exercises');
       await db.customStatement('DELETE FROM day_plans');
     });
-    var started = false;
-    await pumpToday(t, onStart: () => started = true);
+    await pumpToday(t);
     expect(find.text('No plans yet'), findsOneWidget);
+    expect(find.text('Build your first plan'), findsOneWidget);
     await t.tap(find.byKey(const Key('start-workout')));
-    expect(started, isTrue);
+    await t.pumpAndSettle();
+    expect(find.byType(PlanBuilderScreen), findsOneWidget);
   });
 }

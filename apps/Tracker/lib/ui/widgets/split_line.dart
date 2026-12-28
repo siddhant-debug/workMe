@@ -71,6 +71,9 @@ class _SplitLineState extends State<SplitLine> {
             children: [
               for (final (i, day) in widget.days.indexed)
                 Padding(
+                  key: Key(
+                    'split-day-$i${i == widget.current ? '-current' : ''}',
+                  ),
                   // The gap stays outside the box that is scrolled into view.
                   padding: EdgeInsets.only(left: i == 0 ? 0 : 18),
                   child: Container(

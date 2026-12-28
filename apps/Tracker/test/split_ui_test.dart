@@ -79,11 +79,11 @@ void main() {
       await session(upper, DateTime(2026, 12, 15, 9));
     });
     await pump(t, TodayView(onStart: () {}));
-    expect(title(t), 'Rest day');
+    expect(title(t), 'Rest');
     expect(find.text('Next: Lower'), findsOneWidget);
     expect(find.text('Start Lower anyway'), findsOneWidget);
     expect(find.byKey(const Key('rest-marker')), findsOneWidget);
-    expect(find.text('TARGETS TO BEAT'), findsNothing);
+    expect(find.text('Beat last time'), findsNothing);
   });
 
   testWidgets('a split is built with a rest day and followed', (t) async {
