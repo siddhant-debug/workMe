@@ -45,11 +45,13 @@ void _logUncaughtErrors() {
   };
 }
 
-class TrackerApp extends StatelessWidget {
+class TrackerApp extends ConsumerWidget {
   const TrackerApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(themeProvider).value;
+    if (theme != null && Tokens.use(theme)) _repaint(context as Element);
     return MaterialApp(
       title: 'PlusOne',
       debugShowCheckedModeBanner: false,
@@ -61,6 +63,17 @@ class TrackerApp extends StatelessWidget {
       ),
       home: const Shell(),
     );
+  }
+
+  /// Colours are read while building, so every widget under the app builds
+  /// again, const ones too. Screens and what they hold stay as they are.
+  void _repaint(Element app) {
+    void visit(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(visit);
+    }
+
+    app.visitChildren(visit);
   }
 }
 

@@ -106,10 +106,10 @@ class _CompareScreenState extends State<CompareScreen> {
     final kg = '${fmtSigned(change.kg)} kg';
     // With nothing in common the total is no gain and no loss.
     final color = _c.same.isEmpty || change.kg == 0
-        ? Tokens.text
+        ? Tokens.onHero
         : change.kg > 0
-        ? Tokens.accent
-        : Tokens.down;
+        ? Tokens.heroAccent
+        : Tokens.onCard(Tokens.down);
     return Column(
       key: const Key('compare-total'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,10 +150,10 @@ class _CompareScreenState extends State<CompareScreen> {
             1 => '1 exercise is the same.',
             final n => '$n exercises are the same.',
           },
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Tokens.text,
+            color: Tokens.onHero,
           ),
         ),
       ],
@@ -245,8 +245,8 @@ class _Arrow extends StatelessWidget {
   const _Arrow();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 8),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 8),
     child: Text('→', style: TextStyle(color: Tokens.muted, fontSize: 18)),
   );
 }
@@ -258,7 +258,7 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       color: Tokens.muted,
       fontSize: 14,
       fontWeight: FontWeight.w500,
@@ -283,10 +283,10 @@ class _SessionBar extends StatelessWidget {
   /// The length of the bar, 1 being the whole width.
   final double share;
 
-  static const _small = TextStyle(
+  static TextStyle get _small => TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w600,
-    color: Tokens.text,
+    color: Tokens.onHero,
   );
 
   @override
@@ -305,22 +305,22 @@ class _SessionBar extends StatelessWidget {
               children: [
                 Text(
                   session.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: Tokens.accent,
+                    color: Tokens.heroAccent,
                   ),
                 ),
                 Text(date, style: _small),
-                if (!session.finished) const Text('not finished', style: _small),
+                if (!session.finished) Text('not finished', style: _small),
               ],
             ),
             Text(
               '${fmtAmount(kg)} kg',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: Tokens.accent,
+                color: Tokens.heroAccent,
               ),
             ),
           ],
@@ -333,7 +333,7 @@ class _SessionBar extends StatelessWidget {
             child: Container(
               height: 12,
               decoration: BoxDecoration(
-                color: Tokens.accent,
+                color: Tokens.heroAccent,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -380,7 +380,7 @@ class _Line extends StatelessWidget {
   final String after;
   final Change change;
 
-  /// Only lime and white can be read on the hero.
+  /// On the hero card, which has its own two colours.
   final bool onHero;
 
   @override
@@ -394,7 +394,9 @@ class _Line extends StatelessWidget {
             flex: 4,
             child: Text(
               label,
-              style: TextStyle(color: onHero ? Tokens.accent : Tokens.muted),
+              style: TextStyle(
+                color: onHero ? Tokens.heroAccent : Tokens.muted,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -412,7 +414,7 @@ class _Line extends StatelessWidget {
               change.text,
               textAlign: TextAlign.right,
               style: TextStyle(
-                color: onHero ? Tokens.text : _colorOf(change.direction),
+                color: onHero ? Tokens.onHero : _colorOf(change.direction),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -440,7 +442,7 @@ class _SetLine extends StatelessWidget {
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(top: BorderSide(color: Tokens.line, width: 1.5)),
         ),
         child: LayoutBuilder(
@@ -451,7 +453,7 @@ class _SetLine extends StatelessWidget {
                 child: Text(
                   '${pair.number}',
                   semanticsLabel: 'Set ${pair.number}',
-                  style: const TextStyle(color: Tokens.muted),
+                  style: TextStyle(color: Tokens.muted),
                 ),
               ),
               const SizedBox(width: 6),
@@ -528,7 +530,7 @@ class _OnlyBlock extends StatelessWidget {
                 child: Text(
                   fmtSets(e.sets, bodyweight: e.bodyweight),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(color: Tokens.soft),
+                  style: TextStyle(color: Tokens.soft),
                 ),
               ),
             ],
@@ -627,7 +629,7 @@ class _PickSheet extends StatelessWidget {
           title: Text(o.exercise.name),
           subtitle: Text(
             fmtSets(o.exercise.sets, bodyweight: o.exercise.bodyweight),
-            style: const TextStyle(color: Tokens.muted),
+            style: TextStyle(color: Tokens.muted),
           ),
           onTap: () => Navigator.of(context).pop(o.exercise),
         ),

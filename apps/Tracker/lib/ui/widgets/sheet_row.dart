@@ -35,7 +35,7 @@ class SheetRow extends StatelessWidget {
   /// Shown at the end of a tappable row.
   final IconData tapIcon;
 
-  static const _caption = TextStyle(
+  static TextStyle get _caption => TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w500,
     color: Tokens.muted,
@@ -50,7 +50,7 @@ class SheetRow extends StatelessWidget {
         border: Border(
           top: first
               ? BorderSide.none
-              : const BorderSide(color: Tokens.line, width: 1.5),
+              : BorderSide(color: Tokens.line, width: 1.5),
         ),
       ),
       child: LayoutBuilder(
@@ -89,7 +89,7 @@ class SheetRow extends StatelessWidget {
                         child: Text(
                           value!,
                           maxLines: 1,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.91,

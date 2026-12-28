@@ -53,7 +53,7 @@ class DatabaseErrorScreen extends ConsumerWidget {
           ),
         ),
         sheet: [
-          const Text(
+          Text(
             'Do not delete the app: that deletes your workouts and the '
             'automatic copies. Try again, and if it still fails, save your '
             'data file somewhere safe.',
@@ -91,7 +91,7 @@ class DatabaseErrorScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           Text(
             '$error',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,
               color: Tokens.muted,

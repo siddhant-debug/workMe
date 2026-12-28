@@ -327,6 +327,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ref.read(prefsProvider.notifier).setKeepAwake(v),
               ),
               const SizedBox(height: 22),
+              const SectionHead('Theme'),
+              for (final (i, palette) in Tokens.palettes.indexed)
+                _ThemeRow(
+                  key: Key('theme-${palette.id}'),
+                  palette: palette,
+                  chosen: palette.id == Tokens.palette.id,
+                  first: i == 0,
+                  onTap: () => ref
+                      .read(themeProvider.notifier)
+                      .choose(palette.id),
+                ),
+              const SizedBox(height: 22),
               const SectionHead('About'),
               SheetRow(
                 'Privacy policy',
@@ -393,24 +405,24 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final (colour, title, detail) = switch (status.level) {
       BackupLevel.nothingToSave => (
-        Tokens.text,
+        Tokens.onHero,
         'Nothing yet',
         'Log a session first.',
       ),
       BackupLevel.never => (
-        Tokens.coral,
+        Tokens.onCard(Tokens.coral),
         'Never backed up',
         status.sessionsSince == 1
             ? '1 session exists only on this phone.'
             : '${status.sessionsSince} sessions exist only on this phone.',
       ),
       BackupLevel.due => (
-        Tokens.coral,
+        Tokens.onCard(Tokens.coral),
         'Backup due',
         '${_sessions(status.sessionsSince)} not in it.',
       ),
       BackupLevel.ok => (
-        Tokens.accent,
+        Tokens.heroAccent,
         'Backed up',
         status.sessionsSince == 0
             ? 'Everything is in the backup.'
@@ -429,6 +441,85 @@ class _StatusLine extends StatelessWidget {
         ),
         Display(title, 132, color: colour),
       ],
+    );
+  }
+}
+
+/// One colour theme: its name, its colours and a tick when it is the one in
+/// use.
+class _ThemeRow extends StatelessWidget {
+  const _ThemeRow({
+    super.key,
+    required this.palette,
+    required this.chosen,
+    required this.first,
+    required this.onTap,
+  });
+
+  final Palette palette;
+  final bool chosen;
+
+  /// The first row has no line above it.
+  final bool first;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: chosen,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                top: first
+                    ? BorderSide.none
+                    : BorderSide(color: Tokens.line, width: 1.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    palette.name,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                for (final colour in [
+                  palette.bg,
+                  palette.hero,
+                  palette.accent,
+                ])
+                  Container(
+                    width: 20,
+                    height: 20,
+                    margin: const EdgeInsets.only(left: 6),
+                    decoration: BoxDecoration(
+                      color: colour,
+                      shape: BoxShape.circle,
+                      // Seen even where it is the screen's own colour.
+                      border: Border.all(color: Tokens.muted),
+                    ),
+                  ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 22,
+                  child: chosen
+                      ? Icon(Icons.check, size: 22, color: Tokens.accent)
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -461,7 +552,7 @@ class _SwitchRow extends StatelessWidget {
         border: Border(
           top: first
               ? BorderSide.none
-              : const BorderSide(color: Tokens.line, width: 1.5),
+              : BorderSide(color: Tokens.line, width: 1.5),
         ),
       ),
       child: SwitchListTile(
@@ -477,7 +568,7 @@ class _SwitchRow extends StatelessWidget {
           ),
         ),
         subtitle: DefaultTextStyle.merge(
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
             color: Tokens.muted,

@@ -94,7 +94,7 @@ class _SplitBuilderState extends ConsumerState<SplitBuilderScreen> {
                     widget.editing == null ? 'New split' : 'Edit split',
                   ),
                 ),
-                const SizedBox(
+                SizedBox(
                   height: Tokens.panelRadius,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -120,7 +120,7 @@ class _SplitBuilderState extends ConsumerState<SplitBuilderScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       'The days repeat in this order. A missed day waits for you.',
                       style: TextStyle(
                         fontSize: 14,
@@ -178,14 +178,14 @@ class _SplitBuilderState extends ConsumerState<SplitBuilderScreen> {
                       border: Border(
                         top: i == 0
                             ? BorderSide.none
-                            : const BorderSide(color: Tokens.line, width: 1.5),
+                            : BorderSide(color: Tokens.line, width: 1.5),
                       ),
                     ),
                     child: Row(
                       children: [
                         if (planId == null)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 8),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
                             child: Icon(
                               Icons.bedtime_outlined,
                               size: 18,
@@ -212,8 +212,8 @@ class _SplitBuilderState extends ConsumerState<SplitBuilderScreen> {
                         ),
                         ReorderableDragStartListener(
                           index: i,
-                          child: const Padding(
-                            padding: EdgeInsets.all(10),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
                             child: Icon(Icons.drag_handle, color: Tokens.muted),
                           ),
                         ),
@@ -241,7 +241,7 @@ class _SplitBuilderState extends ConsumerState<SplitBuilderScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(
                         _error!,
-                        style: const TextStyle(color: Tokens.coral),
+                        style: TextStyle(color: Tokens.coral),
                       ),
                     ),
                   PrimaryButton('Save split', _save),

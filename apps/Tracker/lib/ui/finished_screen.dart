@@ -60,7 +60,7 @@ class FinishedScreen extends StatelessWidget {
               child: Display(
                 counted ? '$beaten of $toBeat' : 'Done',
                 124,
-                color: Tokens.accent,
+                color: Tokens.heroAccent,
                 textKey: const Key('finished-hero'),
               ),
             ),
@@ -69,10 +69,10 @@ class FinishedScreen extends StatelessWidget {
               toBeat > 0 && beaten == 0
                   ? '0 of $toBeat targets beaten. $line.'
                   : '$line.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: Tokens.accent,
+                color: Tokens.heroAccent,
               ),
             ),
             const SizedBox(height: 16),
@@ -85,7 +85,7 @@ class FinishedScreen extends StatelessWidget {
         ),
         sheet: [
           if (summary.gains.isNotEmpty) ...[
-            const SectionHead(
+            SectionHead(
               'What you beat',
               trailing: Text(
                 'kg × reps',

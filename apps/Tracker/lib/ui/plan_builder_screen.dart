@@ -196,8 +196,8 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
                   ),
               ],
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'Hold the handle and drag to change the order.',
                 style: _caption,
@@ -272,8 +272,8 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (shown.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
+                    Padding(
+                      padding: const EdgeInsets.all(24),
                       child: Text(
                         'No exercise matches.',
                         textAlign: TextAlign.center,
@@ -305,7 +305,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
 }
 
 const _title = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
-const _caption = TextStyle(
+TextStyle get _caption => TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w500,
   color: Tokens.muted,
@@ -316,7 +316,7 @@ BoxDecoration _line(bool first) => BoxDecoration(
   border: Border(
     top: first
         ? BorderSide.none
-        : const BorderSide(color: Tokens.line, width: 1.5),
+        : BorderSide(color: Tokens.line, width: 1.5),
   ),
 );
 
@@ -359,8 +359,8 @@ class _PickedRow extends StatelessWidget {
           ReorderableDragStartListener(
             key: Key('drag-${exercise.id}'),
             index: index,
-            child: const Padding(
-              padding: EdgeInsets.all(10),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
               child: Icon(Icons.drag_handle, color: Tokens.muted),
             ),
           ),
@@ -419,7 +419,7 @@ class _CatalogueRow extends StatelessWidget {
                 tooltip: 'Delete ${exercise.name}',
                 style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
                 onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline, color: Tokens.coral),
+                icon: Icon(Icons.delete_outline, color: Tokens.coral),
               ),
             const SizedBox(width: 6),
             Icon(

@@ -46,7 +46,7 @@ const _months = [
   'December',
 ];
 
-const _muted = TextStyle(
+TextStyle get _muted => TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w500,
   color: Tokens.muted,
@@ -280,7 +280,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                 picked?.name ??
                 (rest ? 'Rest' : next.plan.name),
             rest ? 148 : 88,
-            color: Tokens.accent,
+            color: Tokens.heroAccent,
             textKey: const Key('today-title'),
           ),
           if (days.length > 1) ...[
@@ -289,15 +289,16 @@ class _TodayViewState extends ConsumerState<TodayView> {
               split == null
                   ? 'Tap a plan to train it instead'
                   : '${split.name}. Tap a day to train it instead',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: Tokens.accent,
+                color: Tokens.heroAccent,
               ),
             ),
             const SizedBox(height: 8),
             DayPicker(
               [for (final d in days) d?.name],
+              onHero: true,
               selected: picked != null ? pick!.index : suggested,
               done: session != null && session.finished ? trained : null,
               onSelect: (i) => setState(
@@ -313,10 +314,10 @@ class _TodayViewState extends ConsumerState<TodayView> {
             if (shownSession.finished) ...[
               Text(
                 '${fmtAmount(shownSession.volume)} kg moved',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: Tokens.accent,
+                  color: Tokens.heroAccent,
                 ),
               ),
               Align(
@@ -327,7 +328,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                   style: TextButton.styleFrom(
                     minimumSize: const Size(44, 44),
                     padding: EdgeInsets.zero,
-                    foregroundColor: Tokens.text,
+                    foregroundColor: Tokens.onHero,
                   ),
                   child: const Text('Finished by mistake? Reopen it'),
                 ),
@@ -355,7 +356,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
             'Next: ${next.plan.name}',
             trailing: when == null ? null : Text(when, style: _muted),
           ),
-          const Text('What to beat', style: _muted),
+          Text('What to beat', style: _muted),
           for (final (i, r) in next.rows.indexed)
             _TargetRow(row: r, first: i == 0),
         ] else if (rest) ...[
@@ -376,7 +377,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
             ),
           ),
         ] else ...[
-          const SectionHead(
+          SectionHead(
             'Beat last time',
             trailing: Text('kg × reps', style: _muted),
           ),
@@ -410,14 +411,14 @@ class _TodayViewState extends ConsumerState<TodayView> {
       hero: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Display('No plans yet', 60, color: Tokens.accent),
+          Display('No plans yet', 60, color: Tokens.heroAccent),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Pick exercises from the catalogue.',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: Tokens.accent,
+              color: Tokens.heroAccent,
             ),
           ),
           const SizedBox(height: 16),
@@ -443,7 +444,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
         ),
         const _Step(3, 'Beat it', 'One more rep, or a little more weight'),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'No account, no ads. Your workouts stay on this phone.',
           style: _muted,
         ),
@@ -462,7 +463,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
 const _topStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
 
 /// A button that is not the lime one.
-final _quiet = FilledButton.styleFrom(
+ButtonStyle get _quiet => FilledButton.styleFrom(
   backgroundColor: Tokens.control,
   foregroundColor: Tokens.text,
   minimumSize: const Size(44, 44),
@@ -511,21 +512,21 @@ class _Counts extends StatelessWidget {
               children: [
                 Text(
                   '$n',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 34,
                     fontWeight: FontWeight.w800,
                     height: 1.05,
-                    color: Tokens.accent,
+                    color: Tokens.heroAccent,
                   ),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     height: 1.1,
-                    color: Tokens.accent,
+                    color: Tokens.heroAccent,
                   ),
                 ),
               ],
@@ -624,16 +625,16 @@ class _Day extends StatelessWidget {
             border: isToday ? Border.all(color: Tokens.text, width: 2) : null,
           ),
           child: trained
-              ? const Icon(Icons.check, size: 20, color: Tokens.accent)
+              ? Icon(Icons.check, size: 20, color: Tokens.accent)
               : rest
-              ? const Icon(
+              ? Icon(
                   Icons.bedtime_outlined,
-                  key: Key('rest-marker'),
+                  key: const Key('rest-marker'),
                   size: 18,
                   color: Tokens.muted,
                 )
               : isToday
-              ? const Center(
+              ? Center(
                   child: Icon(Icons.circle, size: 8, color: Tokens.text),
                 )
               : null,
@@ -686,7 +687,7 @@ class _Step extends StatelessWidget {
         border: Border(
           top: first
               ? BorderSide.none
-              : const BorderSide(color: Tokens.line, width: 1.5),
+              : BorderSide(color: Tokens.line, width: 1.5),
         ),
       ),
       child: Row(
@@ -695,7 +696,7 @@ class _Step extends StatelessWidget {
             width: 38,
             child: Text(
               '$number',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 34,
                 fontWeight: FontWeight.w800,
                 color: Tokens.accent,

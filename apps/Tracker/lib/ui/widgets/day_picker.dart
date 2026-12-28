@@ -12,7 +12,11 @@ class DayPicker extends StatefulWidget {
     required this.onSelect,
     this.done,
     this.keyPrefix = 'split-day',
+    this.onHero = false,
   });
+
+  /// Drawn on a hero-coloured card.
+  final bool onHero;
 
   /// Each name's key is this, then its place.
   final String keyPrefix;
@@ -73,11 +77,12 @@ class _DayPickerState extends State<DayPicker> {
 
   Widget _day(int i, String? name) {
     final selected = i == widget.selected;
+    final accent = widget.onHero ? Tokens.heroAccent : Tokens.accent;
     final color = selected
-        ? Tokens.bg
+        ? (widget.onHero ? Tokens.hero : Tokens.bg)
         : name == null
-        ? Tokens.soft
-        : Tokens.accent;
+        ? (widget.onHero ? Tokens.onHero : Tokens.soft)
+        : accent;
     return Semantics(
       button: name != null,
       selected: selected,
@@ -89,14 +94,14 @@ class _DayPickerState extends State<DayPicker> {
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? Tokens.accent : null,
+            color: selected ? accent : null,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected
-                  ? Tokens.accent
+                  ? accent
                   : name == null
                   ? Colors.transparent
-                  : Tokens.accent.withValues(alpha: 0.4),
+                  : accent.withValues(alpha: 0.4),
               width: 1.5,
             ),
           ),

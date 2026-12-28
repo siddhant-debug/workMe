@@ -16,13 +16,13 @@ import 'workout_screen.dart';
 
 const _shownExercises = 2;
 
-const _muted = TextStyle(
+TextStyle get _muted => TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w500,
   color: Tokens.muted,
 );
 
-const _divider = BorderSide(color: Tokens.line, width: 1.5);
+BorderSide get _divider => BorderSide(color: Tokens.line, width: 1.5);
 
 /// "Trained 3 days ago", from calendar days, not hours.
 String _trainedText(DateTime? last, DateTime now) {
@@ -63,7 +63,8 @@ class _SplitSection extends ConsumerWidget {
     SplitSummary s,
   ) async {
     final ok = await showDialog<bool>(
-      context: context,
+      // Outside the hero card, whose colours a dialog must not take.
+      context: Navigator.of(context).context,
       builder: (dialog) => AlertDialog(
         title: Text('Delete ${s.split.name}?'),
         content: const Text('Your plans and sessions are kept.'),
@@ -97,10 +98,10 @@ class _SplitSection extends ConsumerWidget {
           Row(
             children: [
               const Expanded(child: HeroCaption('Following', '')),
-              _menu(context, ref, s, Tokens.accent),
+              _menu(context, ref, s, Tokens.heroAccent),
             ],
           ),
-          Display(s.split.name, 60, color: Tokens.accent),
+          Display(s.split.name, 60, color: Tokens.heroAccent),
           const SizedBox(height: 8),
           // No day is marked as today on this tab.
           SplitLine(s.names, -1),
@@ -147,17 +148,17 @@ class _SplitSection extends ConsumerWidget {
   }
 
   Widget _pick() {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Display('Pick a split', 60, color: Tokens.accent),
-        SizedBox(height: 8),
+        Display('Pick a split', 60, color: Tokens.heroAccent),
+        const SizedBox(height: 8),
         Text(
           'Follow one, or make a new split with the plus button.',
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Tokens.accent,
+            color: Tokens.heroAccent,
           ),
         ),
       ],
@@ -303,7 +304,7 @@ class PlansView extends ConsumerWidget {
             ),
         if (list.isEmpty) ...[
           const SectionHead('No plans yet'),
-          const Text('Build one from the exercise catalogue.', style: _muted),
+          Text('Build one from the exercise catalogue.', style: _muted),
           const SizedBox(height: 16),
         ] else ...[
           const SectionHead('Plans'),
@@ -372,7 +373,7 @@ class _PlanRowState extends State<_PlanRow> with AutomaticKeepAliveClientMixin {
       onTap: widget.onStart,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: const BoxDecoration(border: Border(top: _divider)),
+        decoration: BoxDecoration(border: Border(top: _divider)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -484,7 +485,7 @@ class _ExerciseRow extends StatelessWidget {
           IconButton(
             tooltip: 'Muscles for $name',
             onPressed: () => showMuscleSheet(context, name),
-            icon: const Icon(
+            icon: Icon(
               Icons.accessibility_new,
               size: 20,
               color: Tokens.muted,

@@ -141,6 +141,28 @@ final prefsProvider = AsyncNotifierProvider<PrefsNotifier, AppPrefs>(
   PrefsNotifier.new,
 );
 
+/// The id of the chosen colour theme, as stored. An unknown one is the
+/// default's to the palette (`Tokens.use`).
+class ThemeNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final db = await ref.watch(databaseProvider.future);
+    return await db.setting('theme') ?? 'ultraviolet';
+  }
+
+  Future<void> choose(String id) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('theme', id);
+    state = AsyncData(id);
+  }
+}
+
+// No retry: without a database the app shows its own error screen.
+final themeProvider = AsyncNotifierProvider<ThemeNotifier, String>(
+  ThemeNotifier.new,
+  retry: (_, _) => null,
+);
+
 /// The day of the newest automatic copy, or null if there is none.
 final autoCopyDayProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
   final docs = await ref.watch(fileToolsProvider).documentsFolder();

@@ -9,10 +9,10 @@ class HeroCaption extends StatelessWidget {
   final String left;
   final String right;
 
-  static const _style = TextStyle(
+  static TextStyle get _style => TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w700,
-    color: Tokens.accent,
+    color: Tokens.heroAccent,
   );
 
   @override

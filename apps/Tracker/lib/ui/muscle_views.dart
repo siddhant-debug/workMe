@@ -44,7 +44,7 @@ class _MuscleSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (info.primary.isEmpty)
-              const Text(
+              Text(
                 'No muscle details for this exercise yet.',
                 style: TextStyle(color: Tokens.muted),
               )
@@ -58,7 +58,7 @@ class _MuscleSheet extends StatelessWidget {
                 const SizedBox(height: 12),
                 _Legend(
                   title: 'Helping muscles',
-                  color: Tokens.hero,
+                  color: Tokens.helping,
                   muscles: info.secondary,
                 ),
               ],

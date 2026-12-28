@@ -187,10 +187,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         '${last > 0 ? (week.volumeKg / last * 100).round() : 0}% of last '
         'week\'s ${fmtThousands(last)} kg',
         key: const Key('week-ratio'),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w700,
-          color: Tokens.text,
+          color: Tokens.onHero,
         ),
       ),
     );
@@ -283,15 +283,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               p == 0
                   ? 'Same as the week before'
                   : '${fmtSigned(p)}% on the week before',
-              // Large and bold, so coral reads on the green.
+              // Large and bold, so the loss colour reads on the card.
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: p > 0
-                    ? Tokens.accent
+                    ? Tokens.heroAccent
                     : p < 0
-                    ? Tokens.down
-                    : Tokens.soft,
+                    ? Tokens.onCard(Tokens.down)
+                    : Tokens.onHero,
               ),
             ),
     );
@@ -344,7 +344,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                                 : Icons.circle_outlined,
                             color: _isPicked(w) ? Tokens.accent : Tokens.muted,
                           )
-                        : const Text(
+                        : Text(
                             'No sets',
                             style: TextStyle(color: Tokens.muted),
                           ),
@@ -386,7 +386,7 @@ class _WeekTotal extends StatelessWidget {
       Display(
         fmtThousands(volumeKg),
         98,
-        color: Tokens.accent,
+        color: Tokens.heroAccent,
         textKey: numberKey,
       ),
       if (previousKg > 0) ...[
@@ -396,8 +396,8 @@ class _WeekTotal extends StatelessWidget {
           child: LinearProgressIndicator(
             value: (volumeKg / previousKg).clamp(0.0, 1.0),
             minHeight: 12,
-            color: Tokens.accent,
-            backgroundColor: Tokens.accent.withValues(alpha: 0.2),
+            color: Tokens.heroAccent,
+            backgroundColor: Tokens.heroAccent.withValues(alpha: 0.2),
           ),
         ),
         const SizedBox(height: 8),
@@ -502,7 +502,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 40),
     child: Center(
-      child: Text(text, style: const TextStyle(color: Tokens.muted)),
+      child: Text(text, style: TextStyle(color: Tokens.muted)),
     ),
   );
 }
@@ -556,7 +556,7 @@ class _SessionRow extends StatelessWidget {
         border: Border(
           top: first
               ? BorderSide.none
-              : const BorderSide(color: Tokens.line, width: 1.5),
+              : BorderSide(color: Tokens.line, width: 1.5),
         ),
       ),
       child: Column(
@@ -585,7 +585,7 @@ class _SessionRow extends StatelessWidget {
                         ),
                         Text(
                           '${fmtThousands(_volume(session))} kg',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Tokens.accent,
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -595,7 +595,7 @@ class _SessionRow extends StatelessWidget {
                     ),
                     Text(
                       when,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Tokens.muted,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -612,7 +612,7 @@ class _SessionRow extends StatelessWidget {
               else
                 PopupMenuButton<String>(
                   tooltip: 'Options for $name session',
-                  icon: const Icon(Icons.more_horiz, color: Tokens.muted),
+                  icon: Icon(Icons.more_horiz, color: Tokens.muted),
                   padding: EdgeInsets.zero,
                   onSelected: (v) => switch (v) {
                     'edit' => onEdit?.call(),

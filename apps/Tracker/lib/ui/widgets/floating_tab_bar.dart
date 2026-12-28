@@ -10,7 +10,7 @@ class TabItem {
 
 const _barRadius = 22.0;
 
-final _barBox = BoxDecoration(
+BoxDecoration get _barBox => BoxDecoration(
   color: Tokens.control,
   borderRadius: BorderRadius.circular(_barRadius),
   border: Border.all(color: Tokens.line, width: 1.5),

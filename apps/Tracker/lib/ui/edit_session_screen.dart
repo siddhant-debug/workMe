@@ -323,8 +323,8 @@ class _PickExerciseSheetState extends State<_PickExerciseSheet> {
                         onTap: () => Navigator.of(context).pop(e),
                       ),
                     if (shown.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
+                      Padding(
+                        padding: const EdgeInsets.all(24),
                         child: Center(
                           child: Text(
                             'No exercise matches.',
@@ -369,7 +369,7 @@ class _SetRow extends StatelessWidget {
     final k = 'set-${set.id}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Tokens.line, width: 1.5)),
       ),
       child: Column(
@@ -380,7 +380,7 @@ class _SetRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Set $number',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: Tokens.muted,
@@ -391,7 +391,7 @@ class _SetRow extends StatelessWidget {
                 key: Key('$k-delete'),
                 tooltip: 'Delete set $number',
                 onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline, color: Tokens.coral),
+                icon: Icon(Icons.delete_outline, color: Tokens.coral),
               ),
             ],
           ),

@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/tokens.dart';
-
 /// Hero text: one line that shrinks to fit, never wraps and never clips.
 class Display extends StatelessWidget {
   const Display(
     this.text,
     this.size, {
     super.key,
-    this.color = Tokens.text,
+    this.color,
     this.textKey,
   });
 
   final String text;
   final double size;
-  final Color color;
+
+  /// Null takes the colour of the text around it.
+  final Color? color;
   final Key? textKey;
 
   @override

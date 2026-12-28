@@ -25,7 +25,7 @@ class PushedTop extends StatelessWidget {
               if (caption != null)
                 Text(
                   caption!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: Tokens.muted,

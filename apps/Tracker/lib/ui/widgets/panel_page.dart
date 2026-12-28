@@ -3,8 +3,46 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../theme/tokens.dart';
 
-/// A green card across the whole sheet, like the hero: rounded on top, with
-/// the sheet's rounded edge over its bottom.
+/// What is drawn on a hero-coloured card: text and icons take [Tokens.onHero]
+/// unless told otherwise, and buttons are [Tokens.heroAccent]. A dialog opened
+/// from in here must be given a context outside it.
+class OnHero extends StatelessWidget {
+  const OnHero({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final filled = FilledButton.styleFrom(
+      backgroundColor: Tokens.heroAccent,
+      foregroundColor: Tokens.hero,
+      disabledBackgroundColor: Tokens.onHero.withValues(alpha: 0.12),
+      disabledForegroundColor: Tokens.onHero.withValues(alpha: 0.38),
+    );
+    final text = TextButton.styleFrom(foregroundColor: Tokens.heroAccent);
+    return Theme(
+      data: theme.copyWith(
+        filledButtonTheme: FilledButtonThemeData(
+          style: filled.merge(theme.filledButtonTheme.style),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: text.merge(theme.textButtonTheme.style),
+        ),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: Tokens.onHero),
+        child: IconTheme.merge(
+          data: IconThemeData(color: Tokens.onHero),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// A hero-coloured card across the whole sheet, like the hero: rounded on top,
+/// with the sheet's rounded edge over its bottom.
 class FullBleed extends StatelessWidget {
   const FullBleed({super.key, required this.child});
 
@@ -14,7 +52,7 @@ class FullBleed extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 18),
     child: DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Tokens.hero,
         borderRadius: PanelPage._round,
       ),
@@ -28,9 +66,9 @@ class FullBleed extends StatelessWidget {
               Tokens.side,
               20,
             ),
-            child: child,
+            child: OnHero(child: child),
           ),
-          const SizedBox(
+          SizedBox(
             height: Tokens.panelRadius,
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -79,7 +117,7 @@ class PanelPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final safeTop = padStatusBar ? MediaQuery.paddingOf(context).top : 0.0;
     final pull = MediaQuery.sizeOf(context).height;
-    const cap = SizedBox(
+    final cap = SizedBox(
       height: Tokens.panelRadius,
       width: double.infinity,
       child: DecoratedBox(
@@ -104,7 +142,7 @@ class PanelPage extends StatelessWidget {
             cap
           else
             DecoratedBox(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Tokens.hero,
                 borderRadius: _round,
               ),
@@ -118,7 +156,7 @@ class PanelPage extends StatelessWidget {
                       Tokens.side,
                       20,
                     ),
-                    child: hero,
+                    child: OnHero(child: hero!),
                   ),
                   cap,
                 ],
@@ -142,7 +180,7 @@ class PanelPage extends StatelessWidget {
               right: 0,
               top: -pull,
               height: pull,
-              child: const ColoredBox(color: Tokens.top),
+              child: ColoredBox(color: Tokens.top),
             ),
             panels,
           ],
@@ -169,7 +207,7 @@ class PanelPage extends StatelessWidget {
             right: 0,
             top: 0,
             height: safeTop,
-            child: const ColoredBox(color: Tokens.top),
+            child: ColoredBox(color: Tokens.top),
           ),
       ],
     );

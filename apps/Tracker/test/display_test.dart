@@ -23,7 +23,7 @@ void main() {
   testWidgets('style, colour and key', (t) async {
     await pumpOn(
       t,
-      const Display('Rest', 100, color: Tokens.accent, textKey: Key('title')),
+      Display('Rest', 100, color: Tokens.accent, textKey: const Key('title')),
     );
     final text = t.widget<Text>(find.byKey(const Key('title')));
     expect(text.data, 'Rest');

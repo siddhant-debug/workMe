@@ -89,14 +89,14 @@ class _RangeMenu extends StatelessWidget {
           children: [
             Text(
               selected,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: Tokens.text,
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.expand_more, size: 20, color: Tokens.muted),
+            Icon(Icons.expand_more, size: 20, color: Tokens.muted),
           ],
         ),
       ),
@@ -123,6 +123,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
 
   static const _title = Display('Progress', 44);
 
+
   /// The title, then one line of text where the lists would be.
   Widget _message(String text) =>
       PanelPage(top: _title, sheet: [_emptyText(text)]);
@@ -132,7 +133,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: Tokens.muted),
+      style: TextStyle(color: Tokens.muted),
     ),
   );
 
@@ -229,7 +230,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
                     constraints: BoxConstraints(
                       maxWidth: MediaQuery.sizeOf(context).width * 0.4,
                     ),
-                    child: const Text(
+                    child: Text(
                       '1 session each',
                       textAlign: TextAlign.end,
                       style: _count,
@@ -262,7 +263,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     );
   }
 
-  static const _count = TextStyle(
+  static TextStyle get _count => TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w500,
     color: Tokens.muted,
@@ -291,7 +292,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
               ? '1 lift up'
               : '${ups.length} lifts up',
           64,
-          color: Tokens.accent,
+          color: Tokens.heroAccent,
           textKey: const Key('lifts-up'),
         ),
         if (ups.isNotEmpty) const SizedBox(height: 10),
@@ -376,16 +377,16 @@ class _HeroLift extends StatelessWidget {
     final bw = exercise.equipment == 'Bodyweight';
     // "+5 kg": the number is large, the unit small.
     final space = up.change.lastIndexOf(' ');
-    const small = TextStyle(
+    final small = TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w700,
-      color: Tokens.accent,
+      color: Tokens.heroAccent,
     );
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.only(top: 10, bottom: 8),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Tokens.accent, width: 2)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: Tokens.heroAccent, width: 2)),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
@@ -484,8 +485,8 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
           if (async.hasError) Text('Could not load: ${async.error}'),
           if (all != null) ...[
             if (target == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Text(
                   'No sessions in this range.',
                   textAlign: TextAlign.center,
@@ -513,7 +514,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
   }
 
   Widget _top(Exercise e, double step) {
-    const small = TextStyle(
+    final small = TextStyle(
       fontSize: 14,
       fontWeight: FontWeight.w500,
       color: Tokens.muted,
@@ -564,14 +565,14 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
         Display(
           '${fmtLoad(best.weightKg, bodyweight: bw)} × ${best.reps}',
           60,
-          color: Tokens.accent,
+          color: Tokens.heroAccent,
           textKey: const Key('best-set'),
         ),
         const SizedBox(height: 14),
-        const Text(
+        Text(
           'Top set weight (kg)',
           style: TextStyle(
-            color: Tokens.text,
+            color: Tokens.onHero,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -587,13 +588,13 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
           ),
         ),
         if (inRange.length == 1)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
               'Only one session in this range. '
               'The line starts with the second.',
-              key: Key('one-session-hint'),
-              style: TextStyle(color: Tokens.text, fontSize: 14),
+              key: const Key('one-session-hint'),
+              style: TextStyle(color: Tokens.onHero, fontSize: 14),
             ),
           ),
       ],
@@ -642,9 +643,9 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     String date(DateTime d) =>
         d.year == today.year ? fmtDayDate(d) : '${fmtDayDate(d)} ${d.year}';
     return [
-      const Padding(
-        key: Key('history-card'),
-        padding: EdgeInsets.only(top: 22),
+      Padding(
+        key: const Key('history-card'),
+        padding: const EdgeInsets.only(top: 22),
         child: SectionHead(
           'Past sessions',
           trailing: Text('kg × reps', style: _ProgressViewState._count),
@@ -781,7 +782,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
           Text(
             when,
             key: const Key('weekly-when'),
-            style: const TextStyle(fontSize: 14, color: Tokens.muted),
+            style: TextStyle(fontSize: 14, color: Tokens.muted),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -807,7 +808,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(
                             label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: Tokens.muted,
                             ),
@@ -891,11 +892,11 @@ class _WeeklyCardState extends State<_WeeklyCard>
               children: [
                 Text(
                   _daily ? 'Mon' : _dayText(totals.first.start),
-                  style: const TextStyle(fontSize: 11, color: Tokens.muted),
+                  style: TextStyle(fontSize: 11, color: Tokens.muted),
                 ),
                 Text(
                   _daily ? 'Sun' : 'This week',
-                  style: const TextStyle(fontSize: 11, color: Tokens.muted),
+                  style: TextStyle(fontSize: 11, color: Tokens.muted),
                 ),
               ],
             ),
@@ -906,7 +907,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
           Text(
             _summary(totals, values),
             key: const Key('weekly-summary'),
-            style: const TextStyle(
+            style: TextStyle(
               color: Tokens.soft,
               fontSize: 14,
               height: 20 / 14,
@@ -1000,7 +1001,7 @@ class _Chart extends StatelessWidget {
     final weights = [...spots.map((s) => s.y), next.y];
     final axis = weightAxis(weights.reduce(math.min), weights.reduce(math.max));
 
-    const label = TextStyle(color: Tokens.text, fontSize: 11);
+    final label = TextStyle(color: Tokens.onHero, fontSize: 11);
     return LineChart(
       LineChartData(
         minX: -gap / 2,
@@ -1010,8 +1011,10 @@ class _Chart extends StatelessWidget {
         gridData: FlGridData(
           drawVerticalLine: false,
           horizontalInterval: axis.step,
-          getDrawingHorizontalLine: (_) =>
-              const FlLine(color: Tokens.line, strokeWidth: 1),
+          getDrawingHorizontalLine: (_) => FlLine(
+            color: Tokens.onHero.withValues(alpha: 0.2),
+            strokeWidth: 1,
+          ),
         ),
         borderData: FlBorderData(show: false),
         lineTouchData: const LineTouchData(enabled: false),
@@ -1051,14 +1054,14 @@ class _Chart extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: false,
-            color: Tokens.accent,
+            color: Tokens.heroAccent,
             barWidth: 4,
             dotData: const FlDotData(),
           ),
           // The next target: dashed, to a hollow dot.
           LineChartBarData(
             spots: [spots.last, next],
-            color: Tokens.accent,
+            color: Tokens.heroAccent,
             barWidth: 2,
             dashArray: [6, 5],
             dotData: FlDotData(
@@ -1067,7 +1070,7 @@ class _Chart extends StatelessWidget {
                 radius: 5,
                 color: Tokens.hero,
                 strokeWidth: 3,
-                strokeColor: Tokens.accent,
+                strokeColor: Tokens.heroAccent,
               ),
             ),
           ),

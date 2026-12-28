@@ -34,7 +34,7 @@ class BodyDiagram extends StatelessWidget {
                   children: [
                     Text(
                       side == BodySide.front ? 'Front view' : 'Back view',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Tokens.muted,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -192,12 +192,15 @@ class _BodyPainter extends CustomPainter {
     required this.secondary,
   });
 
+  /// The theme it was made in: another one needs painting again.
+  final Palette palette = Tokens.palette;
+
   final BodySide side;
   final List<Muscle> primary;
   final List<Muscle> secondary;
 
-  static const _ink = Tokens.muted;
-  static const _skin = Tokens.bg;
+  Color get _ink => palette.muted;
+  Color get _skin => palette.bg;
 
   void _limb(Canvas c, Offset a, Offset b, double w) {
     final ink = Paint()
@@ -277,7 +280,7 @@ class _BodyPainter extends CustomPainter {
           ..color = main
               ? Tokens.accent
               : helping
-              ? Tokens.hero
+              ? Tokens.helping
               : Tokens.line,
       );
       canvas.drawPath(
@@ -296,5 +299,8 @@ class _BodyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BodyPainter old) =>
-      old.side != side || old.primary != primary || old.secondary != secondary;
+      old.palette != palette ||
+      old.side != side ||
+      old.primary != primary ||
+      old.secondary != secondary;
 }

@@ -55,7 +55,7 @@ class PrivacyScreen extends StatelessWidget {
                 border: Border(
                   top: i == 0
                       ? BorderSide.none
-                      : const BorderSide(color: Tokens.line, width: 1.5),
+                      : BorderSide(color: Tokens.line, width: 1.5),
                 ),
               ),
               child: Column(
@@ -71,7 +71,7 @@ class PrivacyScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     text,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: Tokens.soft,

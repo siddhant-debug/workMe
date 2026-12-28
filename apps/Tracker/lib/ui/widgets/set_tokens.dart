@@ -21,7 +21,7 @@ class SetTokens extends StatelessWidget {
           Text(
             fmtSet(s, bodyweight: bodyweight),
             softWrap: false,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,
               color: Tokens.muted,

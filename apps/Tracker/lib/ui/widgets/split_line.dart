@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../theme/tokens.dart';
 
 /// The day names of a split on one line that scrolls sideways, with today
-/// underlined and in view.
+/// underlined and in view. It is drawn on a hero card.
 class SplitLine extends StatefulWidget {
   const SplitLine(this.days, this.current, {super.key});
 
@@ -82,7 +82,7 @@ class _SplitLineState extends State<SplitLine> {
                       border: Border(
                         bottom: BorderSide(
                           color: i == widget.current
-                              ? Tokens.accent
+                              ? Tokens.heroAccent
                               : Colors.transparent,
                           width: 3,
                         ),
@@ -90,10 +90,10 @@ class _SplitLineState extends State<SplitLine> {
                     ),
                     child: Text(
                       day ?? 'Rest',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: Tokens.accent,
+                        color: Tokens.heroAccent,
                       ),
                     ),
                   ),

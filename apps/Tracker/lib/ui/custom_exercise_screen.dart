@@ -162,7 +162,7 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
                   child: Text(
                     missing,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                       color: Tokens.muted,
@@ -231,17 +231,21 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
                   dense: true,
                   value: list.contains(m),
                   // The same two looks as on the body figure.
-                  activeColor: id == 'main' ? Tokens.accent : Tokens.hero,
-                  checkColor: id == 'main' ? Tokens.bg : Tokens.accent,
+                  activeColor: id == 'main' ? Tokens.accent : Tokens.helping,
+                  checkColor: id == 'main'
+                      ? Tokens.bg
+                      : Tokens.contrast(Tokens.accent, Tokens.helping) >= 3
+                      ? Tokens.accent
+                      : Tokens.text,
                   side: list.contains(m)
-                      ? const BorderSide(color: Tokens.accent, width: 2)
+                      ? BorderSide(color: Tokens.accent, width: 2)
                       : null,
                   contentPadding: EdgeInsets.zero,
                   onChanged: (_) => _toggle(m, list, other),
                   title: Text(m.label, style: const TextStyle(fontSize: 15)),
                   secondary: Text(
                     part.label,
-                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
+                    style: TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
                 ),
       ],
@@ -250,7 +254,7 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
 
   Widget _title(String text) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 14,
       fontWeight: FontWeight.w500,
       color: Tokens.muted,

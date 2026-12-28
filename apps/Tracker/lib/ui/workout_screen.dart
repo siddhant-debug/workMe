@@ -567,7 +567,7 @@ class _Header extends StatelessWidget {
                   ),
                   Text(
                     position,
-                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
+                    style: TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
                 ],
               ),
@@ -671,7 +671,7 @@ class _SwapSheetState extends State<_SwapSheet> {
                   'Also change the plan',
                   style: TextStyle(fontSize: 15),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Off: only this workout.',
                   style: TextStyle(fontSize: 14, color: Tokens.muted),
                 ),
@@ -696,8 +696,8 @@ class _SwapSheetState extends State<_SwapSheet> {
                           ).pop(_SwapPick(e, _updatePlan)),
                         ),
                       if (shown.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(24),
+                        Padding(
+                          padding: const EdgeInsets.all(24),
                           child: Center(
                             child: Text(
                               'No exercise matches.',
@@ -863,7 +863,7 @@ class _ExercisePageState extends State<_ExercisePage> {
                         ? 'Tap a logged set to edit or delete it'
                         : 'Editing set ${r.editing! + 1}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
+                    style: TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
                 ),
             ],
@@ -1004,7 +1004,7 @@ class _NoteDialogState extends State<_NoteDialog> {
         autofocus: true,
         maxLength: 120,
         maxLines: 2,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           hintText: 'Seat 4, left shoulder pinches...',
           // The dialog has the control colour, so the field is darker.
           fillColor: Tokens.bg,
@@ -1059,7 +1059,7 @@ class _ExerciseTitle extends StatelessWidget {
               child: Text(
                 '${row.exercise.equipment} · '
                 '${(muscles.isEmpty ? row.exercise.muscle : muscles).toLowerCase()}',
-                style: const TextStyle(fontSize: 14, color: Tokens.muted),
+                style: TextStyle(fontSize: 14, color: Tokens.muted),
               ),
             ),
             const SizedBox(width: 8),
@@ -1113,7 +1113,7 @@ class _ExerciseTitle extends StatelessWidget {
                 key: const Key('note-text'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: Tokens.soft,
@@ -1140,10 +1140,10 @@ class _TargetHero extends StatelessWidget {
   /// Puts last time's numbers for this set into the steppers. Null hides it.
   final VoidCallback? onSame;
 
-  static const _caption = TextStyle(
+  static TextStyle get _caption => TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w700,
-    color: Tokens.accent,
+    color: Tokens.heroAccent,
   );
 
   @override
@@ -1157,7 +1157,7 @@ class _TargetHero extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           children: [
-            const Text('Target, kg × reps', style: _caption),
+            Text('Target, kg × reps', style: _caption),
             if (onSame != null)
               TextButton(
                 key: const Key('same-as-last'),
@@ -1179,14 +1179,14 @@ class _TargetHero extends StatelessWidget {
                   bodyweight: row.bodyweight,
                 ),
           size,
-          color: Tokens.accent,
+          color: Tokens.heroAccent,
           textKey: const Key('target-value'),
         ),
         const SizedBox(height: 4),
         if (row.last.isEmpty)
-          const Text('No history yet', style: _caption)
+          Text('No history yet', style: _caption)
         else ...[
-          const Text('Last time', style: _caption),
+          Text('Last time', style: _caption),
           // On its own line: sets at different weights make a long text.
           Text(
             fmtSets(row.last, bodyweight: row.bodyweight),
@@ -1217,7 +1217,7 @@ class _RestRow extends StatelessWidget {
     return Row(
       children: [
         if (showRest) ...[
-          const Icon(Icons.timer_outlined, size: 18, color: Tokens.muted),
+          Icon(Icons.timer_outlined, size: 18, color: Tokens.muted),
           const SizedBox(width: 8),
           Text(
             rest == null ? 'Rest ready' : 'Rest ${_mmss(rest!)}',
@@ -1310,7 +1310,7 @@ class _SetRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     previous,
-                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
+                    style: TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1365,7 +1365,7 @@ class _TickBox extends StatelessWidget {
               ),
       ),
       child: done
-          ? const Icon(Icons.check, size: 18, color: Tokens.bg)
+          ? Icon(Icons.check, size: 18, color: Tokens.bg)
           : null,
     );
   }
@@ -1441,7 +1441,7 @@ class _Stepper extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14, color: Tokens.muted),
+          style: TextStyle(fontSize: 14, color: Tokens.muted),
         ),
         const SizedBox(height: 4),
         Row(
