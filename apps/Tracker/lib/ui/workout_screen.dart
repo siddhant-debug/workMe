@@ -798,7 +798,7 @@ class _ExercisePageState extends State<_ExercisePage> {
             ),
             hero: _TargetHero(
               row: r,
-              size: short ? 72 : 132,
+              size: short ? 56 : 80,
               onSame: r.last.isEmpty || r.editing != null
                   ? null
                   : () => setState(() {
@@ -842,10 +842,10 @@ class _ExercisePageState extends State<_ExercisePage> {
                           : i == current && r.editing == null
                           ? _RowState.current
                           : _RowState.later,
-                      // On a short screen the exercise's name stays in view
-                      // until a set is logged.
+                      // The exercise's name stays in view until a set is
+                      // logged.
                       keepInView:
-                          (!short || i > 0) &&
+                          i > 0 &&
                           (i == r.editing ||
                               (r.editing == null && i == current)),
                       // Tap a logged set to edit or delete it.
@@ -1046,10 +1046,10 @@ class _ExerciseTitle extends StatelessWidget {
         Text(
           row.exercise.name,
           style: const TextStyle(
-            fontSize: 42,
+            fontSize: 28,
             fontWeight: FontWeight.w800,
-            letterSpacing: -1.47,
-            height: 1.05,
+            letterSpacing: -0.7,
+            height: 1.15,
           ),
         ),
         const SizedBox(height: 4),
@@ -1274,9 +1274,9 @@ class _SetRow extends StatelessWidget {
     final colour = state == _RowState.later ? Tokens.muted : Tokens.text;
     final isCurrent = state == _RowState.current;
     final value = TextStyle(
-      fontSize: 24,
+      fontSize: 20,
       fontWeight: FontWeight.w800,
-      letterSpacing: -0.84,
+      letterSpacing: -0.5,
       color: colour,
     );
     return _KeepInView(
@@ -1286,7 +1286,7 @@ class _SetRow extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 44),
           margin: const EdgeInsets.only(bottom: 2),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
@@ -1452,7 +1452,7 @@ class _Stepper extends StatelessWidget {
                 onTap: onType,
                 behavior: HitTestBehavior.opaque,
                 child: SizedBox(
-                  height: 48,
+                  height: 44,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -1460,9 +1460,9 @@ class _Stepper extends StatelessWidget {
                       key: valueKey,
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 34,
+                        fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -1.19,
+                        letterSpacing: -0.8,
                         decoration: onType == null
                             ? null
                             : TextDecoration.underline,

@@ -71,6 +71,18 @@ void main() {
 
   for (final size in phones) {
     for (final text in textScales) {
+      testWidgets(
+        'a long name is whole on opening '
+        '${size.width.toInt()}×${size.height.toInt()} at $text',
+        (t) async {
+          await pump(t, size, text);
+          final list = t.getRect(find.byType(ListView));
+          // The header shows the plan, which has the same name.
+          final title = t.getRect(find.text(longName).last);
+          expect(title.top, greaterThanOrEqualTo(list.top));
+        },
+      );
+
       testWidgets('fits ${size.width.toInt()}×${size.height.toInt()} at $text', (
         t,
       ) async {
