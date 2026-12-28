@@ -41,65 +41,33 @@ class OnHero extends StatelessWidget {
   }
 }
 
-/// A soft highlight along a card's rounded top edge.
-class Gloss extends StatelessWidget {
-  const Gloss({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned(
-        left: 0,
-        right: 0,
-        top: 0,
-        height: 90,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: PanelPage._round,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Tokens.onHero.withValues(alpha: 0.13),
-                Tokens.onHero.withValues(alpha: 0),
-              ],
-            ),
-          ),
-        ),
-      ),
-      child,
-    ],
-  );
-}
-
-/// A card across the whole sheet, like the hero: rounded on top, with the
-/// sheet's rounded edge over its bottom. Hero-coloured unless [color] is
-/// given.
+/// A hero-coloured card across the whole sheet, like the hero: rounded on top,
+/// with the sheet's rounded edge over its bottom.
 class FullBleed extends StatelessWidget {
-  const FullBleed({super.key, required this.child, this.color});
+  const FullBleed({super.key, required this.child});
 
   final Widget child;
-
-  /// A quieter card for long content, which keeps the text's usual colours.
-  final Color? color;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 18),
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: color ?? Tokens.hero,
+        color: Tokens.hero,
         borderRadius: PanelPage._round,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (color == null)
-            _body(OnHero(child: child))
-          else
-            Gloss(child: _body(child)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Tokens.side,
+              22,
+              Tokens.side,
+              20,
+            ),
+            child: OnHero(child: child),
+          ),
           SizedBox(
             height: Tokens.panelRadius,
             child: DecoratedBox(
@@ -112,11 +80,6 @@ class FullBleed extends StatelessWidget {
         ],
       ),
     ),
-  );
-
-  Widget _body(Widget content) => Padding(
-    padding: const EdgeInsets.fromLTRB(Tokens.side, 22, Tokens.side, 20),
-    child: content,
   );
 }
 
@@ -131,11 +94,7 @@ class PanelPage extends StatelessWidget {
     this.padStatusBar = true,
     this.bottomInset = 120,
     this.cache,
-    this.gloss = false,
   });
-
-  /// A soft highlight on the hero card.
-  final bool gloss;
 
   final Widget top;
   final Widget? hero;
@@ -154,14 +113,9 @@ class PanelPage extends StatelessWidget {
     top: Radius.circular(Tokens.panelRadius),
   );
 
-  Widget _heroBody() => Padding(
-    padding: const EdgeInsets.fromLTRB(Tokens.side, 22, Tokens.side, 20),
-    child: OnHero(child: hero!),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final safeTop =padStatusBar ? MediaQuery.paddingOf(context).top : 0.0;
+    final safeTop = padStatusBar ? MediaQuery.paddingOf(context).top : 0.0;
     final pull = MediaQuery.sizeOf(context).height;
     final cap = SizedBox(
       height: Tokens.panelRadius,
@@ -195,10 +149,15 @@ class PanelPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (gloss)
-                    Gloss(child: _heroBody())
-                  else
-                    _heroBody(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Tokens.side,
+                      22,
+                      Tokens.side,
+                      20,
+                    ),
+                    child: OnHero(child: hero!),
+                  ),
                   cap,
                 ],
               ),

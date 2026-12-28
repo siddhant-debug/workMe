@@ -164,99 +164,88 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget build(BuildContext context) {
     final older = _older;
     final newer = _newer;
-    // This screen uses the iPhone's own font.
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontFamily: 'CupertinoSystemText'),
-      ),
-      child: Scaffold(
-        body: PanelPage(
-          bottomInset: 40,
-          gloss: true,
-          top: const Row(
-            children: [
-              RoundBackButton(key: Key('compare-back')),
-              SizedBox(width: 12),
-              Expanded(child: Display('Compare', 34)),
-            ],
-          ),
-          hero: _hero(),
-          sheet: [
-            // One card for all the exercises.
-            FullBleed(
-              color: Tokens.control,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: _divided([
-                  for (final (i, e) in _c.same.indexed)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (i == 0) const SectionHead('Same exercises'),
-                        _ExerciseBlock(
-                          e,
-                          key: Key('compare-exercise-${e.newer.id}'),
-                          olderDate: _olderDate,
-                          newerDate: _newerDate,
-                        ),
-                      ],
-                    ),
-                  if (_c.onlyOlder.isNotEmpty)
-                    _OnlyBlock(
-                      key: const Key('only-older'),
-                      date: _olderDate,
-                      exercises: _c.onlyOlder,
-                    ),
-                  if (_c.onlyNewer.isNotEmpty)
-                    _OnlyBlock(
-                      key: const Key('only-newer'),
-                      date: _newerDate,
-                      exercises: _c.onlyNewer,
-                    ),
-                  Column(
-                    key: const Key('compare-pick'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SectionHead('Exercise vs exercise'),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _PickButton(
-                              key: const Key('pick-older'),
-                              date: _olderDate,
-                              chosen: older,
-                              onTap: () => _pick(older: true),
-                            ),
-                          ),
-                          const _Arrow(),
-                          Expanded(
-                            child: _PickButton(
-                              key: const Key('pick-newer'),
-                              date: _newerDate,
-                              chosen: newer,
-                              onTap: () => _pick(older: false),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      if (older == null || newer == null)
-                        const _Note('Pick one exercise from each workout.')
-                      else
-                        _ExerciseLines(
-                          compareExercises(older, newer),
-                          olderDate: _olderDate,
-                          newerDate: _newerDate,
-                        ),
-                    ],
-                  ),
-                ]),
-              ),
-            ),
+    return Scaffold(
+      body: PanelPage(
+        bottomInset: 40,
+        top: const Row(
+          children: [
+            RoundBackButton(key: Key('compare-back')),
+            SizedBox(width: 12),
+            Expanded(child: Display('Compare', 34)),
           ],
         ),
+        hero: _hero(),
+        sheet: [
+          // Straight on the page, with a line between each two.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _divided([
+              for (final (i, e) in _c.same.indexed)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (i == 0) const SectionHead('Same exercises'),
+                    _ExerciseBlock(
+                      e,
+                      key: Key('compare-exercise-${e.newer.id}'),
+                      olderDate: _olderDate,
+                      newerDate: _newerDate,
+                    ),
+                  ],
+                ),
+              if (_c.onlyOlder.isNotEmpty)
+                _OnlyBlock(
+                  key: const Key('only-older'),
+                  date: _olderDate,
+                  exercises: _c.onlyOlder,
+                ),
+              if (_c.onlyNewer.isNotEmpty)
+                _OnlyBlock(
+                  key: const Key('only-newer'),
+                  date: _newerDate,
+                  exercises: _c.onlyNewer,
+                ),
+              Column(
+                key: const Key('compare-pick'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionHead('Exercise vs exercise'),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _PickButton(
+                          key: const Key('pick-older'),
+                          date: _olderDate,
+                          chosen: older,
+                          onTap: () => _pick(older: true),
+                        ),
+                      ),
+                      const _Arrow(),
+                      Expanded(
+                        child: _PickButton(
+                          key: const Key('pick-newer'),
+                          date: _newerDate,
+                          chosen: newer,
+                          onTap: () => _pick(older: false),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (older == null || newer == null)
+                    const _Note('Pick one exercise from each workout.')
+                  else
+                    _ExerciseLines(
+                      compareExercises(older, newer),
+                      olderDate: _olderDate,
+                      newerDate: _newerDate,
+                    ),
+                ],
+              ),
+            ]),
+          ),
+        ],
       ),
     );
   }
