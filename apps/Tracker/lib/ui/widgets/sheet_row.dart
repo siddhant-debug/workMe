@@ -14,6 +14,7 @@ class SheetRow extends StatelessWidget {
     this.captionWidget,
     this.onTap,
     this.first = false,
+    this.tapIcon = Icons.chevron_right,
   });
 
   final String title;
@@ -30,6 +31,9 @@ class SheetRow extends StatelessWidget {
 
   /// The first row has no line above it.
   final bool first;
+
+  /// Shown at the end of a tappable row.
+  final IconData tapIcon;
 
   static const _caption = TextStyle(
     fontSize: 14,
@@ -104,7 +108,7 @@ class SheetRow extends StatelessWidget {
               ),
             ],
             if (onTap != null)
-              const Icon(Icons.chevron_right, color: Tokens.muted),
+              Icon(tapIcon, color: Tokens.muted),
           ],
         ),
       ),

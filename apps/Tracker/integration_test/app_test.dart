@@ -235,7 +235,7 @@ void main() {
 
     // Settings from Today: the switches work and Back returns.
     await tap(find.byKey(const Key('settings-button')));
-    expect(find.text('BACKUP'), findsOneWidget);
+    expect(find.text('Your data'), findsOneWidget);
     await tap(find.byKey(const Key('rest-switch')));
     await tap(find.byKey(const Key('rest-switch')));
     await tap(find.byTooltip('Back'));
@@ -340,7 +340,8 @@ void main() {
     await goTab(t, 'Today');
     await tap(find.byKey(const Key('settings-button')));
     await tap(find.byKey(const Key('backup-now')));
-    expect(find.text('Backed up today'), findsOneWidget);
+    expect(find.text('Backed up'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
     final file = File(tools.shared!);
     expect(file.existsSync(), isTrue);
     expect(file.lengthSync(), greaterThan(10000));

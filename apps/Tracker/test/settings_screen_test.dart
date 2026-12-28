@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -5,12 +6,14 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/data/error_log.dart';
 import 'package:tracker/data/file_tools.dart';
 import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/settings_screen.dart';
 import 'package:tracker/ui/today_view.dart';
+import 'package:tracker/ui/widgets/sheet_row.dart';
 
 class FakeTools implements FileTools {
   FakeTools(this.dir);
@@ -19,6 +22,8 @@ class FakeTools implements FileTools {
   bool saved = true; // what the share sheet reports
   String? picked;
   final shared = <String>[];
+  final origins = <Rect?>[];
+  Completer<bool>? gate; // holds the share sheet open
 
   @override
   Future<String> scratchFolder() async => dir.path;
@@ -29,7 +34,8 @@ class FakeTools implements FileTools {
   @override
   Future<bool> share(String path, {Rect? origin}) async {
     shared.add(path);
-    return saved;
+    origins.add(origin);
+    return gate?.future ?? saved;
   }
 
   @override
@@ -108,7 +114,8 @@ void main() {
   group('backup status', () {
     testWidgets('says there is nothing to back up before a session', (t) async {
       await pumpSettings(t);
-      expect(find.text('Nothing to back up yet'), findsOneWidget);
+      expect(find.text('Nothing yet'), findsOneWidget);
+      expect(find.text('Log a session first.'), findsOneWidget);
     });
 
     testWidgets('warns when sessions exist and no backup was made', (t) async {
@@ -134,7 +141,8 @@ void main() {
 
       expect(tools.shared.single, endsWith('tracker-backup-2026-12-20.sqlite'));
       expect(File(tools.shared.single).existsSync(), isTrue);
-      expect(find.text('Backed up today'), findsOneWidget);
+      expect(find.text('Backed up'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
       expect(find.text('Everything is in the backup.'), findsOneWidget);
 
       // The file opens and holds the session.
@@ -173,7 +181,8 @@ void main() {
         await session(DateTime(2026, 12, 12, 18));
       });
       await pumpSettings(t);
-      expect(find.text('Backup due: 2 weeks ago'), findsOneWidget);
+      expect(find.text('Backup due'), findsOneWidget);
+      expect(find.text('2 weeks ago'), findsOneWidget);
       expect(find.text('2 new sessions not in it.'), findsOneWidget);
     });
   });
@@ -350,7 +359,86 @@ void main() {
       await pumpSettings(t, home: today());
       await t.tap(find.byKey(const Key('settings-button')));
       await settle(t);
-      expect(find.text('BACKUP'), findsOneWidget);
+      expect(find.text('Your data'), findsOneWidget);
+    });
+  });
+
+  group('the new layout', () {
+    testWidgets('long texts are behind About backups, the two facts are not', (
+      t,
+    ) async {
+      await pumpSettings(t);
+      expect(find.textContaining('A backup is one file'), findsNothing);
+      expect(find.textContaining('on this phone only'), findsOneWidget);
+      expect(
+        find.textContaining('Automatic copy: none yet'),
+        findsOneWidget,
+      );
+
+      await t.tap(find.byTooltip('About backups'));
+      await settle(t);
+      expect(find.textContaining('A backup is one file'), findsOneWidget);
+      expect(
+        find.textContaining('not the same as a file in Files'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('one action at a time: the buttons are off while busy', (
+      t,
+    ) async {
+      final gate = Completer<bool>();
+      tools.gate = gate;
+      await t.runAsync(() => session(DateTime(2026, 12, 18, 18)));
+      await pumpSettings(t);
+      VoidCallback? main() =>
+          t.widget<FilledButton>(find.byType(FilledButton)).onPressed;
+      VoidCallback? row(String key) =>
+          t.widget<SheetRow>(find.byKey(Key(key))).onTap;
+      const rows = ['export-csv', 'restore', 'restore-auto'];
+
+      await t.tap(find.byKey(const Key('backup-now')));
+      await settle(t);
+      expect(main(), isNull);
+      for (final key in rows) {
+        expect(row(key), isNull, reason: key);
+      }
+
+      gate.complete(true);
+      await settle(t);
+      expect(main(), isNotNull);
+      for (final key in rows) {
+        expect(row(key), isNotNull, reason: key);
+      }
+    });
+
+    testWidgets('automatic copy and keep screen on are saved', (t) async {
+      await pumpSettings(t);
+      await t.tap(find.byKey(const Key('auto-switch')));
+      await settle(t);
+      await t.tap(find.byKey(const Key('awake-switch')));
+      await settle(t);
+      expect(await t.runAsync(() => db.setting('autoBackup')), 'off');
+      expect(await t.runAsync(() => db.setting('keepAwake')), 'on');
+      expect(find.text('Automatic copy: off'), findsOneWidget);
+    });
+
+    testWidgets('each share starts at the control that was tapped', (t) async {
+      await t.runAsync(() async {
+        await session(DateTime(2026, 12, 18, 18));
+        await appendError(dir.path, 'boom', null, now);
+      });
+      await pumpSettings(t);
+      for (final key in ['backup-now', 'export-csv', 'share-errors']) {
+        final control = find.byKey(Key(key));
+        await t.ensureVisible(control);
+        await t.pumpAndSettle();
+        final rect = t.getRect(control);
+        await t.tap(control);
+        await settle(t);
+        expect(tools.origins.last, rect, reason: key);
+      }
+      expect(tools.origins, hasLength(3));
     });
   });
 }
