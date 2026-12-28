@@ -114,7 +114,7 @@ void main() {
         t.widget<TextField>(find.byKey(const Key('planName'))).controller!.text,
         'Push',
       );
-      expect(find.text('YOUR PLAN (2)'), findsOneWidget);
+      expect(find.text('Your plan (2)'), findsOneWidget);
     });
 
     testWidgets('renaming and removing an exercise saves both', (t) async {

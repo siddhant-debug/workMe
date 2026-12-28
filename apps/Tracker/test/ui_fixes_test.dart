@@ -16,8 +16,8 @@ import 'package:tracker/ui/muscle_views.dart';
 import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/progress_view.dart';
 import 'package:tracker/ui/settings_screen.dart';
-import 'package:tracker/ui/widgets/day_filters.dart';
 import 'package:tracker/ui/widgets/round_back_button.dart';
+import 'package:tracker/ui/widgets/segments.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
 /// Issues found in the UI review of 23 Dec 2026.
@@ -288,7 +288,14 @@ void main() {
       t,
       Scaffold(
         body: ListView(
-          children: [DayFilters(selected: null, onSelect: (_) {})],
+          children: [
+            Segments<String>(
+              values: const ['All', 'Push', 'Pull', 'Legs'],
+              selected: 'All',
+              label: (s) => s,
+              onSelect: (_) {},
+            ),
+          ],
         ),
       ),
     );

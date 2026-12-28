@@ -261,7 +261,7 @@ void main() {
 
     // Drag the second row's handle above the first.
     await t.scrollUntilVisible(
-      find.text('Your plan (2)'.toUpperCase()),
+      find.text('Your plan (2)'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );

@@ -8,9 +8,12 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'custom_exercise_screen.dart';
 import 'muscle_views.dart';
-import 'widgets/day_filters.dart';
-import 'widgets/glass_card.dart';
-import 'widgets/round_back_button.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/primary_button.dart';
+import 'widgets/pushed_top.dart';
+import 'widgets/section_head.dart';
+import 'widgets/segments.dart';
+import 'widgets/square_button.dart';
 
 class PlanBuilderScreen extends ConsumerStatefulWidget {
   /// Builds a new plan, or edits [editing].
@@ -107,6 +110,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
           TextButton(
             key: const Key('delete-own-confirm'),
             onPressed: () => Navigator.of(dialog).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Tokens.coral),
             child: const Text('Delete'),
           ),
         ],
@@ -156,76 +160,71 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   Widget build(BuildContext context) {
     final catalogue = ref.watch(catalogueProvider);
     return Scaffold(
-      appBar: backAppBar(widget.editing == null ? 'New plan' : 'Edit plan'),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
+      body: PanelPage(
+        bottomInset: 24,
+        top: PushedTop(widget.editing == null ? 'New plan' : 'Edit plan'),
+        sheet: [
           TextField(
             key: const Key('planName'),
             controller: _name,
             onChanged: (_) => setState(() => _error = null),
-            textCapitalization: TextCapitalization.sentences,
+            textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
               hintText: 'Plan name',
               errorText: _error,
-              filled: true,
-              fillColor: Tokens.glassFill,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
-                borderSide: BorderSide.none,
-              ),
+              errorMaxLines: 2,
             ),
           ),
           if (_picked.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            _sectionTitle('Your plan (${_picked.length})'),
-            const SizedBox(height: 8),
-            GlassCard(
-              radius: 22,
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                onReorderItem: _reorder,
-                children: [
-                  for (var i = 0; i < _picked.length; i++)
-                    _PickedRow(
-                      key: ValueKey('picked-${_picked[i].id}'),
-                      index: i,
-                      exercise: _picked[i],
-                      onRemove: () => _toggle(_picked[i]),
-                    ),
-                ],
-              ),
+            const SizedBox(height: 22),
+            SectionHead('Your plan (${_picked.length})'),
+            ReorderableListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorderItem: _reorder,
+              // Flat while it is dragged, with no shadow.
+              proxyDecorator: (child, _, _) =>
+                  Material(color: Tokens.control, child: child),
+              children: [
+                for (var i = 0; i < _picked.length; i++)
+                  _PickedRow(
+                    key: ValueKey('picked-${_picked[i].id}'),
+                    index: i,
+                    exercise: _picked[i],
+                    onRemove: () => _toggle(_picked[i]),
+                  ),
+              ],
             ),
             const Padding(
-              padding: EdgeInsets.only(top: 6, left: 4),
+              padding: EdgeInsets.only(top: 6),
               child: Text(
                 'Hold the handle and drag to change the order.',
-                style: TextStyle(fontSize: 12, color: Tokens.muted),
+                style: _caption,
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          _sectionTitle('Exercises'),
-          const SizedBox(height: 8),
+          const SizedBox(height: 22),
+          const SectionHead('Exercises'),
           Row(
             children: [
-              IconButton.outlined(
+              SquareButton(
                 key: const Key('plan-search-button'),
-                tooltip: _searching ? 'Close search' : 'Search exercises',
-                onPressed: () => setState(() {
+                _searching ? Icons.close : Icons.search,
+                _searching ? 'Close search' : 'Search exercises',
+                () => setState(() {
                   _searching = !_searching;
                   _query = '';
                 }),
-                icon: Icon(_searching ? Icons.close : Icons.search),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('add-own-exercise'),
                   onPressed: _addOwn,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                  ),
                   icon: const Icon(Icons.add),
                   label: const FittedBox(
                     fit: BoxFit.scaleDown,
@@ -241,20 +240,18 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
               key: const Key('plan-search'),
               autofocus: true,
               onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Name, muscle or equipment',
-                filled: true,
-                fillColor: Tokens.glassFill,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
               ),
             ),
           ],
-          const SizedBox(height: 16),
-          DayFilters(
+          const SizedBox(height: 14),
+          Segments<ExerciseCategory?>(
+            values: const [null, ...ExerciseCategory.values],
             selected: _filter,
+            label: (c) => c == null
+                ? 'All'
+                : '${c.name[0].toUpperCase()}${c.name.substring(1)}',
             onSelect: (c) => setState(() => _filter = c),
           ),
           const SizedBox(height: 8),
@@ -272,19 +269,22 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
                     e,
               ];
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (shown.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
                         'No exercise matches.',
+                        textAlign: TextAlign.center,
                         style: TextStyle(color: Tokens.muted),
                       ),
                     ),
-                  for (final e in shown)
+                  for (final (i, e) in shown.indexed)
                     _CatalogueRow(
                       exercise: e,
                       picked: _isPicked(e),
+                      first: i == 0,
                       onTap: () => _toggle(e),
                       onDelete: e.isCustom ? () => _deleteOwn(e) : null,
                     ),
@@ -296,34 +296,29 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: FilledButton(
-            onPressed: _canSave ? _save : null,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              backgroundColor: Tokens.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text(
-              'Save plan',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-          ),
+          padding: const EdgeInsets.fromLTRB(Tokens.side, 8, Tokens.side, 12),
+          child: PrimaryButton('Save plan', _canSave ? _save : null),
         ),
       ),
     );
   }
-
-  Widget _sectionTitle(String text) => Text(
-    text.toUpperCase(),
-    style: const TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 1,
-      color: Tokens.muted,
-    ),
-  );
 }
+
+const _title = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
+const _caption = TextStyle(
+  fontSize: 14,
+  fontWeight: FontWeight.w500,
+  color: Tokens.muted,
+);
+
+/// A row of the sheet, with the line above it.
+BoxDecoration _line(bool first) => BoxDecoration(
+  border: Border(
+    top: first
+        ? BorderSide.none
+        : const BorderSide(color: Tokens.line, width: 1.5),
+  ),
+);
 
 /// The main muscles, or the plain muscle group for a name we have no detail on.
 String _muscles(Exercise e) {
@@ -345,33 +340,22 @@ class _PickedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+    return Container(
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: _line(index == 0),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  exercise.name,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  _muscles(exercise),
-                  style: const TextStyle(fontSize: 12, color: Tokens.muted),
-                ),
+                Text(exercise.name, style: _title),
+                Text(_muscles(exercise), style: _caption),
               ],
             ),
           ),
-          IconButton(
-            tooltip: 'Remove ${exercise.name}',
-            onPressed: onRemove,
-            icon: const Icon(Icons.close),
-          ),
+          SquareButton(Icons.close, 'Remove ${exercise.name}', onRemove),
           ReorderableDragStartListener(
             key: Key('drag-${exercise.id}'),
             index: index,
@@ -390,12 +374,14 @@ class _CatalogueRow extends StatelessWidget {
   const _CatalogueRow({
     required this.exercise,
     required this.picked,
+    required this.first,
     required this.onTap,
     required this.onDelete,
   });
 
   final Exercise exercise;
   final bool picked;
+  final bool first;
   final VoidCallback onTap;
 
   /// Set for the user's own exercises only.
@@ -405,54 +391,40 @@ class _CatalogueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 62),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: _line(first),
         child: Row(
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    exercise.name,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
+                  Text(exercise.name, style: _title),
                   Text(
                     '${_muscles(exercise)} · ${exercise.equipment}',
-                    style: const TextStyle(fontSize: 12, color: Tokens.muted),
+                    style: _caption,
                   ),
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Muscles for ${exercise.name}',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => showMuscleSheet(context, exercise.name),
-              icon: const Icon(
-                Icons.accessibility_new,
-                size: 20,
-                color: Tokens.muted,
-              ),
+            SquareButton(
+              Icons.accessibility_new,
+              'Muscles for ${exercise.name}',
+              () => showMuscleSheet(context, exercise.name),
             ),
             if (onDelete != null)
               IconButton(
                 tooltip: 'Delete ${exercise.name}',
-                visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
                 onPressed: onDelete,
-                icon: const Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: Tokens.muted,
-                ),
+                icon: const Icon(Icons.delete_outline, color: Tokens.coral),
               ),
+            const SizedBox(width: 6),
             Icon(
               picked ? Icons.check_circle : Icons.add_circle_outline,
-              color: picked ? Tokens.green : Tokens.muted,
+              color: picked ? Tokens.accent : Tokens.muted,
             ),
           ],
         ),

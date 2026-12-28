@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../data/muscles.dart';
+import '../../theme/tokens.dart';
 
-/// Front and back view of a body in the style of an anatomy chart: every
-/// muscle group has its own colour. When [primary] or [secondary] is given,
-/// those muscles stay bright (main ones strongest) and the rest fade, so the
-/// worked muscles stand out. It is an illustration drawn in code, not a
-/// photograph. Give it a height; it fills the height it gets.
+/// Front and back view of a body. [primary] muscles are filled lime,
+/// [secondary] ones are dark green with a lime outline, and the rest stay dim.
+/// It is an illustration drawn in code, not a photograph. Give it a height; it
+/// fills the height it gets.
 class BodyDiagram extends StatelessWidget {
   const BodyDiagram({
     super.key,
@@ -21,7 +21,7 @@ class BodyDiagram extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F5F4),
+        color: Tokens.control,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Padding(
@@ -33,12 +33,11 @@ class BodyDiagram extends StatelessWidget {
                 child: Column(
                   children: [
                     Text(
-                      side == BodySide.front ? 'FRONT VIEW' : 'BACK VIEW',
+                      side == BodySide.front ? 'Front view' : 'Back view',
                       style: const TextStyle(
-                        color: Color(0xFF5A6660),
-                        fontSize: 11,
-                        letterSpacing: 1.4,
-                        fontWeight: FontWeight.w700,
+                        color: Tokens.muted,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -186,34 +185,6 @@ final Map<Muscle, Path> _shapes = {
   ),
 };
 
-/// Anatomy-chart colours, one family per body part.
-Color _colour(Muscle m) => switch (m) {
-  Muscle.traps => const Color(0xFFD7302B),
-  Muscle.upperChest ||
-  Muscle.lowerChest ||
-  Muscle.lats ||
-  Muscle.midBack => const Color(0xFFF28C28),
-  Muscle.frontDelt ||
-  Muscle.sideDelt ||
-  Muscle.rearDelt => const Color(0xFFEE6A22),
-  Muscle.bicepsLong ||
-  Muscle.bicepsShort ||
-  Muscle.brachialis => const Color(0xFFF2C418),
-  Muscle.tricepsLong ||
-  Muscle.tricepsLateral ||
-  Muscle.tricepsMedial => const Color(0xFFE5B813),
-  Muscle.forearms => const Color(0xFF6DBE45),
-  Muscle.abs || Muscle.obliques => const Color(0xFF1FA39A),
-  Muscle.lowerBack => const Color(0xFF168B9C),
-  Muscle.glutes => const Color(0xFF2E6FD8),
-  Muscle.quadsCentre ||
-  Muscle.quadsOuter ||
-  Muscle.quadsInner => const Color(0xFF5B4BC9),
-  Muscle.adductors => const Color(0xFF7A5BD0),
-  Muscle.hamstringsOuter || Muscle.hamstringsInner => const Color(0xFF8E3FB5),
-  Muscle.calves => const Color(0xFFC2358F),
-};
-
 class _BodyPainter extends CustomPainter {
   _BodyPainter({
     required this.side,
@@ -225,15 +196,16 @@ class _BodyPainter extends CustomPainter {
   final List<Muscle> primary;
   final List<Muscle> secondary;
 
-  static const _ink = Color(0xFF2A2F2D);
+  static const _ink = Tokens.muted;
+  static const _skin = Tokens.bg;
 
   void _limb(Canvas c, Offset a, Offset b, double w) {
     final ink = Paint()
       ..color = _ink
       ..strokeCap = StrokeCap.round
       ..strokeWidth = w + 2.4;
-    final white = Paint()
-      ..color = Colors.white
+    final skin = Paint()
+      ..color = _skin
       ..strokeCap = StrokeCap.round
       ..strokeWidth = w;
     for (final mirror in [false, true]) {
@@ -244,7 +216,7 @@ class _BodyPainter extends CustomPainter {
     for (final mirror in [false, true]) {
       final p = mirror ? Offset(_w - a.dx, a.dy) : a;
       final q = mirror ? Offset(_w - b.dx, b.dy) : b;
-      c.drawLine(p, q, white);
+      c.drawLine(p, q, skin);
     }
   }
 
@@ -257,7 +229,7 @@ class _BodyPainter extends CustomPainter {
       ..color = _ink
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
-    final white = Paint()..color = Colors.white;
+    final skin = Paint()..color = _skin;
 
     // Limbs first, so the torso overlaps their tops.
     _limb(canvas, const Offset(50, 86), const Offset(38, 150), 24);
@@ -266,12 +238,12 @@ class _BodyPainter extends CustomPainter {
     _limb(canvas, const Offset(78, 336), const Offset(77, 420), 25);
     for (final x in [24.0, _w - 24.0]) {
       final hand = Rect.fromCenter(center: Offset(x, 224), width: 13, height: 20);
-      canvas.drawOval(hand, white);
+      canvas.drawOval(hand, skin);
       canvas.drawOval(hand, line);
     }
     for (final x in [74.0, _w - 74.0]) {
       final foot = Rect.fromCenter(center: Offset(x, 434), width: 26, height: 14);
-      canvas.drawOval(foot, white);
+      canvas.drawOval(foot, skin);
       canvas.drawOval(foot, line);
     }
     // Head, neck, torso.
@@ -280,43 +252,43 @@ class _BodyPainter extends CustomPainter {
       width: 30,
       height: 40,
     );
-    canvas.drawOval(head, white);
+    canvas.drawOval(head, skin);
     canvas.drawOval(head, line);
     final neck = Rect.fromLTWH(91, 44, 18, 20);
-    canvas.drawRect(neck, white);
+    canvas.drawRect(neck, skin);
     canvas.drawRect(neck, line);
     final torso = _path(
       'M 62 74 Q 100 60 138 74 L 134 150 L 128 206 L 134 244 '
       'Q 100 256 66 244 L 72 206 L 66 150 Z',
     );
-    canvas.drawPath(torso, white);
+    canvas.drawPath(torso, skin);
     canvas.drawPath(torso, line);
 
-    final marked = {...primary, ...secondary};
-    final onlySome = marked.isNotEmpty;
     for (final m in Muscle.values) {
       final onThisSide =
           m.side == side || (m == Muscle.forearms) || (m == Muscle.rearDelt && side == BodySide.back);
       if (!onThisSide) continue;
       final shape = _shapes[m]!;
-      final double alpha;
-      if (!onlySome) {
-        alpha = 1;
-      } else if (primary.contains(m)) {
-        alpha = 1;
-      } else if (secondary.contains(m)) {
-        alpha = 0.6;
-      } else {
-        alpha = 0.14;
-      }
-      canvas.drawPath(shape, Paint()..color = _colour(m).withValues(alpha: alpha));
-      final strong = onlySome && primary.contains(m);
+      final main = primary.contains(m);
+      final helping = !main && secondary.contains(m);
       canvas.drawPath(
         shape,
         Paint()
-          ..color = _ink.withValues(alpha: onlySome && alpha < 0.5 ? 0.25 : 0.85)
+          ..color = main
+              ? Tokens.accent
+              : helping
+              ? Tokens.hero
+              : Tokens.line,
+      );
+      canvas.drawPath(
+        shape,
+        Paint()
+          ..color = main || helping
+              ? Tokens.accent
+              : _ink.withValues(alpha: 0.35)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = strong ? 1.6 : 0.8,
+          // The outline is what tells a helping muscle from an unused one.
+          ..strokeWidth = helping ? 2.2 : 0.8,
       );
     }
     canvas.restore();

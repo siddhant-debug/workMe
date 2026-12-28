@@ -6,7 +6,8 @@ import '../data/muscles.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/body_diagram.dart';
-import 'widgets/round_back_button.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/pushed_top.dart';
 
 const _equipment = [
   'Barbell',
@@ -90,18 +91,20 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
   Widget build(BuildContext context) {
     final missing = _missing;
     return Scaffold(
-      appBar: backAppBar('Your own exercise'),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
+      body: PanelPage(
+        bottomInset: 24,
+        top: const PushedTop('Your own exercise'),
+        sheet: [
           TextField(
             key: const Key('custom-name'),
             controller: _name,
             onChanged: (_) => setState(() => _error = null),
-            textCapitalization: TextCapitalization.sentences,
-            decoration: _decoration(
-              hint: 'Exercise name',
-            ).copyWith(errorText: _error),
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              hintText: 'Exercise name',
+              errorText: _error,
+              errorMaxLines: 2,
+            ),
           ),
           const SizedBox(height: 16),
           _title('Day'),
@@ -110,7 +113,7 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
             key: const Key('custom-category'),
             initialValue: _category,
             isExpanded: true,
-            decoration: _decoration(),
+            dropdownColor: Tokens.control,
             items: [
               for (final c in ExerciseCategory.values)
                 DropdownMenuItem(value: c, child: Text(_dayName(c))),
@@ -124,7 +127,7 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
             key: const Key('custom-equipment'),
             initialValue: _equip,
             isExpanded: true,
-            decoration: _decoration(),
+            dropdownColor: Tokens.control,
             items: [
               for (final e in _equipment)
                 DropdownMenuItem(value: e, child: Text(e)),
@@ -148,30 +151,36 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(Tokens.side, 8, Tokens.side, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (missing != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     missing,
-                    style: const TextStyle(fontSize: 12, color: Tokens.muted),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Tokens.muted,
+                    ),
                   ),
                 ),
               FilledButton(
                 key: const Key('custom-save'),
                 onPressed: _canSave ? _save : null,
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  backgroundColor: Tokens.red,
-                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(58),
+                  textStyle: const TextStyle(
+                    fontFamily: Tokens.font,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                child: const Text(
-                  'Save exercise',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
+                child: const Text('Save exercise'),
               ),
             ],
           ),
@@ -179,16 +188,6 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
       ),
     );
   }
-
-  InputDecoration _decoration({String? hint}) => InputDecoration(
-    hintText: hint,
-    filled: true,
-    fillColor: Tokens.glassFill,
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(20),
-      borderSide: BorderSide.none,
-    ),
-  );
 
   /// A drop-down where several muscles can be ticked. It opens inside the
   /// page and stays open until the field is tapped again.
@@ -203,13 +202,13 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
       children: [
         InkWell(
           key: Key('custom-$id'),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           onTap: () {
             FocusScope.of(context).unfocus();
             setState(() => _open = open ? null : id);
           },
           child: InputDecorator(
-            decoration: _decoration().copyWith(
+            decoration: InputDecoration(
               suffixIcon: Icon(
                 open ? Icons.arrow_drop_up : Icons.arrow_drop_down,
               ),
@@ -231,12 +230,18 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
                   key: Key('custom-$id-${m.name}'),
                   dense: true,
                   value: list.contains(m),
-                  activeColor: id == 'main' ? Tokens.coral : Tokens.green,
+                  // The same two looks as on the body figure.
+                  activeColor: id == 'main' ? Tokens.accent : Tokens.hero,
+                  checkColor: id == 'main' ? Tokens.bg : Tokens.accent,
+                  side: list.contains(m)
+                      ? const BorderSide(color: Tokens.accent, width: 2)
+                      : null,
+                  contentPadding: EdgeInsets.zero,
                   onChanged: (_) => _toggle(m, list, other),
                   title: Text(m.label, style: const TextStyle(fontSize: 15)),
                   secondary: Text(
                     part.label,
-                    style: const TextStyle(fontSize: 12, color: Tokens.muted),
+                    style: const TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
                 ),
       ],
@@ -244,11 +249,10 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
   }
 
   Widget _title(String text) => Text(
-    text.toUpperCase(),
+    text,
     style: const TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 1,
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
       color: Tokens.muted,
     ),
   );

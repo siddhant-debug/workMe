@@ -8,8 +8,12 @@ import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'save_failed.dart';
-import 'widgets/glass_card.dart';
-import 'widgets/round_back_button.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/primary_button.dart';
+import 'widgets/pushed_top.dart';
+import 'widgets/section_head.dart';
+import 'widgets/sheet_row.dart';
+import 'widgets/square_button.dart';
 import 'widgets/weight_dialog.dart';
 
 class _EditSet {
@@ -202,90 +206,59 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-          children: [
-            Row(
-              children: [
-                const RoundBackButton(),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Edit session',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '${widget.session.planName ?? 'Workout'} · '
-                        '${fmtDayDate(widget.session.workout.startedAt)}',
-                        style: const TextStyle(
-                          color: Tokens.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            for (final g in _groups)
-              if (g.$2.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: GlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          g.$1.name,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        for (var i = 0; i < g.$2.length; i++)
-                          _SetRow(
-                            number: i + 1,
-                            set: g.$2[i],
-                            step: stepForEquipment(g.$1.equipment),
-                            bodyweight: g.$1.equipment == 'Bodyweight',
-                            onWeight: (d) => _change(g.$2[i], weight: d),
-                            onType: () => _typeWeight(
-                              g.$2[i],
-                              g.$1.equipment == 'Bodyweight',
-                            ),
-                            onReps: (d) => _change(g.$2[i], reps: d),
-                            onDelete: () => _delete(g, g.$2[i]),
-                          ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            key: Key('add-set-${g.$1.id}'),
-                            onPressed: () => _addSet(g),
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Add set'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            OutlinedButton.icon(
-              key: const Key('add-exercise'),
-              onPressed: _addExercise,
-              icon: const Icon(Icons.add),
-              label: const Text('Add exercise'),
-            ),
-          ],
+      body: PanelPage(
+        bottomInset: 40,
+        top: PushedTop(
+          'Edit session',
+          caption:
+              '${widget.session.planName ?? 'Workout'} · '
+              '${fmtDayDate(widget.session.workout.startedAt)}',
         ),
+        sheet: [
+          for (final g in _groups)
+            if (g.$2.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionHead(g.$1.name),
+                    for (var i = 0; i < g.$2.length; i++)
+                      _SetRow(
+                        number: i + 1,
+                        set: g.$2[i],
+                        step: stepForEquipment(g.$1.equipment),
+                        bodyweight: g.$1.equipment == 'Bodyweight',
+                        onWeight: (d) => _change(g.$2[i], weight: d),
+                        onType: () => _typeWeight(
+                          g.$2[i],
+                          g.$1.equipment == 'Bodyweight',
+                        ),
+                        onReps: (d) => _change(g.$2[i], reps: d),
+                        onDelete: () => _delete(g, g.$2[i]),
+                      ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: Key('add-set-${g.$1.id}'),
+                        onPressed: () => _addSet(g),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(44, 44),
+                        ),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add set'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          PrimaryButton(
+            key: const Key('add-exercise'),
+            'Add exercise',
+            _addExercise,
+            icon: Icons.add,
+          ),
+        ],
       ),
     );
   }
@@ -322,43 +295,31 @@ class _PickExerciseSheetState extends State<_PickExerciseSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-                child: Text(
-                  'Add exercise',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                ),
+                padding: EdgeInsets.fromLTRB(Tokens.side, 18, Tokens.side, 0),
+                child: SectionHead('Add exercise'),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
                 child: TextField(
                   key: const Key('add-search'),
                   onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: 'Search',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: Tokens.glassFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
+                    prefixIcon: Icon(Icons.search),
                   ),
                 ),
               ),
               Expanded(
                 child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
                   children: [
-                    for (final e in shown)
-                      ListTile(
+                    for (final (i, e) in shown.indexed)
+                      SheetRow(
+                        e.name,
+                        '${e.category} · ${e.equipment}',
                         key: Key('add-${e.id}'),
-                        title: Text(e.name),
-                        subtitle: Text(
-                          '${e.category} · ${e.equipment}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Tokens.muted,
-                          ),
-                        ),
+                        first: i == 0,
+                        tapIcon: Icons.add,
                         onTap: () => Navigator.of(context).pop(e),
                       ),
                     if (shown.isEmpty)
@@ -406,48 +367,61 @@ class _SetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = 'set-${set.id}';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Tokens.line, width: 1.5)),
+      ),
+      child: Column(
         children: [
-          SizedBox(
-            width: 22,
-            child: Text(
-              '$number',
-              style: const TextStyle(color: Tokens.muted),
-            ),
+          // The bin has its own line, away from the + buttons.
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Set $number',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Tokens.muted,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: Key('$k-delete'),
+                tooltip: 'Delete set $number',
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline, color: Tokens.coral),
+              ),
+            ],
           ),
-          Expanded(
-            child: _Stepper(
-              keyPrefix: '$k-weight',
-              value: !bodyweight
-                  ? fmtKg(set.weight)
-                  : set.weight == 0
-                  ? 'BW'
-                  : '+${fmtKg(set.weight)}',
-              unit: 'kg',
-              onType: onType,
-              onDown: () => onWeight(-step),
-              onUp: () => onWeight(step),
-            ),
-          ),
-          Expanded(
-            child: _Stepper(
-              keyPrefix: '$k-reps',
-              value: '${set.reps}',
-              unit: 'reps',
-              onDown: () => onReps(-1),
-              onUp: () => onReps(1),
-            ),
-          ),
-          // Keeps the bin away from the reps + button.
-          const SizedBox(width: 10),
-          IconButton(
-            key: Key('$k-delete'),
-            tooltip: 'Delete set $number',
-            visualDensity: VisualDensity.compact,
-            onPressed: onDelete,
-            icon: const Icon(Icons.delete_outline, color: Tokens.muted),
+          Row(
+            children: [
+              Expanded(
+                child: _Stepper(
+                  keyPrefix: '$k-weight',
+                  value: !bodyweight
+                      ? fmtKg(set.weight)
+                      : set.weight == 0
+                      ? 'BW'
+                      : '+${fmtKg(set.weight)}',
+                  unit: 'kg',
+                  onType: onType,
+                  onDown: () => onWeight(-step),
+                  onUp: () => onWeight(step),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: _Stepper(
+                  keyPrefix: '$k-reps',
+                  value: '${set.reps}',
+                  unit: 'reps',
+                  onDown: () => onReps(-1),
+                  onUp: () => onReps(1),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -477,23 +451,20 @@ class _Stepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
+        SquareButton(
+          Icons.remove,
+          '$unit down',
+          onDown,
           key: Key('$keyPrefix-down'),
-          tooltip: '$unit down',
-          visualDensity: VisualDensity.compact,
-          onPressed: onDown,
-          icon: const Icon(Icons.remove_circle_outline),
         ),
-        Flexible(
+        Expanded(
           child: GestureDetector(
             onTap: onType,
             behavior: HitTestBehavior.opaque,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Center(
-                widthFactor: 1,
                 heightFactor: 1,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -501,13 +472,13 @@ class _Stepper extends StatelessWidget {
                     value,
                     key: Key(keyPrefix),
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.91,
                       decoration: onType == null
                           ? null
                           : TextDecoration.underline,
-                      decorationStyle: TextDecorationStyle.dotted,
-                      decorationColor: Tokens.muted,
+                      decorationColor: Tokens.accent,
                     ),
                   ),
                 ),
@@ -515,13 +486,7 @@ class _Stepper extends StatelessWidget {
             ),
           ),
         ),
-        IconButton(
-          key: Key('$keyPrefix-up'),
-          tooltip: '$unit up',
-          visualDensity: VisualDensity.compact,
-          onPressed: onUp,
-          icon: const Icon(Icons.add_circle_outline),
-        ),
+        SquareButton(Icons.add, '$unit up', onUp, key: Key('$keyPrefix-up')),
       ],
     );
   }

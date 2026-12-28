@@ -18,8 +18,8 @@ void main() {
     await pump(t, const BodyDiagram());
     expect(find.byKey(const Key('body-front')), findsOneWidget);
     expect(find.byKey(const Key('body-back')), findsOneWidget);
-    expect(find.text('FRONT VIEW'), findsOneWidget);
-    expect(find.text('BACK VIEW'), findsOneWidget);
+    expect(find.text('Front view'), findsOneWidget);
+    expect(find.text('Back view'), findsOneWidget);
   });
 
   testWidgets('paints with every muscle highlighted and no errors', (t) async {

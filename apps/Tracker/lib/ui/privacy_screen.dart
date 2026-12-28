@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
-import 'widgets/round_back_button.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/pushed_top.dart';
 
 /// Where the policy is published. Empty until there is such a page; the link
 /// is shown once it is filled in.
@@ -43,23 +44,43 @@ class PrivacyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: backAppBar('Privacy'),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          for (final (title, text) in _policy) ...[
-            const SizedBox(height: 18),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      body: PanelPage(
+        bottomInset: 40,
+        top: const PushedTop('Privacy'),
+        sheet: [
+          for (final (i, (title, text)) in _policy.indexed)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: i == 0
+                      ? BorderSide.none
+                      : const BorderSide(color: Tokens.line, width: 1.5),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    text,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Tokens.soft,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 4),
-            Text(text, style: const TextStyle(color: Tokens.soft)),
-          ],
-          if (privacyUrl.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            const SelectableText(privacyUrl),
-          ],
+          if (privacyUrl.isNotEmpty) const SelectableText(privacyUrl),
         ],
       ),
     );

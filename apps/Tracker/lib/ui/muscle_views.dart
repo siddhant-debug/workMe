@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/muscles.dart';
 import '../theme/tokens.dart';
 import 'widgets/body_diagram.dart';
-import 'widgets/round_back_button.dart';
+import 'widgets/panel_page.dart';
+import 'widgets/pushed_top.dart';
+import 'widgets/section_head.dart';
 
 /// A sheet for one exercise: the body diagram with its muscles coloured, and
 /// the main and helping muscles listed.
@@ -27,15 +29,12 @@ class _MuscleSheet extends StatelessWidget {
     final info = muscleInfo(name);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(Tokens.side, 0, Tokens.side, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              name,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
+            SectionHead(name),
+            const SizedBox(height: 4),
             SizedBox(
               height: 330,
               child: BodyDiagram(
@@ -52,14 +51,14 @@ class _MuscleSheet extends StatelessWidget {
             else ...[
               _Legend(
                 title: 'Main muscles',
-                color: Tokens.coral,
+                color: Tokens.accent,
                 muscles: info.primary,
               ),
               if (info.secondary.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _Legend(
                   title: 'Helping muscles',
-                  color: Tokens.green,
+                  color: Tokens.hero,
                   muscles: info.secondary,
                 ),
               ],
@@ -89,19 +88,20 @@ class _Legend extends StatelessWidget {
       children: [
         Row(
           children: [
+            // The same fill and lime outline as on the figure.
             Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: Tokens.accent, width: 2),
+              ),
             ),
             const SizedBox(width: 8),
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Tokens.muted,
-              ),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -117,9 +117,8 @@ class _Legend extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Tokens.glassFill,
+                  color: Tokens.control,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Tokens.glassBorder),
                 ),
                 child: Text(m.label, style: const TextStyle(fontSize: 14)),
               ),
@@ -144,72 +143,69 @@ class _MuscleGuideScreenState extends State<MuscleGuideScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-          children: [
-            Row(
+      body: PanelPage(
+        bottomInset: 40,
+        top: const PushedTop('Muscle guide'),
+        sheet: [
+          SizedBox(
+            height: 340,
+            child: BodyDiagram(
+              primary: _selected == null ? const [] : [_selected!],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              _selected?.label ?? 'Tap a muscle to see where it is',
+              key: const Key('guide-selected'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: _selected == null ? Tokens.muted : Tokens.accent,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (final part in BodyPart.values) ...[
+            SectionHead(part.label),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                const RoundBackButton(),
-                const SizedBox(width: 10),
-                const Text(
-                  'Muscle guide',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
+                for (final m in Muscle.values)
+                  if (m.part == part)
+                    ChoiceChip(
+                      key: Key('guide-chip-${m.name}'),
+                      label: Text(m.label),
+                      selected: _selected == m,
+                      // Looks like the segments: light when chosen.
+                      showCheckmark: false,
+                      backgroundColor: Tokens.control,
+                      selectedColor: Tokens.text,
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
+                      labelStyle: TextStyle(
+                        fontFamily: Tokens.font,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _selected == m ? Tokens.bg : Tokens.muted,
+                      ),
+                      onSelected: (_) => setState(
+                        () => _selected = _selected == m ? null : m,
+                      ),
+                    ),
               ],
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 340,
-              child: BodyDiagram(
-                primary: _selected == null ? const [] : [_selected!],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: Text(
-                _selected?.label ?? 'Tap a muscle to see where it is',
-                key: const Key('guide-selected'),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: _selected == null ? Tokens.muted : Tokens.coral,
-                ),
-              ),
-            ),
             const SizedBox(height: 16),
-            for (final part in BodyPart.values) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  part.label.toUpperCase(),
-                  style: const TextStyle(
-                    color: Tokens.muted,
-                    fontSize: 12,
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final m in Muscle.values)
-                    if (m.part == part)
-                      ChoiceChip(
-                        key: Key('guide-chip-${m.name}'),
-                        label: Text(m.label),
-                        selected: _selected == m,
-                        onSelected: (_) =>
-                            setState(() => _selected = _selected == m ? null : m),
-                      ),
-                ],
-              ),
-              const SizedBox(height: 14),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

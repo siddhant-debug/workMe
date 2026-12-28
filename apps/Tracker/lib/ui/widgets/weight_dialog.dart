@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../logic/format.dart';
+import '../../theme/tokens.dart';
 
 /// Asks for a weight. Returns the number, or null on Cancel.
 Future<double?> askWeight(
@@ -65,6 +66,8 @@ class _WeightDialogState extends State<_WeightDialog> {
         onChanged: (_) => setState(() => _bad = false),
         onSubmitted: (_) => _done(),
         decoration: InputDecoration(
+          // The dialog has the control colour, so the field is darker.
+          fillColor: Tokens.bg,
           errorText: _bad ? 'Enter a number from 0 to 1000.' : null,
         ),
       ),

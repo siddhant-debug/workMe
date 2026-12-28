@@ -118,7 +118,7 @@ void main() {
     await settle(t);
 
     // Back on the builder with the new exercise already picked.
-    expect(find.text('Your plan (1)'.toUpperCase()), findsOneWidget);
+    expect(find.text('Your plan (1)'), findsOneWidget);
     expect(find.text('Landmine press'), findsWidgets);
     expect(find.text('Upper chest'), findsWidgets);
 

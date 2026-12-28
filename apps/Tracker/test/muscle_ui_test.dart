@@ -98,7 +98,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(BodyDiagram), findsOneWidget);
       for (final p in BodyPart.values) {
-        expect(find.text(p.label.toUpperCase()), findsOneWidget);
+        expect(find.text(p.label), findsOneWidget);
       }
     });
 
