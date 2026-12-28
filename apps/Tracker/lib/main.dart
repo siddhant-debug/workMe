@@ -159,18 +159,15 @@ class _ShellState extends ConsumerState<Shell> {
             bottom: 24,
             child: IgnorePointer(
               ignoring: _collapsed,
-              child: AnimatedOpacity(
-                key: const Key('tab-bar-fade'),
-                opacity: _collapsed ? 0 : 1,
-                duration: const Duration(milliseconds: 200),
-                child: FloatingTabBar(
-                  items: _tabs,
-                  index: _index,
-                  onTap: (i) => setState(() {
-                    _index = i;
-                    _collapsed = false;
-                  }),
-                ),
+              child: FloatingTabBar(
+                shown: !_collapsed,
+                fadeKey: const Key('tab-bar-fade'),
+                items: _tabs,
+                index: _index,
+                onTap: (i) => setState(() {
+                  _index = i;
+                  _collapsed = false;
+                }),
               ),
             ),
           ),
@@ -180,14 +177,11 @@ class _ShellState extends ConsumerState<Shell> {
             bottom: 24,
             child: IgnorePointer(
               ignoring: !_collapsed,
-              child: AnimatedOpacity(
-                key: const Key('tab-circle-fade'),
-                opacity: _collapsed ? 1 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: CollapsedTabButton(
-                  item: _tabs[_index],
-                  onTap: () => setState(() => _collapsed = false),
-                ),
+              child: CollapsedTabButton(
+                shown: _collapsed,
+                fadeKey: const Key('tab-circle-fade'),
+                item: _tabs[_index],
+                onTap: () => setState(() => _collapsed = false),
               ),
             ),
           ),

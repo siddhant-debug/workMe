@@ -89,13 +89,13 @@ class _DayPickerState extends State<DayPicker> {
       child: InkWell(
         key: selected ? _chosen : null,
         onTap: name == null ? null : () => widget.onSelect(i),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Tokens.pill),
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
           decoration: BoxDecoration(
             color: selected ? accent : null,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Tokens.pill),
             border: Border.all(
               color: selected
                   ? accent

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/tokens.dart';
+import 'glass.dart';
+import 'press_shrink.dart';
 
-/// A small icon button, 44 × 44.
+/// A small round icon button, 44 × 44.
 class SquareButton extends StatelessWidget {
   const SquareButton(this.icon, this.tooltip, this.onPressed, {super.key});
 
@@ -12,20 +13,16 @@ class SquareButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: Tokens.control,
-        foregroundColor: Tokens.text,
-        fixedSize: const Size(44, 44),
-        minimumSize: const Size(44, 44),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    return PressShrink(
+      builder: (states) => GlassCircle(
+        builder: (style) => IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          statesController: states,
+          style: style,
+          icon: Icon(icon),
+        ),
       ),
-      icon: Icon(icon),
     );
   }
 }

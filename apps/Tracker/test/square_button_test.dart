@@ -25,7 +25,7 @@ void main() {
     },
   );
 
-  testWidgets('44 × 44, control colour, radius 16', (t) async {
+  testWidgets('44 × 44, a see-through circle', (t) async {
     var taps = 0;
     await pumpOn(
       t,
@@ -33,11 +33,11 @@ void main() {
     );
     expect(t.getSize(find.byType(SquareButton)), const Size(44, 44));
     final style = t.widget<IconButton>(find.byType(IconButton)).style!;
-    expect(style.backgroundColor!.resolve({}), Tokens.control);
     expect(
-      style.shape!.resolve({}),
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      style.backgroundColor!.resolve({}),
+      Tokens.text.withValues(alpha: 0.09),
     );
+    expect(style.shape!.resolve({}), const CircleBorder());
     await t.tap(find.byTooltip('Settings'));
     expect(taps, 1);
   });

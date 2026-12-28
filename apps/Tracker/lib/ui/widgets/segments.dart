@@ -32,11 +32,11 @@ class Segments<T> extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               child: Container(
                 height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: v == selected ? Tokens.text : Tokens.control,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Tokens.pill),
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,

@@ -63,7 +63,7 @@ void main() {
             as BoxDecoration;
     expect(box('3M').color, Tokens.text);
     expect(box('1W').color, Tokens.control);
-    expect(box('1W').borderRadius, BorderRadius.circular(14));
+    expect(box('1W').borderRadius, BorderRadius.circular(Tokens.pill));
     expect(t.widget<Text>(find.text('3M')).style!.color, Tokens.bg);
     expect(t.widget<Text>(find.text('1W')).style!.color, Tokens.muted);
     expect(t.getSize(find.byKey(const Key('seg-1W'))).height, 44);

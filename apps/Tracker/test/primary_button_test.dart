@@ -29,6 +29,21 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('disabled while it is held, it goes back to full size', (
+    t,
+  ) async {
+    await pumpOn(t, PrimaryButton('Save', () {}));
+    double scale() =>
+        t.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
+    final finger = await t.startGesture(t.getCenter(find.text('Save')));
+    await t.pump(const Duration(milliseconds: 150));
+    expect(scale(), lessThan(1));
+    await pumpOn(t, const PrimaryButton('Save', null));
+    expect(t.takeException(), isNull);
+    expect(scale(), 1);
+    await finger.up();
+  });
+
   testWidgets('no callback means disabled', (t) async {
     await pumpOn(t, const PrimaryButton('Done', null));
     expect(t.widget<FilledButton>(find.byType(FilledButton)).enabled, isFalse);

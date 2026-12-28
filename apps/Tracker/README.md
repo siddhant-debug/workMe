@@ -36,7 +36,7 @@ A simple iPhone lift tracker: log sets, see the last session, get an overload ta
 ## Layout
 - `lib/logic/`: pure Dart rules (suggestion, stats, format, split, compare, target kind, workout summary, lifts up, best day, week total, volume change, plan tabs, backup). Tested first.
 - `lib/db/`, `lib/state/`: Drift database and Riverpod providers.
-- `lib/ui/`: screens and widgets (`finished_screen.dart` is the one after a workout). `lib/theme/tokens.dart`: the theme. `assets/fonts/`: the bundled Bricolage Grotesque font and its licence (decision 0015).
+- `lib/ui/`: screens and widgets (`finished_screen.dart` is the one after a workout). `lib/theme/tokens.dart`: the theme. `lib/ui/widgets/glass.dart`: the frosted glass of the floating tab bar and the see-through look of the small round buttons; cards and main buttons are solid. `assets/fonts/`: the bundled Bricolage Grotesque font and its licence (decision 0015).
 - `lib/data/exercise_catalogue.dart`: the exercise catalogue.
 - `lib/data/muscles.dart`: main and helping muscles per exercise. `lib/ui/muscle_views.dart` and `lib/ui/widgets/body_diagram.dart`: the muscle sheet, the Muscle guide and the drawn body figure.
 - `lib/logic/backup.dart`: backup status, CSV and file names. `lib/data/auto_backup.dart`: the automatic copy (save after a finished workout, keep the last 7, list for restore). `lib/data/file_tools.dart`: the share sheet and file picker (`share_plus`, `file_selector`), replaced by a fake in tests. `lib/ui/settings_screen.dart`, `lib/ui/custom_exercise_screen.dart`: Settings and the own-exercise form.

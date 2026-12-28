@@ -82,7 +82,7 @@ class _RangeMenu extends StatelessWidget {
         padding: const EdgeInsets.only(left: 16, right: 10),
         decoration: BoxDecoration(
           color: Tokens.control,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Tokens.pill),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

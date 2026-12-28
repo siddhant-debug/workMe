@@ -204,7 +204,11 @@ class Tokens {
 
   static const side = 22.0;
   static const panelRadius = 34.0;
-  static const font = 'BricolageGrotesque';
+
+  /// The corners of buttons: a pill up to 58 high. A taller one, with a long
+  /// label, keeps these corners so they never cut into the text.
+  static const pill = 29.0;
+  static const font ='BricolageGrotesque';
 }
 
 RoundedRectangleBorder _rounded(double radius) =>
@@ -220,6 +224,8 @@ ThemeData buildTheme() {
     brightness: Brightness.dark,
     fontFamily: Tokens.font,
     scaffoldBackgroundColor: Tokens.bg,
+    // A press dims softly, without a ripple.
+    splashFactory: NoSplash.splashFactory,
     colorScheme: ColorScheme.dark(
       primary: Tokens.accent,
       onPrimary: Tokens.bg,
@@ -243,7 +249,7 @@ ThemeData buildTheme() {
         backgroundColor: Tokens.accent,
         foregroundColor: Tokens.bg,
         textStyle: buttonText,
-        shape: _rounded(18),
+        shape: _rounded(Tokens.pill),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -257,7 +263,7 @@ ThemeData buildTheme() {
         foregroundColor: Tokens.text,
         side: BorderSide(color: Tokens.line, width: 1.5),
         textStyle: buttonText,
-        shape: _rounded(16),
+        shape: _rounded(Tokens.pill),
       ),
     ),
     dialogTheme: DialogThemeData(

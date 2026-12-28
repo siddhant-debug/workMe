@@ -147,9 +147,6 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 backgroundColor: Tokens.control,
                 foregroundColor: Tokens.text,
                 minimumSize: const Size(44, 44),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
               ),
               icon: const Icon(Icons.compare_arrows, size: 20),
               label: const Text('Compare'),

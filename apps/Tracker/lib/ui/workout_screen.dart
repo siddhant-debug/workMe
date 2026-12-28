@@ -18,6 +18,7 @@ import '../theme/tokens.dart';
 import 'finished_screen.dart';
 import 'save_failed.dart';
 import 'widgets/display.dart';
+import 'widgets/glass.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/round_back_button.dart';
@@ -1073,32 +1074,25 @@ class _ExerciseTitle extends StatelessWidget {
               key: const Key('note-button'),
             ),
             const SizedBox(width: 8),
-            PopupMenuButton<String>(
-              key: const Key('exercise-menu'),
-              tooltip: 'More',
-              icon: const Icon(Icons.more_horiz),
-              style: IconButton.styleFrom(
-                backgroundColor: Tokens.control,
-                foregroundColor: Tokens.text,
-                fixedSize: const Size(44, 44),
-                minimumSize: const Size(44, 44),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              onSelected: (_) => onSwap(),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'swap',
-                  enabled: row.done.isEmpty,
-                  child: Text(
-                    row.done.isEmpty
-                        ? 'Swap exercise'
-                        : 'Swap (only before the first set)',
+            GlassCircle(
+              builder: (style) => PopupMenuButton<String>(
+                key: const Key('exercise-menu'),
+                tooltip: 'More',
+                icon: const Icon(Icons.more_horiz),
+                style: style,
+                onSelected: (_) => onSwap(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'swap',
+                    enabled: row.done.isEmpty,
+                    child: Text(
+                      row.done.isEmpty
+                          ? 'Swap exercise'
+                          : 'Swap (only before the first set)',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

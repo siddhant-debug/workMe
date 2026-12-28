@@ -8,6 +8,7 @@ import 'muscle_views.dart';
 import 'plan_builder_screen.dart';
 import 'split_builder_screen.dart';
 import 'widgets/display.dart';
+import 'widgets/glass.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/section_head.dart';
@@ -135,9 +136,6 @@ class _SplitSection extends ConsumerWidget {
               foregroundColor: Tokens.text,
               minimumSize: const Size(44, 44),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
             ),
             child: const Text('Follow'),
           ),
@@ -265,25 +263,20 @@ class PlansView extends ConsumerWidget {
         children: [
           const Expanded(child: Display('Workout', 44)),
           const SizedBox(width: 12),
-          PopupMenuButton<String>(
-            tooltip: 'Add',
-            icon: const Icon(Icons.add),
-            style: IconButton.styleFrom(
-              backgroundColor: Tokens.control,
-              foregroundColor: Tokens.text,
-              minimumSize: const Size(44, 44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
+          GlassCircle(
+            builder: (style) => PopupMenuButton<String>(
+              tooltip: 'Add',
+              icon: const Icon(Icons.add),
+              style: style,
+              onSelected: (v) => v == 'plan'
+                  ? _push(context, ref, const PlanBuilderScreen())
+                  : openSplit(null),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'plan', child: Text('New plan')),
+                if (list.isNotEmpty)
+                  const PopupMenuItem(value: 'split', child: Text('New split')),
+              ],
             ),
-            onSelected: (v) => v == 'plan'
-                ? _push(context, ref, const PlanBuilderScreen())
-                : openSplit(null),
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'plan', child: Text('New plan')),
-              if (list.isNotEmpty)
-                const PopupMenuItem(value: 'split', child: Text('New split')),
-            ],
           ),
         ],
       ),
@@ -422,9 +415,7 @@ class _PlanRowState extends State<_PlanRow> with AutomaticKeepAliveClientMixin {
                     backgroundColor: Tokens.accent,
                     foregroundColor: Tokens.bg,
                     fixedSize: const Size(56, 56),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
+                    shape: const CircleBorder(),
                   ),
                   icon: const Icon(Icons.play_arrow),
                 ),

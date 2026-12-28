@@ -468,7 +468,6 @@ ButtonStyle get _quiet => FilledButton.styleFrom(
   foregroundColor: Tokens.text,
   minimumSize: const Size(44, 44),
   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
 );
 
 String _exercises(int n) => '$n ${n == 1 ? 'exercise' : 'exercises'}';
