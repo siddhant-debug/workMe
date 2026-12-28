@@ -202,7 +202,7 @@ void main() {
     expect(find.text('1 set'), findsOneWidget);
     expect(find.text('400 kg moved'), findsOneWidget);
     expect(find.byKey(const Key('split-day-0-current')), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(2)); // week row and day
+    expect(find.byIcon(Icons.check), findsNWidgets(2)); // month and day
     expect(find.text('Next: Pull'), findsOneWidget);
     expect(find.text('Tomorrow'), findsOneWidget);
     expect(find.text('What to beat'), findsOneWidget);

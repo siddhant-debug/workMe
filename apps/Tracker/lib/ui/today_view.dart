@@ -201,22 +201,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
         children: [
           Row(
             children: [
-              Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  children: [
-                    Text(date, style: _topStyle),
-                    Text(
-                      s.streak == 0
-                          ? '$weeklySessionGoal this week starts a streak'
-                          : '${s.streak} week streak, '
-                                '${s.streakDays} days trained',
-                      style: _topStyle,
-                    ),
-                  ],
-                ),
-              ),
+              Expanded(child: Text(date, style: _topStyle)),
               const SizedBox(width: 12),
               _settingsButton(context, ref),
             ],
@@ -238,18 +223,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (var i = 0; i < 7; i++)
-                _Day(
-                  letter: _letters[i],
-                  trained: s.daysTrained.contains(i + 1),
-                  isToday: now.weekday == i + 1,
-                  rest: now.weekday == i + 1 && rest,
-                ),
-            ],
-          ),
+          _Month(now: now, trained: s.daysTrained, rest: rest),
           _BackupNote(onTap: () => _openSettings(context, ref)),
         ],
       ),
@@ -588,15 +562,79 @@ class _BackupNote extends ConsumerWidget {
   }
 }
 
+/// This month, Monday first, with a tick on each day trained.
+class _Month extends StatelessWidget {
+  const _Month({required this.now, required this.trained, required this.rest});
+
+  final DateTime now;
+
+  /// Days of this month with a session.
+  final Set<int> trained;
+
+  /// Today is a rest day of the split.
+  final bool rest;
+
+  @override
+  Widget build(BuildContext context) {
+    // Empty places before the 1st.
+    final lead = DateTime(now.year, now.month).weekday - 1;
+    final count = DateTime(now.year, now.month + 1, 0).day;
+    final weeks = (lead + count + 6) ~/ 7;
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Text(
+                  _letters[i],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: now.weekday == i + 1 ? Tokens.text : Tokens.muted,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        for (var week = 0; week < weeks; week++)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(child: Center(child: _cell(week * 7 + i - lead + 1))),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _cell(int day) {
+    final count = DateTime(now.year, now.month + 1, 0).day;
+    if (day < 1 || day > count) return const SizedBox(height: 32);
+    return _Day(
+      key: Key('day-$day'),
+      day: day,
+      trained: trained.contains(day),
+      isToday: day == now.day,
+      rest: day == now.day && rest,
+    );
+  }
+}
+
 class _Day extends StatelessWidget {
   const _Day({
-    required this.letter,
+    super.key,
+    required this.day,
     required this.trained,
     required this.isToday,
     required this.rest,
   });
 
-  final String letter;
+  final int day;
   final bool trained;
   final bool isToday;
 
@@ -605,41 +643,39 @@ class _Day extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          letter,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: isToday ? Tokens.text : Tokens.muted,
-          ),
+    return Semantics(
+      label: '$day${trained ? ', trained' : ''}${isToday ? ', today' : ''}',
+      excludeSemantics: true,
+      child: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Tokens.control,
+          border: isToday ? Border.all(color: Tokens.text, width: 2) : null,
         ),
-        const SizedBox(height: 6),
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Tokens.control,
-            border: isToday ? Border.all(color: Tokens.text, width: 2) : null,
-          ),
-          child: trained
-              ? Icon(Icons.check, size: 20, color: Tokens.accent)
-              : rest
-              ? Icon(
-                  Icons.bedtime_outlined,
-                  key: const Key('rest-marker'),
-                  size: 18,
-                  color: Tokens.muted,
-                )
-              : isToday
-              ? Center(
-                  child: Icon(Icons.circle, size: 8, color: Tokens.text),
-                )
-              : null,
-        ),
-      ],
+        child: trained
+            ? Icon(Icons.check, size: 19, color: Tokens.accent)
+            : rest
+            ? Icon(
+                Icons.bedtime_outlined,
+                key: const Key('rest-marker'),
+                size: 17,
+                color: Tokens.muted,
+              )
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$day',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                    color: isToday ? Tokens.text : Tokens.muted,
+                  ),
+                ),
+              ),
+      ),
     );
   }
 }

@@ -65,21 +65,38 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('header shows the date and the streak', (t) async {
-    await pumpToday(t);
-    expect(find.text('Wednesday, 16 December'), findsOneWidget);
-    expect(find.text('Today'), findsNothing);
-    expect(find.text('5 this week starts a streak'), findsOneWidget);
-  });
-
-  testWidgets('shows the week streak', (t) async {
+  testWidgets('header shows the date and no streak line', (t) async {
     await t.runAsync(() async {
       for (var d = 7; d <= 11; d++) {
         await session(DateTime(2026, 12, d, 9), [10]);
       }
     });
     await pumpToday(t);
-    expect(find.text('1 week streak, 5 days trained'), findsOneWidget);
+    expect(find.text('Wednesday, 16 December'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
+    expect(find.textContaining('streak'), findsNothing);
+    expect(find.textContaining('days trained'), findsNothing);
+  });
+
+  testWidgets('the whole month, with a tick on each day trained', (t) async {
+    await t.runAsync(() async {
+      // Last month, two weeks ago and this week.
+      await session(DateTime(2026, 11, 30, 9), [10]);
+      await session(DateTime(2026, 12, 2, 9), [10]);
+      await session(DateTime(2026, 12, 14, 9), [10]);
+    });
+    await pumpToday(t);
+    Finder day(int n) => find.byKey(Key('day-$n'));
+    Finder tickOn(int n) =>
+        find.descendant(of: day(n), matching: find.byIcon(Icons.check));
+    for (var n = 1; n <= 31; n++) {
+      expect(day(n), findsOneWidget);
+      expect(tickOn(n), n == 2 || n == 14 ? findsOneWidget : findsNothing);
+    }
+    expect(day(32), findsNothing);
+    // 1 December 2026 is a Tuesday: the second column, under the 7th and 8th.
+    expect(t.getCenter(day(1)).dx, t.getCenter(day(8)).dx);
+    expect(t.getCenter(day(7)).dx, lessThan(t.getCenter(day(1)).dx));
   });
 
   testWidgets('counts sessions this week against the goal of 5', (t) async {
