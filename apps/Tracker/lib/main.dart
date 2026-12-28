@@ -17,6 +17,11 @@ import 'ui/widgets/floating_tab_bar.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   _logUncaughtErrors();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'Bricolage Grotesque',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   runApp(const ProviderScope(child: TrackerApp()));
 }
 
