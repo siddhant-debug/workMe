@@ -107,7 +107,7 @@ void main() {
     await pumpHistory(t);
     expect(find.byKey(const Key('week-ratio')), findsNothing);
     final loss = t.widget<Text>(find.text('−50% on the week before'));
-    expect(loss.style!.color, Tokens.coral);
+    expect(loss.style!.color, Tokens.down);
   });
 
   testWidgets('a session card shows plan, volume, date, length and sets', (

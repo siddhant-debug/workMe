@@ -118,10 +118,10 @@ void main() {
       expect(find.text(caption), findsOneWidget, reason: range);
       expect(heroCount(t), count, reason: range);
     }
-    // All five count, three are listed.
+    // All five count and all five are listed.
     expect(
       find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-')),
-      findsNWidgets(3),
+      findsNWidgets(5),
     );
   });
 

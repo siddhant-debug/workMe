@@ -109,7 +109,7 @@ class _CompareScreenState extends State<CompareScreen> {
         ? Tokens.text
         : change.kg > 0
         ? Tokens.accent
-        : Tokens.coral;
+        : Tokens.down;
     return Column(
       key: const Key('compare-total'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -237,7 +237,7 @@ class _CompareScreenState extends State<CompareScreen> {
 
 Color _colorOf(Direction d) => switch (d) {
   Direction.up => Tokens.accent,
-  Direction.down => Tokens.coral,
+  Direction.down => Tokens.down,
   Direction.same || Direction.neutral => Tokens.muted,
 };
 

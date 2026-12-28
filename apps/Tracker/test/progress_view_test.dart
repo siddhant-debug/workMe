@@ -194,7 +194,7 @@ void main() {
     testWidgets('one rep fewer reads "−1 rep"', (t) async {
       await twoBench(t, (50, [9]), (50, [8]));
       expect(find.text('−1 rep'), findsOneWidget);
-      expect(t.widget<Text>(find.text('−1 rep')).style!.color, Tokens.coral);
+      expect(t.widget<Text>(find.text('−1 rep')).style!.color, Tokens.down);
     });
 
     testWidgets('a weight change is shown in kg, whatever the reps', (t) async {

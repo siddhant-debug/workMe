@@ -290,7 +290,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 color: p > 0
                     ? Tokens.accent
                     : p < 0
-                    ? Tokens.coral
+                    ? Tokens.down
                     : Tokens.soft,
               ),
             ),

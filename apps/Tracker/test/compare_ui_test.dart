@@ -289,7 +289,7 @@ void main() {
     final lost = t.widget<Text>(
       inside('compare-exercise-${id('Hammer curl')}', '−1 rep').first,
     );
-    expect(lost.style!.color, Tokens.coral);
+    expect(lost.style!.color, Tokens.down);
   });
 
   for (final scale in [1.0, 2.0]) {

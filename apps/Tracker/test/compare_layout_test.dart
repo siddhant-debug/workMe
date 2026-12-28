@@ -87,10 +87,10 @@ void main() {
     expect(find.text('12,600 kg'), findsOneWidget);
   });
 
-  testWidgets('a loss is a coral percentage', (t) async {
+  testWidgets('a loss is a blue percentage', (t) async {
     await pump(t, session(21, both, kg: 100), session(24, both, kg: 75));
     expect(change(t).data, '−25%');
-    expect(change(t).style!.color, Tokens.coral);
+    expect(change(t).style!.color, Tokens.down);
   });
 
   testWidgets('nothing shared is neither, and keeps its note', (t) async {

@@ -268,7 +268,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     color: Tokens.muted,
   );
 
-  /// How many lifts went up in the chosen plan and range, and up to three.
+  /// How many lifts went up in the chosen plan and range, and each of them.
   Widget _hero(List<_Entry> shown, String? plan) {
     final ups = liftsUp([
       for (final e in shown)
@@ -295,7 +295,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           textKey: const Key('lifts-up'),
         ),
         if (ups.isNotEmpty) const SizedBox(height: 10),
-        for (final up in ups.take(3))
+        for (final up in ups)
           _HeroLift(
             key: Key('hero-lift-${up.id}'),
             exercise: exercises[up.id]!,
@@ -347,7 +347,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           : change.startsWith('+')
           ? Tokens.accent
           : change.startsWith('−')
-          ? Tokens.coral
+          ? Tokens.down
           : null,
       onTap: () => _open(e),
       first: first,
