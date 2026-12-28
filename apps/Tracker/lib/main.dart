@@ -128,14 +128,14 @@ class _ShellState extends ConsumerState<Shell> {
         fit: StackFit.expand,
         children: [
           SafeArea(
-            // The panels of Today and Workout reach behind the status bar.
-            top: _index >= 2,
+            // The panels of the other tabs reach behind the status bar.
+            top: _index == 3,
             bottom: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Today and Workout draw their own top panels.
-                if (_index >= 2)
+                // The other tabs draw their own top panels.
+                if (_index == 3)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                     child: Text(

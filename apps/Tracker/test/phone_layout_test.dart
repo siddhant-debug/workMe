@@ -16,7 +16,7 @@ import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/progress_view.dart';
 import 'package:tracker/ui/settings_screen.dart';
 import 'package:tracker/ui/widgets/floating_tab_bar.dart';
-import 'package:tracker/ui/widgets/glass_card.dart';
+import 'package:tracker/ui/widgets/segments.dart';
 import 'package:tracker/ui/today_view.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
@@ -167,7 +167,8 @@ void main() {
 
       testWidgets('Progress group tabs and range tabs line up', (t) async {
         await pumpPhone(t, const Scaffold(body: ProgressView()), scale);
-        final bars = find.byType(GlassCard);
+        // Segments is generic, so byType would not match.
+        final bars = find.byWidgetPredicate((w) => w is Segments);
         final group = bars.at(0);
         final range = bars.at(1);
         expect(t.getSize(group), t.getSize(range));

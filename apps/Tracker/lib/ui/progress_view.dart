@@ -7,14 +7,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/exercise_catalogue.dart';
 import '../db/database.dart';
 import '../logic/format.dart';
+import '../logic/lifts_up.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'widgets/display.dart';
 import 'widgets/glass_card.dart';
+import 'widgets/hero_caption.dart';
+import 'widgets/panel_page.dart';
 import 'widgets/round_back_button.dart';
+import 'widgets/section_head.dart';
+import 'widgets/segments.dart';
+import 'widgets/sheet_row.dart';
 
 const _ranges = <String, int>{'1W': 7, '1M': 30, '3M': 90, '6M': 182, '1Y': 365};
+
+/// The range as the hero caption says it.
+const _rangeNames = <String, String>{
+  '1W': 'this week',
+  '1M': 'past month',
+  '3M': 'past 3 months',
+  '6M': 'past 6 months',
+  '1Y': 'past year',
+};
 
 class ProgressView extends ConsumerStatefulWidget {
   const ProgressView({super.key});
@@ -51,21 +67,31 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     );
   }
 
+  static const _title = Display('Progress', 44);
+
+  /// The title, then one line of text where the lists would be.
+  Widget _message(String text) =>
+      PanelPage(top: _title, sheet: [_emptyText(text)]);
+
+  Widget _emptyText(String text) => Padding(
+    padding: const EdgeInsets.only(top: 40),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: Tokens.muted),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final overview = ref.watch(progressOverviewProvider);
     final now = ref.watch(clockProvider)();
     return overview.when(
-      loading: () => const SizedBox.shrink(),
-      error: (e, _) => Center(child: Text('Could not load progress: $e')),
+      loading: () => const PanelPage(top: _title, sheet: []),
+      error: (e, _) => _message('Could not load progress: $e'),
       data: (all) {
         if (all.isEmpty) {
-          return const Center(
-            child: Text(
-              'Log a workout to see your progress.',
-              style: TextStyle(color: Tokens.muted),
-            ),
-          );
+          return _message('Log a workout to see your progress.');
         }
         final from = now.subtract(Duration(days: _ranges[_range]!));
         final shown = <_Entry>[];
@@ -83,44 +109,79 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           }
         }
         final groups = _group == null ? ExerciseCategory.values : [_group!];
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
-          children: [
-            _GroupTabs(
-              selected: _group,
-              onSelect: (g) => setState(() => _group = g),
-            ),
-            const SizedBox(height: 12),
-            _RangeChips(
-              selected: _range,
-              onSelect: (r) => setState(() => _range = r),
-            ),
+        final compared = [
+          for (final e in shown)
+            if (e.sessions.length > 1) e,
+        ];
+        final baseline = [
+          for (final e in shown)
+            if (e.sessions.length == 1) e,
+        ];
+        return PanelPage(
+          top: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _title,
+              const SizedBox(height: 12),
+              Segments<ExerciseCategory?>(
+                values: const [null, ...ExerciseCategory.values],
+                selected: _group,
+                label: (g) => g == null ? 'All' : _groupNames[g]!,
+                keyOf: (g) => Key('group-${g?.name ?? 'all'}'),
+                onSelect: (g) => setState(() => _group = g),
+              ),
+              const SizedBox(height: 8),
+              Segments<String>(
+                values: _ranges.keys.toList(),
+                selected: _range,
+                label: (r) => r,
+                onSelect: (r) => setState(() => _range = r),
+              ),
+            ],
+          ),
+          hero: shown.isEmpty ? null : _hero(shown),
+          sheet: [
             if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Center(
-                  child: Text(
-                    _group == null
-                        ? 'No sessions in this range.'
-                        : 'Nothing logged in ${_groupNames[_group]} in this range.',
-                    style: const TextStyle(color: Tokens.muted),
-                  ),
-                ),
+              _emptyText(
+                _group == null
+                    ? 'No sessions in this range.'
+                    : 'Nothing logged in ${_groupNames[_group]} in this range.',
               ),
             for (final g in groups)
               ..._section(g, [
-                for (final e in shown)
+                for (final e in compared)
                   if (_categoryOf(e.exercise) == g) e,
               ]),
+            if (baseline.isNotEmpty) ...[
+              Padding(
+                key: const Key('section-baseline'),
+                padding: const EdgeInsets.only(top: 14),
+                child: SectionHead(
+                  'Building a baseline',
+                  // With large text it wraps, so the heading keeps its room.
+                  trailing: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                    ),
+                    child: const Text(
+                      '1 session each',
+                      textAlign: TextAlign.end,
+                      style: _count,
+                    ),
+                  ),
+                ),
+              ),
+              for (final e in baseline) _row(e),
+            ],
             if (hidden > 0 && shown.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
+                padding: const EdgeInsets.only(top: 18),
                 child: Text(
                   hidden == 1
                       ? '1 more exercise not trained in this range.'
                       : '$hidden more exercises not trained in this range.',
                   key: const Key('hidden-note'),
-                  style: const TextStyle(color: Tokens.muted, fontSize: 13),
+                  style: _count,
                 ),
               ),
           ],
@@ -129,51 +190,105 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     );
   }
 
+  static const _count = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: Tokens.muted,
+  );
+
+  /// How many lifts went up in the chosen group and range, and up to three.
+  Widget _hero(List<_Entry> shown) {
+    final ups = liftsUp([
+      for (final e in shown)
+        (
+          id: e.exercise.id,
+          bodyweight: e.exercise.equipment == 'Bodyweight',
+          sessions: e.sessions,
+        ),
+    ]);
+    final exercises = {for (final e in shown) e.exercise.id: e.exercise};
+    final group = _group == null ? 'All lifts' : _groupNames[_group]!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HeroCaption('$group, ${_rangeNames[_range]}', ''),
+        Display(
+          ups.isEmpty
+              ? 'No lifts up yet'
+              : ups.length == 1
+              ? '1 lift up'
+              : '${ups.length} lifts up',
+          64,
+          color: Tokens.accent,
+          textKey: const Key('lifts-up'),
+        ),
+        if (ups.isNotEmpty) const SizedBox(height: 10),
+        for (final up in ups.take(3))
+          _HeroLift(
+            key: Key('hero-lift-${up.id}'),
+            exercise: exercises[up.id]!,
+            up: up,
+          ),
+      ],
+    );
+  }
+
+  /// The lifts of one group with two or more sessions.
   List<Widget> _section(ExerciseCategory g, List<_Entry> rows) {
     if (rows.isEmpty) return const [];
+    final header = _group == null;
     return [
-      if (_group == null)
+      if (header)
         Padding(
           key: Key('section-${g.name}'),
-          padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                _groupNames[g]!,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-              ),
-              Text(
-                rows.length == 1 ? '1 exercise' : '${rows.length} exercises',
-                style: const TextStyle(color: Tokens.muted, fontSize: 13),
-              ),
-            ],
+          padding: const EdgeInsets.only(top: 14),
+          child: SectionHead(
+            _groupNames[g]!,
+            trailing: Text(
+              rows.length == 1 ? '1 exercise' : '${rows.length} exercises',
+              style: _count,
+            ),
           ),
-        )
-      else
-        const SizedBox(height: 14),
-      GlassCard(
-        radius: 22,
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Container(height: 1, color: Tokens.hairline),
-              _ExerciseRow(entry: rows[i], onTap: () => _open(rows[i].exercise)),
-            ],
-          ],
         ),
-      ),
+      for (var i = 0; i < rows.length; i++)
+        _row(rows[i], first: i == 0 && !header),
     ];
+  }
+
+  /// One exercise: name, muscle and estimated 1RM, the best set and, with two
+  /// sessions or more, the change.
+  Widget _row(_Entry entry, {bool first = false}) {
+    final e = entry.exercise;
+    final bw = e.equipment == 'Bodyweight';
+    final sets = [for (final s in entry.sessions) ...s.sets];
+    final oneRm = bestOneRepMax(sets);
+    final change = entry.sessions.length < 2
+        ? null
+        : _changeText(entry.sessions);
+    return SheetRow(
+      e.name,
+      bw || oneRm <= 0
+          ? '${e.muscle} · ${sets.length} sets'
+          : '${e.muscle} · 1RM ${fmtKg((oneRm * 2).round() / 2)} kg',
+      key: Key('progress-row-${e.id}'),
+      value: fmtSet(bestSet(sets)!, bodyweight: bw),
+      valueCaption: change,
+      valueCaptionColor: change == null
+          ? null
+          : change.startsWith('+')
+          ? Tokens.accent
+          : change.startsWith('−')
+          ? Tokens.coral
+          : null,
+      onTap: () => _open(e),
+      first: first,
+    );
   }
 }
 
 /// The change of the best set over the range: "+5 kg", or at the same weight
-/// "+3 reps" or "same". "1 session" when there is nothing to compare.
+/// "+3 reps" or "same". Needs two sessions.
 String _changeText(List<ExerciseSession> sessions) {
-  if (sessions.length < 2) return '1 session';
   final first = bestSet(sessions.first.sets)!;
   final last = bestSet(sessions.last.sets)!;
   final kg = roundKg(last.weightKg - first.weightKg);
@@ -182,41 +297,95 @@ String _changeText(List<ExerciseSession> sessions) {
       : fmtChange(reps: last.reps - first.reps);
 }
 
-/// All, Push, Pull, Legs.
-class _GroupTabs extends StatelessWidget {
-  const _GroupTabs({required this.selected, required this.onSelect});
+/// One lift that went up: its name and sets, and how much on the right.
+class _HeroLift extends StatelessWidget {
+  const _HeroLift({super.key, required this.exercise, required this.up});
 
-  final ExerciseCategory? selected;
-  final ValueChanged<ExerciseCategory?> onSelect;
+  final Exercise exercise;
+  final LiftUp up;
 
   @override
   Widget build(BuildContext context) {
-    return _Segmented<ExerciseCategory?>(
-      values: [null, ...ExerciseCategory.values],
-      selected: selected,
-      label: (g) => g == null ? 'All' : _groupNames[g]!,
-      keyOf: (g) => Key('group-${g?.name ?? 'all'}'),
-      onSelect: onSelect,
+    final bw = exercise.equipment == 'Bodyweight';
+    // "+5 kg": the number is large, the unit small.
+    final space = up.change.lastIndexOf(' ');
+    const small = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+      color: Tokens.accent,
+    );
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.only(top: 10, bottom: 8),
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Tokens.accent, width: 2)),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      exercise.name,
+                      style: small.copyWith(fontSize: 17),
+                    ),
+                    Text(
+                      '${fmtSet(up.before, bodyweight: bw)} → '
+                      '${fmtSet(up.after, bodyweight: bw)}',
+                      style: small,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.42,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        up.change.substring(0, space),
+                        style: small.copyWith(
+                          fontSize: 36,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.26,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(up.change.substring(space + 1), style: small),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// One pill with equal-width segments. The group tabs and the range tabs both
-/// use it, so they have the same height, corners and gaps.
+/// One pill with equal-width segments, for the range tabs of the exercise
+/// screen.
 class _Segmented<T> extends StatelessWidget {
   const _Segmented({
     required this.values,
     required this.selected,
     required this.label,
     required this.onSelect,
-    this.keyOf,
   });
 
   final List<T> values;
   final T selected;
   final String Function(T) label;
   final ValueChanged<T> onSelect;
-  final Key Function(T)? keyOf;
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +397,6 @@ class _Segmented<T> extends StatelessWidget {
           for (final v in values)
             Expanded(
               child: GestureDetector(
-                key: keyOf?.call(v),
                 onTap: () => onSelect(v),
                 behavior: HitTestBehavior.opaque,
                 child: Container(
@@ -253,99 +421,6 @@ class _Segmented<T> extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// One exercise on the overview: name, muscle and estimated 1RM, the best set
-/// and the change. A long name takes a second line.
-class _ExerciseRow extends StatelessWidget {
-  const _ExerciseRow({required this.entry, required this.onTap});
-
-  final _Entry entry;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final e = entry.exercise;
-    final bw = e.equipment == 'Bodyweight';
-    final sets = [for (final s in entry.sessions) ...s.sets];
-    final best = bestSet(sets)!;
-    final change = _changeText(entry.sessions);
-    final oneRm = bestOneRepMax(sets);
-    final detail = bw || oneRm <= 0
-        ? '${e.muscle} · ${entry.sessions.fold<int>(0, (n, s) => n + s.sets.length)} sets'
-        : '${e.muscle} · 1RM ${fmtKg((oneRm * 2).round() / 2)} kg';
-    return GestureDetector(
-      key: Key('progress-row-${e.id}'),
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      e.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Tokens.muted, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 100,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        '${fmtLoad(best.weightKg, bodyweight: bw)} × ${best.reps}',
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      change,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: change.startsWith('+')
-                            ? Tokens.green
-                            : change.startsWith('−')
-                            ? Tokens.coral
-                            : Tokens.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

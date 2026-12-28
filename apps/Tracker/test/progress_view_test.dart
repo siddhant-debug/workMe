@@ -82,8 +82,8 @@ void main() {
     final benchRow = t.getTopLeft(find.byKey(Key('progress-row-${bench.id}')));
     final otherRow = t.getTopLeft(find.byKey(Key('progress-row-${other.id}')));
     expect(benchRow.dy, lessThan(otherRow.dy));
-    expect(find.text('50 kg × 6'), findsOneWidget);
-    expect(find.text('20 kg × 10'), findsOneWidget);
+    expect(find.text('50×6'), findsOneWidget);
+    expect(find.text('20×10'), findsOneWidget);
   });
 
   testWidgets('a row opens the exercise, back returns to the list', (t) async {
@@ -121,6 +121,11 @@ void main() {
     }
 
     testWidgets('All shows Push, Pull and Legs headers in order', (t) async {
+      // A group has a header once a lift of it has two sessions.
+      await t.runAsync(() async {
+        await log(DateTime(2026, 11, 28, 9), pull, 40, [10]);
+        await log(DateTime(2026, 11, 29, 9), legs, 80, [8]);
+      });
       await logThree(t);
       final push = t.getTopLeft(find.byKey(const Key('section-push')));
       final pullAt = t.getTopLeft(find.byKey(const Key('section-pull')));
@@ -147,7 +152,7 @@ void main() {
     testWidgets('the row shows the change over the range', (t) async {
       await logThree(t);
       expect(find.text('+5 kg'), findsOneWidget); // bench 50 -> 55
-      expect(find.text('1 session'), findsNWidgets(2)); // pull and legs
+      expect(find.text('1 session each'), findsOneWidget); // pull and legs
     });
 
     /// The overview after two sessions, a week apart.
@@ -449,6 +454,6 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), pullUps, 0, [8]);
     });
     await pumpProgress(t);
-    expect(find.text('BW × 8'), findsOneWidget);
+    expect(find.text('BW×8'), findsOneWidget);
   });
 }

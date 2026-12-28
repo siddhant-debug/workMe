@@ -10,6 +10,7 @@ class SheetRow extends StatelessWidget {
     super.key,
     this.value,
     this.valueCaption,
+    this.valueCaptionColor,
     this.onTap,
     this.first = false,
   });
@@ -18,6 +19,9 @@ class SheetRow extends StatelessWidget {
   final String caption;
   final String? value;
   final String? valueCaption;
+
+  /// Null is muted. A gain or a loss has its own colour.
+  final Color? valueCaptionColor;
   final VoidCallback? onTap;
 
   /// The first row has no line above it.
@@ -89,7 +93,7 @@ class SheetRow extends StatelessWidget {
                       Text(
                         valueCaption!,
                         textAlign: TextAlign.end,
-                        style: _caption,
+                        style: _caption.copyWith(color: valueCaptionColor),
                       ),
                   ],
                 ),
