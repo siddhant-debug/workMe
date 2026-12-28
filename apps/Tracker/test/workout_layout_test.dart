@@ -112,7 +112,28 @@ void main() {
     }
   }
 
-  testWidgets('390×844: the first set row shows without scrolling', (t) async {
+  for (final size in phones) {
+    for (final text in textScales) {
+      testWidgets(
+        'editing set 1 keeps its row shown '
+        '${size.width.toInt()}×${size.height.toInt()} at $text',
+        (t) async {
+          await pump(t, size, text);
+          await t.tap(find.text('Log set 1'));
+          await settle(t);
+          // Put the row at the very bottom, where Delete and Cancel appear.
+          final row = find.byKey(const Key('set-1-row'));
+          await Scrollable.ensureVisible(t.element(row), alignment: 1);
+          await t.pumpAndSettle();
+          await t.tap(row);
+          await settle(t);
+          expectRowShown(t, 1);
+        },
+      );
+    }
+  }
+
+  testWidgets('390×844: the first set row shows without scrolling',(t) async {
     final all = await db.catalogue();
     planId = await db.createPlan('Push', [all.first.id]);
     await pump(t, const Size(390, 844), 1.0);

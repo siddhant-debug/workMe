@@ -845,9 +845,8 @@ class _ExercisePageState extends State<_ExercisePage> {
                       // The exercise's name stays in view until a set is
                       // logged.
                       keepInView:
-                          i > 0 &&
                           (i == r.editing ||
-                              (r.editing == null && i == current)),
+                              (r.editing == null && i == current && i > 0)),
                       // Tap a logged set to edit or delete it.
                       onTap: i < current
                           ? () => setState(() => r.startEdit(i))
