@@ -205,8 +205,8 @@ void main() {
     final own = {
       Tokens.bg,
       Tokens.text,
-      Tokens.green,
-      Tokens.greenDeep,
+      Tokens.accent,
+      Tokens.hero,
       Tokens.coral,
     };
     for (final colour in [

@@ -18,12 +18,3 @@ class RoundBackButton extends StatelessWidget {
     );
   }
 }
-
-/// The top bar of the form screens, with the same back button.
-AppBar backAppBar(String title) => AppBar(
-  backgroundColor: Colors.transparent,
-  leadingWidth: 68,
-  leading: const Center(child: RoundBackButton()),
-  titleSpacing: 0,
-  title: Text(title),
-);

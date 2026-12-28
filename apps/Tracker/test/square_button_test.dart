@@ -49,7 +49,7 @@ void main() {
         builder: (context) => TextButton(
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => Scaffold(appBar: backAppBar('Settings')),
+              builder: (_) => const Scaffold(body: RoundBackButton()),
             ),
           ),
           child: const Text('open'),

@@ -739,7 +739,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
                     top: y,
                     child: Container(
                       height: 1,
-                      color: Tokens.hairline,
+                      color: Tokens.line,
                       alignment: Alignment.topLeft,
                       child: OverflowBox(
                         alignment: Alignment.topLeft,
@@ -795,15 +795,15 @@ class _WeeklyCardState extends State<_WeeklyCard>
                                               .clamp(4.0, _chartHeight),
                                     decoration: BoxDecoration(
                                       color: values[i] == 0
-                                          ? const Color(0x2EFFFFFF)
+                                          ? Tokens.line
                                           : i == sel || wholeWeek
-                                          ? Tokens.green
-                                          : Tokens.green.withValues(
+                                          ? Tokens.accent
+                                          : Tokens.accent.withValues(
                                               alpha: i == last ? 0.3 : 0.62,
                                             ),
                                       border: i == last && values[i] > 0
                                           ? Border.all(
-                                              color: Tokens.green,
+                                              color: Tokens.accent,
                                               width: 1.5,
                                             )
                                           : null,
@@ -844,7 +844,7 @@ class _WeeklyCardState extends State<_WeeklyCard>
             ),
           ),
           const SizedBox(height: 14),
-          Container(height: 1, color: Tokens.hairline),
+          Container(height: 1, color: Tokens.line),
           const SizedBox(height: 12),
           Text(
             _summary(totals, values),
@@ -956,7 +956,7 @@ class _Chart extends StatelessWidget {
           drawVerticalLine: false,
           horizontalInterval: axis.step,
           getDrawingHorizontalLine: (_) =>
-              const FlLine(color: Tokens.hairline, strokeWidth: 1),
+              const FlLine(color: Tokens.line, strokeWidth: 1),
         ),
         borderData: FlBorderData(show: false),
         lineTouchData: const LineTouchData(enabled: false),

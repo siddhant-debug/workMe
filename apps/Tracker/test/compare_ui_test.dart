@@ -174,7 +174,7 @@ void main() {
     final card = 'compare-exercise-${id('Incline dumbbell press')}';
     expect(inside(card, '335 → 545 kg'), findsOneWidget);
     final gain = t.widget<Text>(inside(card, '+210 kg (+63%)'));
-    expect(gain.style!.color, Tokens.green);
+    expect(gain.style!.color, Tokens.accent);
     expect(inside('only-older', 'Cable crossover'), findsOneWidget);
     expect(inside('only-newer', 'Face pull'), findsOneWidget);
 

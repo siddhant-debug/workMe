@@ -180,7 +180,7 @@ void main() {
       expect(find.text('+3 reps'), findsOneWidget);
       expect(
         t.widget<Text>(find.text('+3 reps')).style!.color,
-        Tokens.green,
+        Tokens.accent,
       );
     });
 

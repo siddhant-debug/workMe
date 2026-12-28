@@ -15,17 +15,6 @@ class Tokens {
   static const side = 22.0;
   static const panelRadius = 34.0;
   static const font = 'BricolageGrotesque';
-
-  // Old names, used by screens not yet redesigned. Removed in the last step.
-  static const green = accent;
-  static const greenDeep = hero;
-  static const glassFill = control;
-  static const glassBorder = line;
-  static const hairline = line;
-  // Keep the old red until its last button is redesigned: those buttons have
-  // white text, which cannot be read on lime.
-  static const red = Color(0xFFA82A3B);
-  static const redDeep = Color(0xFF85202F);
 }
 
 RoundedRectangleBorder _rounded(double radius) =>
