@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 
 class Tokens {
-  // The icon's orange, black and white, on dark.
-  static const bg = Color(0xFF121310);
-  static const top = Color(0xFF1F130E);
-  static const hero = Color(0xFF3A190E);
-  static const accent = Color(0xFFFF4B1F);
+  // Ultraviolet and lime, on dark. The app icon uses the same two.
+  static const bg = Color(0xFF100B1F);
+  static const top = Color(0xFF181033);
+  static const hero = Color(0xFF4A1FD1);
+  static const accent = Color(0xFFD9FF2E);
   static const text = Color(0xFFFFFFFF);
-  static const soft = Color(0xFFE4DFD9);
-  static const muted = Color(0xFFB0A9A1);
-  static const control = Color(0xFF25261F);
-  static const line = Color(0xFF2F3029);
+  static const soft = Color(0xFFE6E1F5);
+  static const muted = Color(0xFFC4BDD9);
+  static const control = Color(0xFF221A38);
+  static const line = Color(0xFF2E2546);
 
   /// Delete and errors.
   static const coral = Color(0xFFFF7A8C);
 
-  /// Less than last time. Blue, so it never reads as the orange of "up".
-  static const down = Color(0xFF8CB8FF);
+  /// Less than last time. Pink, so it never reads as the lime of "up".
+  static const down = Color(0xFFFF8FB1);
 
   static const side = 22.0;
   static const panelRadius = 34.0;

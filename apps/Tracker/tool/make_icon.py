@@ -1,4 +1,4 @@
-"""Draws the Tracker app icon (a barbell on the app's dark background) and
+"""Draws the PlusOne app icon (a lime plus and a white 1 on ultraviolet) and
 writes every size the iOS asset catalogue lists. No transparency, as the App
 Store requires.
 
@@ -9,11 +9,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-BG = (5, 7, 6)
-GREEN = (107, 191, 152)
-GREEN_DEEP = (43, 107, 79)
-CORAL = (217, 96, 108)
-BAR = (201, 214, 206)
+# The first two are Tokens.hero and Tokens.accent.
+BG = (74, 31, 209)
+PLUS = (217, 255, 46)
+ONE = (255, 255, 255)
 
 SIZE = 1024
 SCALE = 2  # draw at 2x, then shrink for smooth edges
@@ -24,19 +23,15 @@ def draw_master() -> Image.Image:
     img = Image.new("RGB", (s, s), BG)
     d = ImageDraw.Draw(img)
 
-    def rect(cx, cy, w, h, r, fill):
+    def rect(left, top, right, bottom, fill):
         d.rounded_rectangle(
-            [(cx - w / 2) * SCALE, (cy - h / 2) * SCALE,
-             (cx + w / 2) * SCALE, (cy + h / 2) * SCALE],
-            radius=r * SCALE, fill=fill)
+            [left * SCALE, top * SCALE, right * SCALE, bottom * SCALE],
+            radius=12 * SCALE, fill=fill)
 
-    c = SIZE / 2
-    rect(c, c, 780, 44, 22, BAR)                 # the bar
-    for side in (-1, 1):
-        rect(c + side * 150, c, 92, 470, 30, GREEN)       # big plate
-        rect(c + side * 150 + side * 4, c, 40, 470, 20, GREEN_DEEP)
-        rect(c + side * 238, c, 70, 330, 26, CORAL)       # small plate
-        rect(c + side * 326, c, 30, 130, 12, BAR)         # collar
+    rect(280, 388, 420, 720, PLUS)   # plus, upright
+    rect(184, 484, 516, 624, PLUS)   # plus, across
+    rect(588, 240, 840, 424, ONE)    # 1, flag
+    rect(652, 240, 840, 784, ONE)    # 1, stem
     return img.resize((SIZE, SIZE), Image.LANCZOS)
 
 
