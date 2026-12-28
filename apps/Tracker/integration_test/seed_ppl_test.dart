@@ -28,7 +28,7 @@ void main() {
 
     for (final e in days.entries) {
       await tap(find.text('Workout').last);
-      await t.scrollUntilVisible(find.text('New plan'), 200);
+      await tap(find.byTooltip('Add'));
       await tap(find.text('New plan'));
       await t.enterText(find.byKey(const Key('planName')), e.key);
       await t.dragUntilVisible(
@@ -56,6 +56,7 @@ void main() {
       await tap(find.text('Log set 2'));
       await tap(find.text('Finish'));
       await tap(find.byKey(const Key('finish-confirm')));
+      await tap(find.byKey(const Key('finished-done')));
     }
 
     await tap(find.text('History').last);

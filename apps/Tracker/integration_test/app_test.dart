@@ -47,6 +47,24 @@ Future<void> goTab(WidgetTester t, String name) async {
   await t.pumpAndSettle(const Duration(milliseconds: 500));
 }
 
+/// Opens the plan builder from the plus menu of the Workout tab.
+Future<void> newPlan(WidgetTester t) async {
+  await t.scrollUntilVisible(
+    find.byTooltip('Add'),
+    -200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tapOn(t, find.byTooltip('Add'));
+  await tapOn(t, find.text('New plan'));
+}
+
+/// Confirms finishing and closes the "Workout finished" screen, which opens
+/// when any set was logged.
+Future<void> finish(WidgetTester t) async {
+  await tapOn(t, find.byKey(const Key('finish-confirm')));
+  await tapOn(t, find.byKey(const Key('finished-done')));
+}
+
 /// Taps through the real app on a simulator or phone. It uses the real
 /// database, so run it on a simulator, not on the phone with your data.
 void main() {
@@ -62,8 +80,7 @@ void main() {
 
     // Workout tab: make a plan.
     await goTab(t, 'Workout');
-    await t.scrollUntilVisible(find.text('New plan'), 200);
-    await tap(find.text('New plan'));
+    await newPlan(t);
     await t.enterText(find.byKey(const Key('planName')), plan);
     await tap(find.text('Barbell bench press'));
     await tap(find.text('Save plan'));
@@ -81,7 +98,7 @@ void main() {
 
     // Last exercise: the button says Finish.
     await tap(find.text('Finish'));
-    await tap(find.byKey(const Key('finish-confirm')));
+    await finish(t);
 
     // Progress: every range chip.
     await goTab(t, 'Progress');
@@ -139,8 +156,7 @@ void main() {
 
     // Make a plan of two exercises.
     await goTab(t, 'Workout');
-    await t.scrollUntilVisible(find.text('New plan'), 200);
-    await tap(find.text('New plan'));
+    await newPlan(t);
     await t.enterText(find.byKey(const Key('planName')), plan);
     await tap(find.text('Barbell bench press'));
     await t.dragUntilVisible(
@@ -191,7 +207,7 @@ void main() {
     expect(find.text('Exercise 2 of 2'), findsOneWidget);
     await tap(find.text('Log set 1'));
     await tapAtEnd(find.text('Finish'));
-    await tap(find.byKey(const Key('finish-confirm')));
+    await finish(t);
 
     // History: delete the session.
     await goTab(t, 'History');
@@ -242,8 +258,7 @@ void main() {
 
     // A plan with the bench press and an exercise of our own.
     await goTab(t, 'Workout');
-    await t.scrollUntilVisible(find.text('New plan'), 200);
-    await tap(find.text('New plan'));
+    await newPlan(t);
     await t.enterText(find.byKey(const Key('planName')), plan);
     await tap(find.text('Barbell bench press'));
     await t.scrollUntilVisible(
@@ -295,7 +310,7 @@ void main() {
     await tap(find.text('Log set 1'));
     await tap(find.text('Next: Barbell bench press'));
     await tap(find.text('Finish'));
-    await tap(find.byKey(const Key('finish-confirm')));
+    await finish(t);
 
     // Clean up: the session, the plan, then our exercise.
     await goTab(t, 'History');
@@ -306,8 +321,7 @@ void main() {
     await tap(find.byTooltip('Options for $plan'));
     await tap(find.text('Delete').last);
     await tap(find.text('Delete plan'));
-    await t.scrollUntilVisible(find.text('New plan'), 200);
-    await tap(find.text('New plan'));
+    await newPlan(t);
     await scrollClear(find.byTooltip('Delete $own'));
     await tap(find.byTooltip('Delete $own'));
     await tap(find.byKey(const Key('delete-own-confirm')));
@@ -329,8 +343,7 @@ void main() {
     // Make something to find again: a plan.
     final plan = 'Backup ${DateTime.now().millisecondsSinceEpoch % 100000}';
     await goTab(t, 'Workout');
-    await t.scrollUntilVisible(find.text('New plan'), 200);
-    await tap(find.text('New plan'));
+    await newPlan(t);
     await t.enterText(find.byKey(const Key('planName')), plan);
     await tap(find.text('Barbell bench press'));
     await tap(find.text('Save plan'));
@@ -380,8 +393,7 @@ void main() {
 
     final plan = 'Resume ${DateTime.now().millisecondsSinceEpoch % 100000}';
     await goTab(t, 'Workout');
-    await t.scrollUntilVisible(find.text('New plan'), 200);
-    await tap(find.text('New plan'));
+    await newPlan(t);
     await t.enterText(find.byKey(const Key('planName')), plan);
     await tap(find.text('Barbell bench press'));
     await tap(find.text('Pull-ups'));
@@ -395,7 +407,7 @@ void main() {
     await tap(find.byKey(const Key('keep-going')));
     expect(find.text('Log set 2'), findsOneWidget);
     await tap(find.byTooltip('Back'));
-    await tap(find.byKey(const Key('finish-confirm')));
+    await finish(t);
 
     // Today offers to carry on; the set is still there.
     await goTab(t, 'Today');
@@ -405,7 +417,7 @@ void main() {
     expect(find.text('Log set 2'), findsOneWidget);
     await tap(find.text('Log set 2'));
     await tap(find.byTooltip('Back'));
-    await tap(find.byKey(const Key('finish-confirm')));
+    await finish(t);
 
     // One session, two sets.
     await goTab(t, 'Today');
