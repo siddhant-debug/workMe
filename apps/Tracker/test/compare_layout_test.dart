@@ -129,6 +129,28 @@ void main() {
     expect(y('only-newer'), lessThan(y('compare-pick')));
   });
 
+  testWidgets('each exercise shows both sessions in dated columns', (t) async {
+    await pump(
+      t,
+      session(21, [(1, 'Bench')], kg: 100, reps: 10),
+      session(24, [(1, 'Bench')], kg: 105, reps: 10),
+    );
+    Finder inCard(String text) => find.descendant(
+      of: find.byKey(const Key('compare-exercise-1')),
+      matching: find.text(text),
+    );
+    expect(inCard('Mon 21 Dec'), findsOneWidget);
+    expect(inCard('Thu 24 Dec'), findsOneWidget);
+    expect(inCard('100 × 10'), findsNWidgets(7));
+    expect(inCard('105 × 10'), findsNWidgets(7));
+    // The badge and the seven sets.
+    expect(inCard('+5 kg'), findsNWidgets(8));
+    expect(
+      t.getTopLeft(inCard('100 × 10').first).dx,
+      lessThan(t.getTopLeft(inCard('105 × 10').first).dx),
+    );
+  });
+
   for (final (size, text) in [
     for (final s in phones)
       for (final x in textScales) (s, x),
@@ -152,15 +174,15 @@ void main() {
         200,
         scrollable: list,
       );
-      // Set lines stay on one line at the normal text size.
+      // A set's numbers stay on one line at the normal text size.
       if (text == 1.0) {
         final lines = find.descendant(
           of: find.byType(FittedBox),
-          matching: find.text('102.5 × 12 → 100 × 10'),
+          matching: find.text('102.5 × 12'),
         );
         expect(lines, findsWidgets);
         for (var i = 0; i < lines.evaluate().length; i++) {
-          expect(t.getSize(lines.at(i)).height, lessThan(24));
+          expect(t.getSize(lines.at(i)).height, lessThan(32));
         }
       }
       final pick = find.byKey(const Key('pick-older'));

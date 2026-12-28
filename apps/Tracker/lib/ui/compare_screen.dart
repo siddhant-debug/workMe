@@ -164,75 +164,115 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget build(BuildContext context) {
     final older = _older;
     final newer = _newer;
-    return Scaffold(
-      body: PanelPage(
-        bottomInset: 40,
-        top: const Row(
-          children: [
-            RoundBackButton(key: Key('compare-back')),
-            SizedBox(width: 12),
-            Expanded(child: Display('Compare', 34)),
-          ],
-        ),
-        hero: _hero(),
-        sheet: [
-          if (_c.same.isNotEmpty) const SectionHead('Same exercises'),
-          for (final e in _c.same)
-            _Block(
-              key: Key('compare-exercise-${e.newer.id}'),
-              title: e.newer.name,
-              children: [_ExerciseLines(e)],
-            ),
-          if (_c.onlyOlder.isNotEmpty)
-            _OnlyBlock(
-              key: const Key('only-older'),
-              date: _olderDate,
-              exercises: _c.onlyOlder,
-            ),
-          if (_c.onlyNewer.isNotEmpty)
-            _OnlyBlock(
-              key: const Key('only-newer'),
-              date: _newerDate,
-              exercises: _c.onlyNewer,
-            ),
-          Column(
-            key: const Key('compare-pick'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    // This screen uses the iPhone's own font.
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontFamily: 'CupertinoSystemText'),
+      ),
+      child: Scaffold(
+        body: PanelPage(
+          bottomInset: 40,
+          gloss: true,
+          top: const Row(
             children: [
-              const SectionHead('Exercise vs exercise'),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _PickButton(
-                      key: const Key('pick-older'),
-                      date: _olderDate,
-                      chosen: older,
-                      onTap: () => _pick(older: true),
-                    ),
-                  ),
-                  const _Arrow(),
-                  Expanded(
-                    child: _PickButton(
-                      key: const Key('pick-newer'),
-                      date: _newerDate,
-                      chosen: newer,
-                      onTap: () => _pick(older: false),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (older == null || newer == null)
-                const _Note('Pick one exercise from each workout.')
-              else
-                _ExerciseLines(compareExercises(older, newer)),
+              RoundBackButton(key: Key('compare-back')),
+              SizedBox(width: 12),
+              Expanded(child: Display('Compare', 34)),
             ],
           ),
-        ],
+          hero: _hero(),
+          sheet: [
+            // One card for all the exercises.
+            FullBleed(
+              color: Tokens.control,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _divided([
+                  for (final (i, e) in _c.same.indexed)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (i == 0) const SectionHead('Same exercises'),
+                        _ExerciseBlock(
+                          e,
+                          key: Key('compare-exercise-${e.newer.id}'),
+                          olderDate: _olderDate,
+                          newerDate: _newerDate,
+                        ),
+                      ],
+                    ),
+                  if (_c.onlyOlder.isNotEmpty)
+                    _OnlyBlock(
+                      key: const Key('only-older'),
+                      date: _olderDate,
+                      exercises: _c.onlyOlder,
+                    ),
+                  if (_c.onlyNewer.isNotEmpty)
+                    _OnlyBlock(
+                      key: const Key('only-newer'),
+                      date: _newerDate,
+                      exercises: _c.onlyNewer,
+                    ),
+                  Column(
+                    key: const Key('compare-pick'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SectionHead('Exercise vs exercise'),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _PickButton(
+                              key: const Key('pick-older'),
+                              date: _olderDate,
+                              chosen: older,
+                              onTap: () => _pick(older: true),
+                            ),
+                          ),
+                          const _Arrow(),
+                          Expanded(
+                            child: _PickButton(
+                              key: const Key('pick-newer'),
+                              date: _newerDate,
+                              chosen: newer,
+                              onTap: () => _pick(older: false),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (older == null || newer == null)
+                        const _Note('Pick one exercise from each workout.')
+                      else
+                        _ExerciseLines(
+                          compareExercises(older, newer),
+                          olderDate: _olderDate,
+                          newerDate: _newerDate,
+                        ),
+                    ],
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  /// [sections] with a line between each two.
+  List<Widget> _divided(List<Widget> sections) => [
+    for (final (i, section) in sections.indexed) ...[
+      if (i > 0)
+        Divider(
+          height: 40,
+          thickness: 2,
+          color: Tokens.muted.withValues(alpha: 0.3),
+        ),
+      section,
+    ],
+  ];
 }
 
 Color _colorOf(Direction d) => switch (d) {
@@ -344,9 +384,192 @@ class _SessionBar extends StatelessWidget {
   );
 }
 
+/// One exercise of both sessions: its name, how the best set changed, the sets
+/// under their dates, and the total.
+class _ExerciseBlock extends StatelessWidget {
+  const _ExerciseBlock(
+    this.comparison, {
+    super.key,
+    required this.olderDate,
+    required this.newerDate,
+  });
+
+  final ExerciseComparison comparison;
+  final String olderDate;
+  final String newerDate;
+
+  CompareRow? _row(String label) =>
+      comparison.rows.where((r) => r.label == label).firstOrNull;
+
+  @override
+  Widget build(BuildContext context) {
+    final best = _row('Best set');
+    // Without weights there is no volume, so the reps are the total.
+    final total = _row('Volume') ?? _row('Reps');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // A long name or large text moves the badge below.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 6,
+          children: [
+            Text(
+              comparison.newer.name,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            if (best != null) _Badge(best.change),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _SetTable(comparison.sets, olderDate: olderDate, newerDate: newerDate),
+        if (total != null) _Line.row(total),
+      ],
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.change);
+
+  final Change change;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = _colorOf(change.direction);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: colour.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        change.text,
+        style: TextStyle(color: colour, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// The sets in columns: number, older, newer, change. Large text puts the
+/// change under the numbers instead.
+class _SetTable extends StatelessWidget {
+  const _SetTable(
+    this.sets, {
+    required this.olderDate,
+    required this.newerDate,
+  });
+
+  final List<SetPair> sets;
+  final String olderDate;
+  final String newerDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final columns = scaler.scale(10) <= 12;
+    final number = scaler.scale(30);
+    final small = TextStyle(fontSize: 13, color: Tokens.muted);
+    final before = TextStyle(
+      fontSize: 19,
+      fontWeight: FontWeight.w500,
+      color: Tokens.muted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    const after = TextStyle(
+      fontSize: 21,
+      fontWeight: FontWeight.w700,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    Widget fit(Widget child, [Alignment at = Alignment.centerLeft]) =>
+        FittedBox(fit: BoxFit.scaleDown, alignment: at, child: child);
+    Widget changeOf(SetPair p) => Text(
+      p.change.text,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: _colorOf(p.change.direction),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            SizedBox(width: number, child: Text('Set', style: small)),
+            Expanded(child: Text(olderDate, style: small)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(newerDate, style: small)),
+            if (columns) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Change',
+                  style: small,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (final p in sets)
+          MergeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: Tokens.muted.withValues(alpha: 0.2),
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: number,
+                        child: Text(
+                          '${p.number}',
+                          semanticsLabel: 'Set ${p.number}',
+                          style: small,
+                        ),
+                      ),
+                      Expanded(
+                        child: fit(Text(p.before ?? noChange, style: before)),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: fit(Text(p.after ?? noChange, style: after)),
+                      ),
+                      if (columns) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: fit(changeOf(p), Alignment.centerRight),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (!columns) changeOf(p),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// An exercise name over its lines.
 class _Block extends StatelessWidget {
-  const _Block({super.key, required this.title, required this.children});
+  const _Block({required this.title, required this.children});
 
   final String title;
   final List<Widget> children;
@@ -425,75 +648,17 @@ class _Line extends StatelessWidget {
   );
 }
 
-/// The sets with one number: "1   12.5 × 10 → 15 × 10   +2.5 kg". One line at
-/// the normal text size; larger text wraps.
-class _SetLine extends StatelessWidget {
-  const _SetLine(this.pair);
-
-  final SetPair pair;
-
-  @override
-  Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final oneLine = scaler.scale(10) <= 10;
-    Widget fit(Widget child, Alignment alignment) => oneLine
-        ? FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child)
-        : child;
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: Tokens.line, width: 1.5)),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              SizedBox(
-                width: scaler.scale(22),
-                child: Text(
-                  '${pair.number}',
-                  semanticsLabel: 'Set ${pair.number}',
-                  style: TextStyle(color: Tokens.muted),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: fit(
-                  Text(
-                    '${pair.before ?? noChange} → ${pair.after ?? noChange}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  Alignment.centerLeft,
-                ),
-              ),
-              const SizedBox(width: 8),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth * 0.4,
-                ),
-                child: fit(
-                  Text(
-                    pair.change.text,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: _colorOf(pair.change.direction),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Alignment.centerRight,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// Any two picked exercises: the totals, then the sets.
 class _ExerciseLines extends StatelessWidget {
-  const _ExerciseLines(this.comparison);
+  const _ExerciseLines(
+    this.comparison, {
+    required this.olderDate,
+    required this.newerDate,
+  });
+
   final ExerciseComparison comparison;
+  final String olderDate;
+  final String newerDate;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -503,7 +668,7 @@ class _ExerciseLines extends StatelessWidget {
         const _Note("Different exercises: weights aren't directly comparable."),
       for (final r in comparison.rows) _Line.row(r),
       const SizedBox(height: 10),
-      for (final p in comparison.sets) _SetLine(p),
+      _SetTable(comparison.sets, olderDate: olderDate, newerDate: newerDate),
     ],
   );
 }
