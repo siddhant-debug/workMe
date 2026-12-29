@@ -153,10 +153,6 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   int? _planId; // null = All
   String _range = '3M';
 
-  /// Every lift up shows, not only the first [_shownLifts].
-  bool _allLifts = false;
-  static const _shownLifts = 3;
-
   void _open(Exercise e) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -363,31 +359,18 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           textKey: const Key('lifts-up'),
         ),
         if (ups.isNotEmpty) const SizedBox(height: 10),
-        for (final up in _allLifts ? ups : ups.take(_shownLifts))
-          _HeroLift(
-            key: Key('hero-lift-${up.id}'),
-            exercise: exercises[up.id]!,
-            up: up,
-          ),
-        if (ups.length > _shownLifts)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const Key('more-lifts'),
-              onPressed: () => setState(() => _allLifts = !_allLifts),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(44, 44),
-              ),
-              icon: Icon(_allLifts ? Icons.expand_less : Icons.expand_more),
-              label: Text(
-                _allLifts
-                    ? 'Show less'
-                    : ups.length == _shownLifts + 1
-                    ? '1 more lift'
-                    : '${ups.length - _shownLifts} more lifts',
-              ),
-            ),
+        if (ups.isNotEmpty)
+          _LiftList(
+            // Another tab or range starts at the top again.
+            key: ValueKey((plan, _range)),
+            rows: [
+              for (final up in ups)
+                _HeroLift(
+                  key: Key('hero-lift-${up.id}'),
+                  exercise: exercises[up.id]!,
+                  up: up,
+                ),
+            ],
           ),
       ],
     );
@@ -450,6 +433,57 @@ String _changeText(List<ExerciseSession> sessions) {
   final last = bestSet(sessions.last.sets)!;
   final kg = roundKg(last.weightKg - first.weightKg);
   return kg != 0 ? fmtChange(kg: kg) : fmtChange(reps: last.reps - first.reps);
+}
+
+/// The lifts in the card. More than [_shown] scroll inside it, so the card
+/// keeps its height however many went up.
+class _LiftList extends StatefulWidget {
+  const _LiftList({super.key, required this.rows});
+
+  final List<Widget> rows;
+
+  @override
+  State<_LiftList> createState() => _LiftListState();
+}
+
+class _LiftListState extends State<_LiftList> {
+  static const _shown = 3;
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: widget.rows,
+    );
+    if (widget.rows.length <= _shown) return rows;
+    // A row is two lines of text and its padding. Half of the next one shows,
+    // so it reads as a list to scroll.
+    final row = 20 + MediaQuery.textScalerOf(context).scale(44);
+    return ConstrainedBox(
+      key: const Key('lifts-scroll'),
+      constraints: BoxConstraints(maxHeight: row * (_shown + 0.5)),
+      child: RawScrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        thumbColor: Tokens.heroAccent,
+        thickness: 3,
+        radius: const Radius.circular(2),
+        child: SingleChildScrollView(
+          controller: _controller,
+          // Keeps the figures clear of the scrollbar.
+          padding: const EdgeInsets.only(right: 10),
+          child: rows,
+        ),
+      ),
+    );
+  }
 }
 
 /// One lift that went up: its name and sets, and how much on the right.

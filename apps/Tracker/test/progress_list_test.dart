@@ -119,18 +119,41 @@ void main() {
       expect(find.text(caption), findsOneWidget, reason: range);
       expect(heroCount(t), count, reason: range);
     }
-    // All five count; three show until the rest are asked for.
+    // All five are in the card, in a list of their own.
     Finder lifts() =>
         find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-'));
-    expect(lifts(), findsNWidgets(3));
-    expect(find.text('2 more lifts'), findsOneWidget);
-    await choose(t, find.byKey(const Key('more-lifts')));
     expect(lifts(), findsNWidgets(5));
-    await choose(t, find.text('Show less'));
-    expect(lifts(), findsNWidgets(3));
+    expect(find.byKey(const Key('lifts-scroll')), findsOneWidget);
   });
 
-  testWidgets('three lifts up need no button', (t) async {
+  testWidgets('many lifts up scroll inside the card', (t) async {
+    final ids = [for (final e in (await db.catalogue()).take(12)) e.id];
+    await t.runAsync(() async {
+      for (final (i, id) in ids.indexed) {
+        await ago(8, id, 40, 8);
+        await ago(1, id, 41.0 + i, 8);
+      }
+    });
+    await pump(t, size: const Size(390, 844));
+    final box = find.byKey(const Key('lifts-scroll'));
+    // Three rows and part of the next, however many there are.
+    expect(t.getSize(box).height, lessThan(260));
+    // The smallest gain is last in the list, out of sight.
+    final last = find.byKey(Key('hero-lift-${ids.first}'));
+    expect(t.getTopLeft(last).dy, greaterThan(t.getBottomLeft(box).dy));
+    final top = t.getTopLeft(box).dy;
+    await t.drag(box, const Offset(0, -2000));
+    await t.pumpAndSettle();
+    expect(
+      t.getBottomLeft(last).dy,
+      lessThanOrEqualTo(t.getBottomLeft(box).dy + 0.5),
+    );
+    // The page itself stayed where it was.
+    expect(t.getTopLeft(box).dy, top);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('three lifts up need no list of their own', (t) async {
     final ids = [for (final e in (await db.catalogue()).take(3)) e.id];
     await t.runAsync(() async {
       for (final id in ids) {
@@ -139,7 +162,7 @@ void main() {
       }
     });
     await pump(t);
-    expect(find.byKey(const Key('more-lifts')), findsNothing);
+    expect(find.byKey(const Key('lifts-scroll')), findsNothing);
     expect(
       find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-')),
       findsNWidgets(3),
