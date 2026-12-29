@@ -90,23 +90,25 @@ void main() {
       await session(DateTime(2026, 12, 10, 9), [10]);
     });
     await pumpToday(t);
-    expect(find.text('2 of 5'), findsOneWidget);
-    expect(find.text('workouts this week'), findsOneWidget);
+    expect(find.text('of 5'), findsOneWidget);
+    expect(find.text('workouts\nthis week'), findsOneWidget);
+    expect(find.bySemanticsLabel('2 of 5 workouts this week'), findsOneWidget);
   });
 
   testWidgets('shows this week\'s volume and the 8+ rep share', (t) async {
     // 40 kg x (10 + 9 + 6 + 8) = 1,320 kg; 3 of 4 sets have 8+ reps.
     await t.runAsync(() => session(DateTime(2026, 12, 14, 9), [10, 9, 6, 8]));
     await pumpToday(t);
-    expect(
-      find.text('1,320 kg moved, 75% of sets reached 8 reps'),
-      findsOneWidget,
-    );
+    expect(find.text('1,320'), findsOneWidget);
+    expect(find.text('kg moved'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    expect(find.text('sets reached 8 reps'), findsOneWidget);
   });
 
   testWidgets('no sets yet shows zero volume and no share', (t) async {
     await pumpToday(t);
-    expect(find.text('0 of 5'), findsOneWidget);
+    expect(find.text('of 5'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 of 5 workouts this week'), findsOneWidget);
     expect(find.textContaining('kg moved'), findsNothing);
     expect(find.text('No sets logged this week'), findsOneWidget);
   });

@@ -7,6 +7,8 @@ import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/history_view.dart';
 
+import 'support/app_font.dart';
+
 void main() {
   late AppDatabase db;
   late Map<String, Exercise> byName;
@@ -177,11 +179,32 @@ void main() {
     expect(key('compare-latest'), findsNothing); // only one pull session
     await t.tap(key('plan-tab-1'));
     await t.pumpAndSettle();
-    expect(find.text('Last 2 Push Day'), findsOneWidget);
+    expect(inside('compare-latest', 'Last 2'), findsOneWidget);
     await tap(t, 'compare-latest');
     expect(inside('compare-older', 'Mon 21 Dec'), findsOneWidget);
     expect(inside('compare-newer', 'Thu 24 Dec'), findsOneWidget);
     expect(find.text('Incline dumbbell press'), findsOneWidget);
+  });
+
+  testWidgets('a long plan name keeps the pick bar on one line', (t) async {
+    await t.runAsync(() async {
+      await loadAppFont();
+      for (final day in [21, 24]) {
+        await session(DateTime(2026, 12, day, 12), 'Legs and triceps', {
+          'Face pull': [(20, 12)],
+        });
+      }
+      await session(DateTime(2026, 12, 22, 12), 'Pull day', {
+        'Smith machine row': [(60, 10)],
+      });
+    });
+    await pumpHistory(t, size: const Size(390, 844));
+    await tap(t, 'compare-start');
+    await t.tap(key('plan-tab-1'));
+    await t.pumpAndSettle();
+    final title = t.getCenter(find.text('Pick two sessions')).dy;
+    expect(t.getCenter(key('compare-latest')).dy, closeTo(title, 1));
+    expect(t.getCenter(key('compare-cancel')).dy, closeTo(title, 1));
   });
 
   testWidgets('the older is on the left whichever is tapped first', (t) async {

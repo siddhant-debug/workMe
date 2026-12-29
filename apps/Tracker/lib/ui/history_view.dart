@@ -224,7 +224,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 count: picked.length,
                 latestLabel: tab == null || latest.length < 2
                     ? null
-                    : 'Last 2 ${tab.name}',
+                    // No plan name: the chosen tab says it, and a long one
+                    // would push the buttons onto their own line.
+                    : 'Last 2',
                 onLatest: () => _compare(latest[0], latest[1]),
                 onCancel: () => setState(() => _picked = null),
               ),

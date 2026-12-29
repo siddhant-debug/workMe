@@ -46,11 +46,8 @@ const _months = [
   'December',
 ];
 
-TextStyle get _muted => TextStyle(
-  fontSize: 14,
-  fontWeight: FontWeight.w500,
-  color: Tokens.muted,
-);
+TextStyle get _muted =>
+    TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tokens.muted);
 
 class TodayView extends ConsumerStatefulWidget {
   const TodayView({super.key, required this.onStart});
@@ -107,9 +104,9 @@ class _TodayViewState extends ConsumerState<TodayView> {
   }
 
   Future<void> _buildFirstPlan(BuildContext context, WidgetRef ref) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PlanBuilderScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const PlanBuilderScreen()));
     ref
       ..invalidate(plansProvider)
       ..invalidate(splitsProvider)
@@ -178,8 +175,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
     final rows = plan?.rows ?? const <TodayRow>[];
 
     final shownSession = picked == null ? session : null;
-    final rest =
-        picked == null && session == null && (split?.rest ?? false);
+    final rest = picked == null && session == null && (split?.rest ?? false);
     final when = split == null || (session != null && trained == null)
         ? null
         : switch (session != null ? back : _daysAhead(ids, split.current)) {
@@ -196,8 +192,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
         '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}';
 
     return PanelPage(
-      top: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      top: PageColumn(
         children: [
           Row(
             children: [
@@ -205,6 +200,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                 child: Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   spacing: 12,
+                  runSpacing: 2,
                   children: [
                     Text(date, style: _topStyle),
                     Text(
@@ -212,7 +208,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                           ? '$weeklySessionGoal this week starts a streak'
                           : '${s.streak} week streak, '
                                 '${s.streakDays} days trained',
-                      style: _topStyle,
+                      style: _topStyle.copyWith(color: Tokens.muted),
                     ),
                   ],
                 ),
@@ -221,40 +217,73 @@ class _TodayViewState extends ConsumerState<TodayView> {
               _settingsButton(context, ref),
             ],
           ),
-          const SizedBox(height: 8),
-          rest
-              ? const Display(
+          const SizedBox(height: 22),
+          // The count on the left, the week's figures on the right. They drop
+          // below it when there is no room, as with large text or a rest day.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 16,
+            children: [
+              if (rest)
+                const Display(
                   'Nothing to beat today',
                   36,
                   textKey: Key('week-headline'),
                 )
-              : Display(count, 64, textKey: const Key('week-headline')),
-          if (!rest)
-            const Text(
-              'workouts this week',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-          const SizedBox(height: 4),
-          Text(
-            s.shareAtLeast8 == null
-                ? 'No sets logged this week'
-                : '${fmtThousands(s.volume)} kg moved, '
-                      '${(s.shareAtLeast8! * 100).round()}% of sets reached 8 reps',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (var i = 0; i < 7; i++)
-                _Day(
-                  letter: _letters[i],
-                  trained: s.daysTrained.contains(i + 1),
-                  isToday: now.weekday == i + 1,
-                  rest: now.weekday == i + 1 && rest,
+              else
+                // The blocks show how many are done, so the words only give
+                // the goal. A screen reader gets the whole count.
+                Semantics(
+                  container: true,
+                  label: '$count workouts this week',
+                  excludeSemantics: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _WeekBlocks(sessions),
+                      const SizedBox(width: 14),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Display(
+                              // Past the goal the blocks are full, so the
+                              // number is written.
+                              sessions > weeklySessionGoal
+                                  ? '$sessions'
+                                  : 'of $weeklySessionGoal',
+                              40,
+                              textKey: const Key('week-headline'),
+                            ),
+                            Text(
+                              'workouts\nthis week',
+                              style: _topStyle.copyWith(color: Tokens.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (s.shareAtLeast8 == null)
+                const Text('No sets logged this week', style: _topStyle)
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Figure(fmtThousands(s.volume), 'kg moved'),
+                    const SizedBox(height: 10),
+                    _Figure(
+                      '${(s.shareAtLeast8! * 100).round()}%',
+                      'sets reached 8 reps',
+                    ),
+                  ],
                 ),
             ],
           ),
+          _Weeks(trained: s.trainedDays, now: now, rest: rest),
           _BackupNote(onTap: () => _openSettings(context, ref)),
         ],
       ),
@@ -385,8 +414,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
             'Beat last time',
             trailing: Text('kg × reps', style: _muted),
           ),
-          for (final (i, r) in rows.indexed)
-            _TargetRow(row: r, first: i == 0),
+          for (final (i, r) in rows.indexed) _TargetRow(row: r, first: i == 0),
         ],
       ],
     );
@@ -579,9 +607,7 @@ class _BackupNote extends ConsumerWidget {
             children: [
               const Icon(Icons.cloud_off_outlined, size: 18),
               const SizedBox(width: 10),
-              Expanded(
-                child: Text(text, style: const TextStyle(fontSize: 14)),
-              ),
+              Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
               const Icon(Icons.chevron_right, size: 18),
             ],
           ),
@@ -591,15 +617,206 @@ class _BackupNote extends ConsumerWidget {
   }
 }
 
+/// The weekly goal as a stack of numbered blocks, 1 at the bottom, filled for
+/// each workout done.
+class _WeekBlocks extends StatelessWidget {
+  const _WeekBlocks(this.done);
+
+  final int done;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    // Each block sits forward or back of the one under it, like Jenga.
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (var n = weeklySessionGoal; n >= 1; n--)
+        Container(
+          key: Key('week-block-$n'),
+          width: 44,
+          height: 20,
+          margin: EdgeInsets.only(
+            top: n == weeklySessionGoal ? 0 : 3,
+            left: n.isEven ? 12 : 0,
+            right: n.isEven ? 0 : 12,
+          ),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: n <= done ? Tokens.accent : Tokens.control,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          // The block has a fixed size, so large text shrinks to fit.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$n',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: n <= done ? Tokens.bg : Tokens.muted,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// A number of the week, with what it counts under it.
+class _Figure extends StatelessWidget {
+  const _Figure(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Tokens.muted,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+const _dayStyle = TextStyle(fontSize: 11, fontWeight: FontWeight.w600);
+
+/// The week's seven days. A swipe to the right goes back a week, as far as
+/// the week of the first workout.
+class _Weeks extends StatefulWidget implements SpansPage {
+  const _Weeks({required this.trained, required this.now, required this.rest});
+
+  final Set<DateTime> trained;
+  final DateTime now;
+
+  /// Today is a rest day of the split.
+  final bool rest;
+
+  @override
+  State<_Weeks> createState() => _WeeksState();
+}
+
+class _WeeksState extends State<_Weeks> {
+  final _pages = PageController();
+
+  /// Weeks before this one.
+  int _back = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  /// The [i]th day of the week [back] weeks ago, Monday first.
+  DateTime _day(int back, int i) {
+    final monday = weekStart(widget.now);
+    return DateTime(monday.year, monday.month, monday.day - 7 * back + i);
+  }
+
+  /// "7 – 13 Dec", or "30 Nov – 6 Dec".
+  String _dates(int back) {
+    final a = _day(back, 0);
+    final b = _day(back, 6);
+    final from = a.month == b.month
+        ? '${a.day}'
+        : '${a.day} ${months[a.month - 1]}';
+    return '$from – ${b.day} ${months[b.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
+    var first = today;
+    for (final d in widget.trained) {
+      if (d.isBefore(first)) first = d;
+    }
+    // Counted in UTC, so a clock change does not lose a week.
+    DateTime utc(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+    final weeks =
+        utc(weekStart(today)).difference(utc(weekStart(first))).inDays ~/ 7 + 1;
+    final letter = TextPainter(
+      text: TextSpan(
+        text: 'M',
+        style: DefaultTextStyle.of(context).style.merge(_dayStyle),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final height = letter.height + 6 + 34;
+    letter.dispose();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Always as tall, so nothing moves when a past week gets its dates.
+        SizedBox(
+          height: 24,
+          child: _back == 0
+              ? null
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _dates(_back),
+                    style: _dayStyle.copyWith(color: Tokens.muted),
+                  ),
+                ),
+        ),
+        SizedBox(
+          height: height,
+          child: PageView.builder(
+            key: const Key('week-row'),
+            controller: _pages,
+            reverse: true,
+            itemCount: weeks,
+            onPageChanged: (i) => setState(() => _back = i),
+            itemBuilder: (context, back) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    _Day(
+                      letter: _letters[i],
+                      date: _day(back, i),
+                      trained: widget.trained.contains(_day(back, i)),
+                      isToday: _day(back, i) == today,
+                      rest: _day(back, i) == today && widget.rest,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Day extends StatelessWidget {
   const _Day({
     required this.letter,
+    required this.date,
     required this.trained,
     required this.isToday,
     required this.rest,
   });
 
   final String letter;
+  final DateTime date;
   final bool trained;
   final bool isToday;
 
@@ -612,9 +829,7 @@ class _Day extends StatelessWidget {
       children: [
         Text(
           letter,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+          style: _dayStyle.copyWith(
             color: isToday ? Tokens.text : Tokens.muted,
           ),
         ),
@@ -628,7 +843,12 @@ class _Day extends StatelessWidget {
             border: isToday ? Border.all(color: Tokens.text, width: 2) : null,
           ),
           child: trained
-              ? Icon(Icons.check, size: 20, color: Tokens.accent)
+              ? Icon(
+                  Icons.check,
+                  key: Key('day-done-${date.month}-${date.day}'),
+                  size: 20,
+                  color: Tokens.accent,
+                )
               : rest
               ? Icon(
                   Icons.bedtime_outlined,
@@ -637,9 +857,7 @@ class _Day extends StatelessWidget {
                   color: Tokens.muted,
                 )
               : isToday
-              ? Center(
-                  child: Icon(Icons.circle, size: 8, color: Tokens.text),
-                )
+              ? Center(child: Icon(Icons.circle, size: 8, color: Tokens.text))
               : null,
         ),
       ],

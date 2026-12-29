@@ -72,8 +72,8 @@ void main() {
       t.widget<Text>(find.byKey(Key(key))).data!;
 
   for (final (sessions, headline) in [
-    (4, '4 of 5'),
-    (5, '5 for 5'),
+    (4, 'of 5'),
+    (5, 'of 5'),
     (6, '6'),
   ]) {
     testWidgets('$sessions sessions this week reads "$headline"', (t) async {
@@ -85,16 +85,65 @@ void main() {
       });
       await pump(t);
       expect(textOf(t, 'week-headline'), headline);
-      final words = find.text('workouts this week');
+      final words = find.text('workouts\nthis week');
       expect(words, findsOneWidget);
       double top(Finder f) => t.getTopLeft(f).dy;
       expect(
         top(words),
         greaterThan(top(find.byKey(const Key('week-headline')))),
       );
-      expect(top(words), lessThan(top(find.textContaining('kg moved'))));
+      // The week's figures are beside the count, not below the words.
+      expect(
+        t.getRect(find.textContaining('kg moved')).left,
+        greaterThan(t.getRect(words).right),
+      );
     });
   }
+
+  for (final (sessions, filled) in [(2, 2), (6, 5)]) {
+    testWidgets('$sessions sessions fill $filled blocks, 1 at the bottom', (
+      t,
+    ) async {
+      await t.runAsync(() async {
+        final push = await plan('Push');
+        for (var i = 0; i < sessions; i++) {
+          await session(push, DateTime(2026, 12, 14 + i % 5, 8 + i));
+        }
+      });
+      await pump(t);
+      Color? fill(int n) {
+        final box = t.widget<Container>(find.byKey(Key('week-block-$n')));
+        return (box.decoration! as BoxDecoration).color;
+      }
+
+      for (var n = 1; n <= 5; n++) {
+        expect(fill(n), n <= filled ? Tokens.accent : Tokens.control);
+      }
+      expect(find.byKey(const Key('week-block-6')), findsNothing);
+      double top(int n) => t.getTopLeft(find.byKey(Key('week-block-$n'))).dy;
+      for (var n = 2; n <= 5; n++) {
+        expect(top(n), lessThan(top(n - 1)));
+      }
+    });
+  }
+
+  testWidgets('the week\'s figures sit to the right of the count', (t) async {
+    await t.runAsync(() async {
+      final push = await plan('Push');
+      await session(push, DateTime(2026, 12, 14, 9));
+    });
+    await pump(t);
+    final count = t.getRect(find.byKey(const Key('week-headline')));
+    final words = t.getRect(find.text('workouts\nthis week'));
+    final stackBottom = t.getRect(find.byKey(const Key('week-block-1'))).bottom;
+    for (final label in ['kg moved', 'sets reached 8 reps']) {
+      final figure = t.getRect(find.text(label));
+      expect(figure.left, greaterThan(words.right), reason: label);
+      // Beside the blocks and the count, not on a line of their own.
+      expect(figure.bottom, greaterThan(count.top), reason: label);
+      expect(figure.top, lessThan(stackBottom), reason: label);
+    }
+  });
 
   testWidgets('a rest day past the goal still says "6 this week"', (t) async {
     await t.runAsync(() async {
@@ -253,7 +302,7 @@ void main() {
     });
     await pump(t);
     expect(textOf(t, 'today-title'), 'Upper');
-    expect(textOf(t, 'week-headline'), '1 of 5');
+    expect(textOf(t, 'week-headline'), 'of 5');
     expect(find.text('Next: Lower'), findsOneWidget);
     expect(find.text('In 2 days'), findsOneWidget);
     expect(find.byKey(const Key('rest-marker')), findsNothing);
@@ -355,12 +404,16 @@ void main() {
         });
         await pump(t, size: size, text: text);
         expect(t.takeException(), isNull);
-        expectInside(t, find.text('workouts this week'), size);
-        final moved = find.text(
-          '1,199,400 kg moved, 100% of sets reached 8 reps',
-        );
-        expect(moved, findsOneWidget);
-        expectInside(t, moved, size);
+        expectInside(t, find.text('workouts\nthis week'), size);
+        for (final words in [
+          '1,199,400',
+          'kg moved',
+          '100%',
+          'sets reached 8 reps',
+        ]) {
+          expect(find.text(words), findsOneWidget);
+          expectInside(t, find.text(words), size);
+        }
       });
     }
   }

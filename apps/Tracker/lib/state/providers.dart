@@ -86,7 +86,9 @@ class PrefsNotifier extends AsyncNotifier<AppPrefs> {
   Future<void> setRestTimer(bool on) async {
     final db = await ref.read(databaseProvider.future);
     await db.putSetting('restTimer', on ? 'on' : 'off');
-    state = AsyncData((state.value ?? const AppPrefs()).copyWith(restTimer: on));
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(restTimer: on),
+    );
   }
 
   Future<void> setBackupReminder(bool on) async {
@@ -251,7 +253,7 @@ typedef TodayStats = ({
   TodaySplit? split, // null when no split is active or it has no plan day
   List<TodayDay?> days, // the split's days, null for rest; else every plan
   TodaySession? session, // null when nothing was logged today
-  Set<int> daysTrained, // weekday numbers, Monday = 1
+  Set<DateTime> trainedDays, // every day with a workout, at midnight
   int sessionsThisWeek,
   double volume, // kg lifted this week
   double? shareAtLeast8, // null when no sets this week
@@ -320,8 +322,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
         fromSplit = plans.firstWhere((p) => p.id == days[at.upNext]);
         final names = {for (final p in plans) p.id: p.name};
         choices = [
-          for (final d in days)
-            d == null ? null : (planId: d, name: names[d]!),
+          for (final d in days) d == null ? null : (planId: d, name: names[d]!),
         ];
         split = (
           name: active.name,
@@ -363,7 +364,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     split: split,
     days: choices,
     session: session,
-    daysTrained: thisWeek.map((d) => d.weekday).toSet(),
+    trainedDays: {for (final d in dates) DateTime(d.year, d.month, d.day)},
     sessionsThisWeek: thisWeek.length,
     volume: volumeKg(sets),
     shareAtLeast8: sets.isEmpty ? null : shareOfSetsAtLeast8(sets),
@@ -439,7 +440,10 @@ final loggedExercisesProvider = FutureProvider.autoDispose<List<Exercise>>((
 typedef ExerciseSession = ({DateTime date, List<SetLog> sets});
 
 /// One logged exercise with all its sessions, oldest first.
-typedef ExerciseProgress = ({Exercise exercise, List<ExerciseSession> sessions});
+typedef ExerciseProgress = ({
+  Exercise exercise,
+  List<ExerciseSession> sessions,
+});
 
 /// Every exercise that has a logged set, most recently trained first, with
 /// its sessions. The Progress list is built from this.

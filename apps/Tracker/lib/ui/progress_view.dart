@@ -114,6 +114,10 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   int? _planId; // null = All
   String _range = '3M';
 
+  /// Every lift up shows, not only the first [_shownLifts].
+  bool _allLifts = false;
+  static const _shownLifts = 3;
+
   void _open(Exercise e) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -306,11 +310,31 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           textKey: const Key('lifts-up'),
         ),
         if (ups.isNotEmpty) const SizedBox(height: 10),
-        for (final up in ups)
+        for (final up in _allLifts ? ups : ups.take(_shownLifts))
           _HeroLift(
             key: Key('hero-lift-${up.id}'),
             exercise: exercises[up.id]!,
             up: up,
+          ),
+        if (ups.length > _shownLifts)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('more-lifts'),
+              onPressed: () => setState(() => _allLifts = !_allLifts),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+              ),
+              icon: Icon(_allLifts ? Icons.expand_less : Icons.expand_more),
+              label: Text(
+                _allLifts
+                    ? 'Show less'
+                    : ups.length == _shownLifts + 1
+                    ? '1 more lift'
+                    : '${ups.length - _shownLifts} more lifts',
+              ),
+            ),
           ),
       ],
     );

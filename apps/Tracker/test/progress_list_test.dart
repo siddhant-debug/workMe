@@ -119,10 +119,30 @@ void main() {
       expect(find.text(caption), findsOneWidget, reason: range);
       expect(heroCount(t), count, reason: range);
     }
-    // All five count and all five are listed.
+    // All five count; three show until the rest are asked for.
+    Finder lifts() =>
+        find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-'));
+    expect(lifts(), findsNWidgets(3));
+    expect(find.text('2 more lifts'), findsOneWidget);
+    await choose(t, find.byKey(const Key('more-lifts')));
+    expect(lifts(), findsNWidgets(5));
+    await choose(t, find.text('Show less'));
+    expect(lifts(), findsNWidgets(3));
+  });
+
+  testWidgets('three lifts up need no button', (t) async {
+    final ids = [for (final e in (await db.catalogue()).take(3)) e.id];
+    await t.runAsync(() async {
+      for (final id in ids) {
+        await ago(8, id, 40, 8);
+        await ago(1, id, 45, 8);
+      }
+    });
+    await pump(t);
+    expect(find.byKey(const Key('more-lifts')), findsNothing);
     expect(
       find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-')),
-      findsNWidgets(5),
+      findsNWidgets(3),
     );
   });
 
