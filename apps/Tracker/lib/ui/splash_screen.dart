@@ -18,7 +18,7 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _time = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: const Duration(milliseconds: 2400),
   );
 
   @override
@@ -33,11 +33,16 @@ class _SplashScreenState extends State<SplashScreen>
     super.dispose();
   }
 
-  /// [child], falling into place from [start] on (a share of the whole time).
+  /// [child], falling into place from [start] on (a share of the falling
+  /// time, which is the first 60%: the finished stack then stays a moment).
   Widget _drop(double start, Widget child) {
     final fall = CurvedAnimation(
       parent: _time,
-      curve: Interval(start, start + 0.35, curve: Curves.easeOutBack),
+      curve: Interval(
+        start * 0.6,
+        (start + 0.35) * 0.6,
+        curve: Curves.easeOutBack,
+      ),
     );
     return AnimatedBuilder(
       animation: fall,
