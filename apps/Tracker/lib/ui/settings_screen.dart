@@ -12,6 +12,7 @@ import '../logic/backup.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'privacy_screen.dart';
+import 'setup_screen.dart';
 import 'share_origin.dart';
 import 'widgets/display.dart';
 import 'widgets/hero_caption.dart';
@@ -235,6 +236,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              SheetRow(
+                'You and your training',
+                '',
+                key: const Key('settings-setup'),
+                captionWidget: const SizedBox.shrink(),
+                first: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SetupScreen(withPlan: false),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
               SectionHead(
                 'Your data',
                 trailing: SquareButton(

@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+// A test copy overrides these (FLUTTER_XCODE_APP_…) to sit beside the app.
+APP_DISPLAY_NAME=PlusOne
+APP_ID_SUFFIX=

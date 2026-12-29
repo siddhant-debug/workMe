@@ -5,9 +5,10 @@ const weeklySessionGoal = 5;
 double volumeKg(List<SetLog> sets) =>
     sets.fold(0.0, (sum, s) => sum + s.weightKg * s.reps);
 
-double shareOfSetsAtLeast8(List<SetLog> sets) {
+/// The share of [sets] with at least [reps] reps.
+double shareOfSetsAtLeast8(List<SetLog> sets, {int reps = minReps}) {
   if (sets.isEmpty) return 0;
-  return sets.where((s) => s.reps >= minReps).length / sets.length;
+  return sets.where((s) => s.reps >= reps).length / sets.length;
 }
 
 /// Heaviest weight, then the most reps at that weight.

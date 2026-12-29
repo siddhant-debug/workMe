@@ -13,7 +13,9 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'compare_screen.dart';
 import 'edit_session_screen.dart';
+import 'first_workout_button.dart';
 import 'widgets/display.dart';
+import 'widgets/empty_page.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/plan_tabs_row.dart';
@@ -203,6 +205,24 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         sheet: [_Empty('Could not load history: $e')],
       ),
       data: (all) {
+        if (all.isEmpty) {
+          return const EmptyPage(
+            key: Key('history-empty'),
+            top: Display('History', 44),
+            art: Column(
+              children: [
+                _GhostRow(170),
+                SizedBox(height: 10),
+                _GhostRow(130),
+                SizedBox(height: 10),
+                _GhostRow(150),
+              ],
+            ),
+            title: 'Nothing logged yet',
+            text: 'Finish a workout and it shows here, week by week.',
+            actions: [FirstWorkoutButton()],
+          );
+        }
         final tabs = ref.watch(planTabsProvider).value ?? const <PlanTab>[];
         // Null when All is chosen, or the chosen plan is gone.
         final tab = tabs.where((t) => t.planId == _planId).firstOrNull;
@@ -216,6 +236,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         final latest = tab == null
             ? const <WorkoutDetail>[]
             : shown.where(_hasSets).take(2).toList();
+        // A week with nothing in it gets one line, not a card of zeros.
+        final empty = !shown.any(
+          (w) => weekStart(w.workout.startedAt) == weekStart(now),
+        );
         // Above the list, so it stays in view while scrolling.
         final page = Column(
           children: [
@@ -239,14 +263,23 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   tabs: tabs,
                   selected: tab?.planId,
                 ),
-                hero: _hero(shown, now),
+                hero: empty ? null : _hero(shown, now),
                 sheet: [
-                  if (all.isEmpty)
-                    const _Empty('No sessions yet')
-                  else if (shown.isEmpty)
+                  if (shown.isEmpty)
                     const _Empty('No sessions here')
-                  else
+                  else ...[
+                    if (empty)
+                      Padding(
+                        key: const Key('week-none'),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Text(
+                          'No sessions this week',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Tokens.muted),
+                        ),
+                      ),
                     ..._weeks(shown, now),
+                  ],
                 ],
               ),
             ),
@@ -354,6 +387,44 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 }
 
 bool _hasSets(WorkoutDetail w) => canCompare(toCompareSession(w));
+
+/// The outline of a session that is not there yet.
+class _GhostRow extends StatelessWidget {
+  const _GhostRow(this.line);
+
+  /// How long the line that stands for its name is.
+  final double line;
+
+  @override
+  Widget build(BuildContext context) => Dashed(
+    height: 56,
+    radius: 16,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: Tokens.control,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: line,
+            height: 10,
+            decoration: BoxDecoration(
+              color: Tokens.control,
+              borderRadius: BorderRadius.circular(5),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
 /// What a week card holds: its name, sessions and kg moved, then a bar of the
 /// kg towards [previousKg] with [note] under it.

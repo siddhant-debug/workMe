@@ -60,6 +60,8 @@ void main() {
     dir = Directory.systemTemp.createTempSync('tracker_theme_');
     db = AppDatabase(NativeDatabase.memory());
     await db.seedCatalogueIfEmpty();
+    // Past the first-launch setup.
+    await db.putSetting('setupDone', 'on');
     bench = (await db.catalogue()).first;
     push = await db.createPlan('Push', [bench.id]);
   });
@@ -161,6 +163,7 @@ void main() {
 
     testWidgets('applies at app start', (t) async {
       await t.runAsync(() => db.putSetting('theme', 'yellow'));
+      await t.runAsync(() => log(DateTime(2026, 12, 8, 9), 50, [8]));
       await pump(t, const TrackerApp());
       expect(Tokens.palette.id, 'yellow');
       final panel = t.widget<ColoredBox>(
@@ -175,6 +178,7 @@ void main() {
     });
 
     testWidgets('in Settings repaints at once and stays there', (t) async {
+      await t.runAsync(() => log(DateTime(2026, 12, 8, 9), 50, [8]));
       await pump(t, const TrackerApp());
       await t.tap(find.byKey(const Key('settings-button')));
       await settle(t);
@@ -282,7 +286,35 @@ void main() {
       testWidgets('Today, no plans', (t) async {
         await t.runAsync(() => db.deletePlan(push));
         await pumpScreen(t, TodayView(onStart: () {}));
-        expectReadableCards(t);
+        // No hero card here: the words and buttons on the page itself.
+        final words = find.descendant(
+          of: find.byType(TodayView),
+          matching: find.byType(RichText),
+        );
+        expect(find.byKey(const Key('today-no-plan')), findsOneWidget);
+        expect(words, findsWidgets);
+        for (final e in words.evaluate()) {
+          final span = (e.widget as RichText).text;
+          var behind = Tokens.bg;
+          e.visitAncestorElements((a) {
+            final fill = switch (a.widget) {
+              Material(:final color) => color,
+              DecoratedBox(decoration: final BoxDecoration d) => d.color,
+              ColoredBox(:final color) => color,
+              _ => null,
+            };
+            if (fill != null && fill.a == 1) {
+              behind = fill;
+              return false;
+            }
+            return true;
+          });
+          expect(
+            Tokens.contrast(span.style!.color!, behind),
+            greaterThanOrEqualTo(3),
+            reason: '"${span.toPlainText()}" in $id',
+          );
+        }
       });
 
       testWidgets('Workout tab, following a split', (t) async {

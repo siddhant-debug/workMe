@@ -83,6 +83,8 @@ void main() {
     tools = _Tools(dir);
     db = _FullDb(NativeDatabase.memory());
     await db.seedCatalogueIfEmpty();
+    // Past the first-launch setup.
+    await db.putSetting('setupDone', 'on');
     ex = (await db.catalogue()).firstWhere(
       (e) => e.name == 'Barbell bench press',
     );
@@ -304,8 +306,45 @@ void main() {
     test('the name under the icon is PlusOne', () {
       expect(
         File('ios/Runner/Info.plist').readAsStringSync(),
-        contains('<string>PlusOne</string>'),
+        matches(
+          r'<key>CFBundleDisplayName</key>\s*'
+          r'<string>\$\(APP_DISPLAY_NAME\)</string>',
+        ),
       );
+      for (final name in ['Debug', 'Release']) {
+        final config = File(
+          'ios/Flutter/$name.xcconfig',
+        ).readAsStringSync();
+        expect(
+          config,
+          matches(RegExp(r'^APP_DISPLAY_NAME ?= ?PlusOne$', multiLine: true)),
+          reason: name,
+        );
+      }
+    });
+
+    test('the app id is unchanged unless a test copy asks for a suffix', () {
+      final project = File(
+        'ios/Runner.xcodeproj/project.pbxproj',
+      ).readAsStringSync();
+      final ids = [
+        for (final m in RegExp(
+          r'PRODUCT_BUNDLE_IDENTIFIER = (.+);',
+        ).allMatches(project))
+          m[1]!.replaceAll('"', ''),
+      ].where((id) => !id.endsWith('.RunnerTests')).toList();
+      expect(ids, hasLength(3));
+      expect(ids.toSet(), {r'com.siddhanttomar.tracker$(APP_ID_SUFFIX)'});
+      for (final name in ['Debug', 'Release']) {
+        final config = File(
+          'ios/Flutter/$name.xcconfig',
+        ).readAsStringSync();
+        expect(
+          config,
+          matches(RegExp(r'^APP_ID_SUFFIX ?=[ \t]*$', multiLine: true)),
+          reason: name,
+        );
+      }
     });
 
     test('the launch screen is not white', () {

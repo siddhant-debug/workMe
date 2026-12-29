@@ -41,8 +41,13 @@ class _Row {
     this.target, {
     this.note = '',
     required this.planExerciseId,
+    required AppPrefs prefs,
   }) : weight = target?.weightKg ?? 0,
-       reps = target?.reps ?? minReps;
+       reps = target?.reps ?? prefs.repsLow,
+       sets = prefs.sets;
+
+  /// Sets per exercise, from setup.
+  final int sets;
 
   final Exercise exercise;
 
@@ -92,10 +97,10 @@ class _Row {
   /// For these the weight is the extra weight on top of the body.
   bool get bodyweight => exercise.equipment == 'Bodyweight';
 
-  /// Rows in the table: at least the 3 sets of the rule, as many as last
+  /// Rows in the table: at least the sets of the rule, as many as last
   /// time, and always one for the set being done.
   int get rowCount {
-    var n = requiredSets;
+    var n = sets;
     if (last.length > n) n = last.length;
     if (done.length + 1 > n) n = done.length + 1;
     return n;
@@ -228,12 +233,14 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       }
     }
     final rows = <_Row>[];
+    final prefs = await ref.read(prefsProvider.future);
     for (final e in exercises) {
       final last = await db.lastSessionSetsBefore(e.id, _startedAt);
       final row = _Row(
         e,
         last,
-        nextTarget(last, step: stepForEquipment(e.equipment)),
+        prefs.target(last, stepForEquipment(e.equipment)),
+        prefs: prefs,
         note: await db.noteOf(e.id),
         planExerciseId: inPlan.contains(e.id) ? e.id : null,
       );
@@ -248,7 +255,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       rows.add(row);
     }
     // Open on the first exercise that is not finished.
-    var start = rows.indexWhere((r) => r.done.length < requiredSets);
+    var start = rows.indexWhere((r) => r.done.length < prefs.sets);
     if (start < 0) start = 0;
     if (!mounted) return;
     setState(() {
@@ -356,12 +363,14 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     }
     if (!mounted) return;
     final note = await db.noteOf(pick.exercise.id);
+    final prefs = await ref.read(prefsProvider.future);
     if (!mounted) return;
     setState(
       () => rows[i] = _Row(
         pick.exercise,
         last,
-        nextTarget(last, step: stepForEquipment(pick.exercise.equipment)),
+        prefs.target(last, stepForEquipment(pick.exercise.equipment)),
+        prefs: prefs,
         note: note,
         planExerciseId: planExerciseId,
       ),

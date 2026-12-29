@@ -21,17 +21,23 @@ double stepForEquipment(String equipment) =>
     equipment == 'Cable' || equipment == 'Machine' ? 5 : weightStepKg;
 
 /// Target for the next session of an exercise, from its last session.
-/// Rule: 3 sets of 10 at the heaviest weight, then one [step] more (2.5 kg
-/// unless the equipment says otherwise) and restart at 8. Otherwise keep the
-/// weight and aim for 10.
-Target? nextTarget(List<SetLog> lastSession, {double step = weightStepKg}) {
+/// Rule: [sets] sets of [repsHigh] at the heaviest weight, then one [step] more
+/// (2.5 kg unless the equipment says otherwise) and restart at [repsLow].
+/// Otherwise keep the weight and aim for [repsHigh].
+Target? nextTarget(
+  List<SetLog> lastSession, {
+  double step = weightStepKg,
+  int repsLow = minReps,
+  int repsHigh = topReps,
+  int sets = requiredSets,
+}) {
   if (lastSession.isEmpty) return null;
   final weight = lastSession
       .map((s) => s.weightKg)
       .reduce((a, b) => a > b ? a : b);
   final done = lastSession
-      .where((s) => s.weightKg == weight && s.reps >= topReps)
+      .where((s) => s.weightKg == weight && s.reps >= repsHigh)
       .length;
-  if (done >= requiredSets) return Target(weight + step, minReps);
-  return Target(weight, topReps);
+  if (done >= sets) return Target(weight + step, repsLow);
+  return Target(weight, repsHigh);
 }

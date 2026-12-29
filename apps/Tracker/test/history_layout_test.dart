@@ -99,13 +99,16 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('an empty week shows 0', (t) async {
+  testWidgets('an empty week is one line, not a 0 card', (t) async {
     await t.runAsync(() => session(DateTime(2026, 12, 8, 9), exercises: 1));
     await pumpHistory(t);
-    expect(total(t), '0');
-    expect(find.text('0 sessions'), findsOneWidget);
-    expect(find.text('0% of last week\'s 8,610 kg'), findsOneWidget);
+    expect(key('week-none'), findsOneWidget);
+    expect(key('week-total'), findsNothing);
+    expect(find.text('0 sessions'), findsNothing);
+    expect(find.textContaining('0% of last week'), findsNothing);
+    // Last week's card stays, with its kg.
     expect(find.text('Last week'), findsOneWidget);
+    expect(find.text('8,610'), findsOneWidget);
   });
 
   testWidgets('an unfinished session counts and shows only its date', (

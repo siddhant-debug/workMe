@@ -115,7 +115,8 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
   /// A new set is stored at once. It starts as a copy of the last set.
   Future<void> _addSet((Exercise, List<_EditSet>) g) async {
     final last = g.$2.isEmpty ? null : g.$2.last;
-    await _insert(g, last?.weight ?? 0, last?.reps ?? minReps);
+    final repsLow = (await ref.read(prefsProvider.future)).repsLow;
+    await _insert(g, last?.weight ?? 0, last?.reps ?? repsLow);
   }
 
   Future<void> _insert(
@@ -159,10 +160,15 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
       pick.id,
       widget.session.workout.startedAt,
     );
-    final target = nextTarget(last, step: stepForEquipment(pick.equipment));
+    final prefs = await ref.read(prefsProvider.future);
+    final target = prefs.target(last, stepForEquipment(pick.equipment));
     final group = (pick, <_EditSet>[]);
     _groups.add(group);
-    await _insert(group, target?.weightKg ?? 0, target?.reps ?? minReps);
+    await _insert(
+      group,
+      target?.weightKg ?? 0,
+      target?.reps ?? prefs.repsLow,
+    );
   }
 
   Future<void> _delete((Exercise, List<_EditSet>) g, _EditSet s) async {

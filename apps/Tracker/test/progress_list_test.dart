@@ -331,7 +331,8 @@ void main() {
   testWidgets('empty states keep the title and have no hero', (t) async {
     await pump(t);
     expect(find.text('Progress'), findsOneWidget);
-    expect(find.text('Log a workout to see your progress.'), findsOneWidget);
+    expect(find.byKey(const Key('progress-empty')), findsOneWidget);
+    expect(find.text('Your line starts here'), findsOneWidget);
     expect(find.text('All'), findsNothing);
     expect(find.byKey(const Key('lifts-up')), findsNothing);
   });

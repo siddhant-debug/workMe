@@ -200,7 +200,7 @@ void main() {
     // A new session is stamped with the real time, so Today reads it too.
     now = DateTime.now();
     await pump(t, Scaffold(body: TodayView(onStart: () {})));
-    expect(find.text('No sets logged this week'), findsOneWidget);
+    expect(find.byKey(const Key('today-first')), findsOneWidget);
     expect(find.byKey(const Key('continue-workout')), findsNothing);
     await t.tap(find.byKey(const Key('start-workout')));
     await settle(t);

@@ -11,8 +11,10 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'plan_builder_screen.dart';
 import 'settings_screen.dart';
+import 'setup_screen.dart';
 import 'widgets/day_picker.dart';
 import 'widgets/display.dart';
+import 'widgets/empty_page.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/primary_button.dart';
@@ -103,10 +105,15 @@ class _TodayViewState extends ConsumerState<TodayView> {
       ..invalidate(historyProvider);
   }
 
-  Future<void> _buildFirstPlan(BuildContext context, WidgetRef ref) async {
+  Future<void> _addPlan(
+    BuildContext context,
+    WidgetRef ref,
+    Widget screen,
+  ) async {
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const PlanBuilderScreen()));
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (!context.mounted) return;
     ref
       ..invalidate(plansProvider)
       ..invalidate(splitsProvider)
@@ -129,8 +136,130 @@ class _TodayViewState extends ConsumerState<TodayView> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Could not load: $e')),
       data: (s) => s.next == null
-          ? _firstOpen(context, ref)
+          ? _noPlan(context, ref, now)
+          : s.trainedDays.isEmpty
+          ? _firstDay(context, ref, s, s.next!, now)
           : _today(context, ref, s, s.next!, now),
+    );
+  }
+
+  /// "Hi" with the name and the date, beside the settings button.
+  Widget _greeting(BuildContext context, WidgetRef ref, DateTime now) {
+    final name = ref.watch(prefsProvider).value?.name ?? '';
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (name.isNotEmpty) Text('Hi $name', style: _hiStyle),
+              Text(_date(now), style: _topStyle.copyWith(color: Tokens.muted)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        _settingsButton(context, ref),
+      ],
+    );
+  }
+
+  /// There is a plan, and no workout yet.
+  Widget _firstDay(
+    BuildContext context,
+    WidgetRef ref,
+    TodayStats s,
+    TodayPlan next,
+    DateTime now,
+  ) {
+    final sets = ref.watch(prefsProvider).value?.sets ?? requiredSets;
+    final more = next.rows.length - 3;
+    Widget padded(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+      child: child,
+    );
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        key: const Key('today-first'),
+        padding: const EdgeInsets.only(top: 12, bottom: 120),
+        children: [
+          padded(_greeting(context, ref, now)),
+          padded(_BackupNote(onTap: () => _openSettings(context, ref))),
+          const SizedBox(height: 20),
+          padded(
+            Row(
+              children: [
+                _WeekBlocks(0, s.goal),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Fill your\nfirst block', style: _hiStyle),
+                      Text('${s.goal} workouts a week', style: _muted),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _Weeks(trained: s.trainedDays, now: now, rest: false),
+          const SizedBox(height: 20),
+          padded(
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Tokens.control,
+                borderRadius: BorderRadius.circular(26),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Your first workout',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Tokens.accent,
+                    ),
+                  ),
+                  Display(next.plan.name, 44, textKey: const Key('today-title')),
+                  const SizedBox(height: 8),
+                  for (final r in next.rows.take(3))
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        border: Border(top: BorderSide(color: Tokens.line)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(r.name, style: _topStyle)),
+                          const SizedBox(width: 12),
+                          Text(
+                            '$sets ${sets == 1 ? 'set' : 'sets'}',
+                            style: _muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${more > 0 ? 'and $more more. ' : ''}'
+                    'What you lift today becomes the number to beat.',
+                    style: _muted,
+                  ),
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    'Start workout',
+                    () => _start(context, ref, next.plan.id),
+                    key: const Key('start-workout'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -183,13 +312,14 @@ class _TodayViewState extends ConsumerState<TodayView> {
             final n => 'In $n days',
           };
     final sessions = s.sessionsThisWeek;
-    final count = sessions < weeklySessionGoal
-        ? '$sessions of $weeklySessionGoal'
-        : sessions == weeklySessionGoal
-        ? '$weeklySessionGoal for $weeklySessionGoal'
+    final goal = s.goal;
+    final count = sessions < goal
+        ? '$sessions of $goal'
+        : sessions == goal
+        ? '$goal for $goal'
         : '$sessions';
-    final date =
-        '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}';
+    final date = _date(now);
+    final name = ref.watch(prefsProvider).value?.name ?? '';
 
     return PanelPage(
       top: PageColumn(
@@ -197,18 +327,24 @@ class _TodayViewState extends ConsumerState<TodayView> {
           Row(
             children: [
               Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  runSpacing: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(date, style: _topStyle),
-                    Text(
-                      s.streak == 0
-                          ? '$weeklySessionGoal this week starts a streak'
-                          : '${s.streak} week streak, '
-                                '${s.streakDays} days trained',
-                      style: _topStyle.copyWith(color: Tokens.muted),
+                    if (name.isNotEmpty) Text('Hi $name', style: _hiStyle),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      runSpacing: 2,
+                      children: [
+                        Text(date, style: _topStyle),
+                        Text(
+                          s.streak == 0
+                              ? '$goal this week starts a streak'
+                              : '${s.streak} week streak, '
+                                    '${s.streakDays} days trained',
+                          style: _topStyle.copyWith(color: Tokens.muted),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -242,7 +378,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _WeekBlocks(sessions),
+                      _WeekBlocks(sessions, goal),
                       const SizedBox(width: 14),
                       Flexible(
                         child: Column(
@@ -251,9 +387,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                             Display(
                               // Past the goal the blocks are full, so the
                               // number is written.
-                              sessions > weeklySessionGoal
-                                  ? '$sessions'
-                                  : 'of $weeklySessionGoal',
+                              sessions > goal ? '$sessions' : 'of $goal',
                               40,
                               textKey: const Key('week-headline'),
                             ),
@@ -277,7 +411,8 @@ class _TodayViewState extends ConsumerState<TodayView> {
                     const SizedBox(height: 10),
                     _Figure(
                       '${(s.shareAtLeast8! * 100).round()}%',
-                      'sets reached 8 reps',
+                      'sets reached ${s.repsLow} '
+                          '${s.repsLow == 1 ? 'rep' : 'reps'}',
                     ),
                   ],
                 ),
@@ -421,64 +556,52 @@ class _TodayViewState extends ConsumerState<TodayView> {
   }
 
   /// There is no plan yet.
-  Widget _firstOpen(BuildContext context, WidgetRef ref) {
-    return PanelPage(
+  Widget _noPlan(BuildContext context, WidgetRef ref, DateTime now) {
+    return EmptyPage(
+      key: const Key('today-no-plan'),
       top: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text('Welcome to PlusOne', style: _topStyle),
-              ),
-              const SizedBox(width: 12),
-              _settingsButton(context, ref),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Display('Beat last time.', 48),
+          _greeting(context, ref, now),
           _BackupNote(onTap: () => _openSettings(context, ref)),
         ],
       ),
-      hero: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      art: const Column(
         children: [
-          Display('No plans yet', 60, color: Tokens.heroAccent),
-          const SizedBox(height: 8),
-          Text(
-            'Pick exercises from the catalogue.',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: Tokens.heroAccent,
-            ),
+          Padding(
+            padding: EdgeInsets.only(left: 28),
+            child: Dashed(width: 96, height: 30, radius: 9),
           ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            'Build your first plan',
-            () => _buildFirstPlan(context, ref),
-            key: const Key('start-workout'),
+          SizedBox(height: 6),
+          Padding(
+            padding: EdgeInsets.only(right: 24),
+            child: Dashed(width: 120, height: 30, radius: 9),
+          ),
+          SizedBox(height: 6),
+          Padding(
+            padding: EdgeInsets.only(left: 18),
+            child: Dashed(width: 120, height: 30, radius: 9),
           ),
         ],
       ),
-      sheet: [
-        const SectionHead('How it works'),
-        const _Step(
-          1,
-          'Log your sets',
-          'Weight and reps, one tap each',
-          first: true,
+      title: 'No plan yet',
+      text:
+          'A plan is the list of exercises for a day. Pick one and your '
+          'first workout is ready.',
+      actions: [
+        PrimaryButton(
+          'Pick a ready plan',
+          () => _addPlan(context, ref, const SetupScreen(startAtPlan: true)),
+          key: const Key('empty-ready'),
         ),
-        const _Step(
-          2,
-          'Get a target',
-          'Worked out from what you did last time',
-        ),
-        const _Step(3, 'Beat it', 'One more rep, or a little more weight'),
-        const SizedBox(height: 16),
-        Text(
-          'No account, no ads. Your workouts stay on this phone.',
-          style: _muted,
+        const SizedBox(height: 8),
+        OutlinedButton(
+          key: const Key('empty-own'),
+          onPressed: () => _addPlan(context, ref, const PlanBuilderScreen()),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+          ),
+          child: const Text('Build my own'),
         ),
       ],
     );
@@ -493,6 +616,15 @@ class _TodayViewState extends ConsumerState<TodayView> {
 }
 
 const _topStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+const _hiStyle = TextStyle(
+  fontSize: 26,
+  fontWeight: FontWeight.w800,
+  height: 1.15,
+);
+
+/// "Tuesday, 29 December".
+String _date(DateTime d) =>
+    '${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
 
 /// A button that is not the lime one.
 ButtonStyle get _quiet => FilledButton.styleFrom(
@@ -620,9 +752,10 @@ class _BackupNote extends ConsumerWidget {
 /// The weekly goal as a stack of numbered blocks, 1 at the bottom, filled for
 /// each workout done.
 class _WeekBlocks extends StatelessWidget {
-  const _WeekBlocks(this.done);
+  const _WeekBlocks(this.done, this.goal);
 
   final int done;
+  final int goal;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -630,30 +763,33 @@ class _WeekBlocks extends StatelessWidget {
     // Each block sits forward or back of the one under it, like Jenga.
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      for (var n = weeklySessionGoal; n >= 1; n--)
-        Container(
-          key: Key('week-block-$n'),
-          width: 44,
-          height: 20,
-          margin: EdgeInsets.only(
-            top: n == weeklySessionGoal ? 0 : 3,
+      for (var n = goal; n >= 1; n--)
+        Padding(
+          padding: EdgeInsets.only(
+            top: n == goal ? 0 : 3,
             left: n.isEven ? 12 : 0,
             right: n.isEven ? 0 : 12,
           ),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: n <= done ? Tokens.accent : Tokens.control,
-            borderRadius: BorderRadius.circular(5),
-          ),
-          // The block has a fixed size, so large text shrinks to fit.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$n',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: n <= done ? Tokens.bg : Tokens.muted,
+          child: Container(
+            key: Key('week-block-$n'),
+            width: 44,
+            // Above 5 they are shorter, so the stack stays about as tall.
+            height: goal > 5 ? 14 : 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: n <= done ? Tokens.accent : Tokens.control,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            // The block has a fixed size, so large text shrinks to fit.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$n',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: n <= done ? Tokens.bg : Tokens.muted,
+                ),
               ),
             ),
           ),
@@ -886,61 +1022,6 @@ class _TargetRow extends StatelessWidget {
           : fmtSet(SetLog(t.weightKg, t.reps), bodyweight: row.bodyweight),
       valueCaption: targetHint(row.last, t),
       first: first,
-    );
-  }
-}
-
-/// One numbered line of "How it works".
-class _Step extends StatelessWidget {
-  const _Step(this.number, this.title, this.caption, {this.first = false});
-
-  final int number;
-  final String title;
-  final String caption;
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 62),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(
-          top: first
-              ? BorderSide.none
-              : BorderSide(color: Tokens.line, width: 1.5),
-        ),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 38,
-            child: Text(
-              '$number',
-              style: TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                color: Tokens.accent,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(caption, style: _muted),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

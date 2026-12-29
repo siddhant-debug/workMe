@@ -155,7 +155,8 @@ void main() {
     await t.tap(find.byKey(const Key('delete-set-confirm')));
     await settle(t);
     expect(find.text('Edit session'), findsNothing);
-    expect(find.text('No sessions yet'), findsOneWidget);
+    expect(find.byKey(const Key('history-empty')), findsOneWidget);
+    expect(find.text('Nothing logged yet'), findsOneWidget);
     final h = (await t.runAsync(() => db.history()))!;
     expect(h, isEmpty);
   });

@@ -11,6 +11,8 @@ import 'ui/database_error_screen.dart';
 import 'ui/history_view.dart';
 import 'ui/plans_view.dart';
 import 'ui/progress_view.dart';
+import 'ui/setup_screen.dart';
+import 'ui/splash_screen.dart';
 import 'ui/today_view.dart';
 import 'ui/widgets/floating_tab_bar.dart';
 
@@ -59,9 +61,9 @@ class TrackerApp extends ConsumerWidget {
       // The app is always dark, so the clock and battery are always light.
       builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
-        child: child!,
+        child: _WithSplash(child: child!),
       ),
-      home: const Shell(),
+      home: const _Home(),
     );
   }
 
@@ -74,6 +76,56 @@ class TrackerApp extends ConsumerWidget {
     }
 
     app.visitChildren(visit);
+  }
+}
+
+/// The loading screen over the app, once, as it starts.
+class _WithSplash extends ConsumerStatefulWidget {
+  const _WithSplash({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_WithSplash> createState() => _WithSplashState();
+}
+
+class _WithSplashState extends ConsumerState<_WithSplash> {
+  bool _done = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // With Reduce Motion it is skipped for good, not put off.
+    if (MediaQuery.disableAnimationsOf(context)) _done = true;
+    final show = !_done && ref.watch(splashEnabledProvider);
+    Widget? splash;
+    if (show) {
+      final theme = ref.watch(themeProvider);
+      // Plain, like the launch image, until the saved theme is read.
+      splash = theme.hasValue || theme.hasError
+          ? SplashScreen(onDone: () => setState(() => _done = true))
+          : const ColoredBox(color: Color(0xFF0E0E0E));
+    }
+    return Stack(fit: StackFit.expand, children: [widget.child, ?splash]);
+  }
+}
+
+/// Setup on a fresh install, else the app.
+class _Home extends ConsumerWidget {
+  const _Home();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final first = ref.watch(firstLaunchProvider);
+    // The app shows what is wrong with a database that will not open.
+    if (first.hasError) return const Shell();
+    return switch (first.value) {
+      null => const Scaffold(),
+      false => const Shell(),
+      true =>
+        ref.watch(prefsProvider.select((p) => p.value?.setupDone ?? false))
+            ? const Shell()
+            : const SetupScreen(),
+    };
   }
 }
 

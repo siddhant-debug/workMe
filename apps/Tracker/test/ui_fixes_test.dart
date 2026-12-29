@@ -35,6 +35,8 @@ void main() {
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     await db.seedCatalogueIfEmpty();
+    // Past the first-launch setup.
+    await db.putSetting('setupDone', 'on');
     all = await db.catalogue();
     bench = all.firstWhere((e) => e.name == 'Barbell bench press');
     pullUps = all.firstWhere((e) => e.name == 'Pull-ups');
@@ -192,6 +194,8 @@ void main() {
         overrides: [
           databaseProvider.overrideWith((ref) => db),
           clockProvider.overrideWithValue(() => now),
+          // No loading screen.
+          timersEnabledProvider.overrideWithValue(false),
         ],
         child: const TrackerApp(),
       ),

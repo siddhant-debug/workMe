@@ -68,6 +68,15 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  /// A workout long ago that leaves [plan]'s exercises and the split alone, so
+  /// Today is past the first day.
+  Future<void> trainedBefore([int? planId]) async {
+    final other = (await db.catalogue()).last.id;
+    final at = DateTime(2026, 11, 2, 9);
+    final w = await db.startWorkout(planId ?? await plan('Other'), at);
+    await db.logSet(w, other, 40, 10, at);
+  }
+
   String textOf(WidgetTester t, String key) =>
       t.widget<Text>(find.byKey(Key(key))).data!;
 
@@ -162,7 +171,7 @@ void main() {
   });
 
   testWidgets('without a split there is no day number or split line', (t) async {
-    await t.runAsync(() => plan('Push'));
+    await t.runAsync(() async => trainedBefore(await plan('Push')));
     await pump(t);
     expect(find.textContaining('Day '), findsNothing);
     expect(find.byKey(const Key('split-day-0-current')), findsNothing);
@@ -183,6 +192,7 @@ void main() {
         name: 'Nine',
         days: [...ids.take(4), null, ...ids.skip(4), null],
       );
+      await trainedBefore();
     });
     await pump(t);
     expect(find.text('Today\'s workout'), findsOneWidget);
@@ -220,6 +230,7 @@ void main() {
       final upper = await plan('Upper');
       final lower = await plan('Lower');
       await db.saveSplit(name: 'UL', days: [upper, null, lower]);
+      await trainedBefore();
     });
     await pump(t);
     await t.tap(find.byKey(const Key('split-day-1')), warnIfMissed: false);
@@ -334,12 +345,12 @@ void main() {
     expect(find.byKey(const Key('reopen-workout')), findsNothing);
   });
 
-  testWidgets('first open shows how it works', (t) async {
+  testWidgets('with no plan it asks for one', (t) async {
     await pump(t);
-    expect(find.text('Welcome to PlusOne'), findsOneWidget);
-    expect(find.text('Beat last time.'), findsOneWidget);
-    expect(find.text('How it works'), findsOneWidget);
-    expect(find.text('Beat it'), findsOneWidget);
+    expect(find.byKey(const Key('today-no-plan')), findsOneWidget);
+    expect(find.text('No plan yet'), findsOneWidget);
+    expect(find.text('Pick a ready plan'), findsOneWidget);
+    expect(find.text('Build my own'), findsOneWidget);
     expect(find.byKey(const Key('settings-button')), findsOneWidget);
     expect(find.byKey(const Key('backup-note')), findsNothing);
     expect(find.byKey(const Key('continue-workout')), findsNothing);
@@ -353,7 +364,7 @@ void main() {
       await db.customStatement('DELETE FROM day_plans');
     });
     await pump(t);
-    expect(find.text('No plans yet'), findsOneWidget);
+    expect(find.text('No plan yet'), findsOneWidget);
     expect(find.byKey(const Key('backup-note')), findsOneWidget);
   });
 

@@ -32,7 +32,36 @@ class AppPrefs {
     this.keepAwake = false,
     this.lastBackupAt,
     this.sessionsAtBackup = 0,
+    this.name = '',
+    this.age,
+    this.weightKg,
+    this.repsLow = minReps,
+    this.repsHigh = topReps,
+    this.sets = requiredSets,
+    this.weeklyGoal = weeklySessionGoal,
+    this.setupDone = false,
   });
+
+  /// The answers of setup. Empty or null when not given.
+  final String name;
+  final int? age;
+  final double? weightKg;
+
+  /// The rep range, sets per exercise and workouts a week.
+  final int repsLow;
+  final int repsHigh;
+  final int sets;
+  final int weeklyGoal;
+  final bool setupDone;
+
+  /// The next target of an exercise, with this range and number of sets.
+  Target? target(List<SetLog> last, double step) => nextTarget(
+    last,
+    step: step,
+    repsLow: repsLow,
+    repsHigh: repsHigh,
+    sets: sets,
+  );
 
   /// Show the rest count-up on the workout screen.
   final bool restTimer;
@@ -57,7 +86,24 @@ class AppPrefs {
     bool? keepAwake,
     DateTime? lastBackupAt,
     int? sessionsAtBackup,
+    String? name,
+    // Functions, so that an age or weight can be taken out again.
+    int? Function()? age,
+    double? Function()? weightKg,
+    int? repsLow,
+    int? repsHigh,
+    int? sets,
+    int? weeklyGoal,
+    bool? setupDone,
   }) => AppPrefs(
+    name: name ?? this.name,
+    age: age == null ? this.age : age(),
+    weightKg: weightKg == null ? this.weightKg : weightKg(),
+    repsLow: repsLow ?? this.repsLow,
+    repsHigh: repsHigh ?? this.repsHigh,
+    sets: sets ?? this.sets,
+    weeklyGoal: weeklyGoal ?? this.weeklyGoal,
+    setupDone: setupDone ?? this.setupDone,
     restTimer: restTimer ?? this.restTimer,
     backupReminder: backupReminder ?? this.backupReminder,
     autoBackup: autoBackup ?? this.autoBackup,
@@ -72,7 +118,17 @@ class PrefsNotifier extends AsyncNotifier<AppPrefs> {
   Future<AppPrefs> build() async {
     final db = await ref.watch(databaseProvider.future);
     final last = await db.setting('lastBackupAt');
+    Future<int?> number(String key) async =>
+        int.tryParse(await db.setting(key) ?? '');
     return AppPrefs(
+      name: await db.setting('name') ?? '',
+      age: await number('age'),
+      weightKg: double.tryParse(await db.setting('weightKg') ?? ''),
+      repsLow: await number('repsLow') ?? minReps,
+      repsHigh: await number('repsHigh') ?? topReps,
+      sets: await number('sets') ?? requiredSets,
+      weeklyGoal: await number('weeklyGoal') ?? weeklySessionGoal,
+      setupDone: await db.setting('setupDone') == 'on',
       restTimer: await db.setting('restTimer') != 'off',
       backupReminder: await db.setting('backupReminder') != 'off',
       autoBackup: await db.setting('autoBackup') != 'off',
@@ -80,6 +136,53 @@ class PrefsNotifier extends AsyncNotifier<AppPrefs> {
       lastBackupAt: last == null ? null : DateTime.tryParse(last),
       sessionsAtBackup:
           int.tryParse(await db.setting('sessionsAtBackup') ?? '') ?? 0,
+    );
+  }
+
+  Future<void> saveProfile({
+    required String name,
+    int? age,
+    double? weightKg,
+  }) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('name', name);
+    await db.putSetting('age', '${age ?? ''}');
+    await db.putSetting('weightKg', '${weightKg ?? ''}');
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(
+        name: name,
+        age: () => age,
+        weightKg: () => weightKg,
+      ),
+    );
+  }
+
+  Future<void> saveTraining({
+    required int repsLow,
+    required int repsHigh,
+    required int sets,
+    required int weeklyGoal,
+  }) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('repsLow', '$repsLow');
+    await db.putSetting('repsHigh', '$repsHigh');
+    await db.putSetting('sets', '$sets');
+    await db.putSetting('weeklyGoal', '$weeklyGoal');
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(
+        repsLow: repsLow,
+        repsHigh: repsHigh,
+        sets: sets,
+        weeklyGoal: weeklyGoal,
+      ),
+    );
+  }
+
+  Future<void> finishSetup() async {
+    final db = await ref.read(databaseProvider.future);
+    await db.putSetting('setupDone', 'on');
+    state = AsyncData(
+      (state.value ?? const AppPrefs()).copyWith(setupDone: true),
     );
   }
 
@@ -201,6 +304,20 @@ final tapGapProvider = Provider<Duration>(
       : Duration.zero,
 );
 
+/// The animated loading screen.
+final splashEnabledProvider = Provider<bool>(
+  (ref) => ref.watch(timersEnabledProvider),
+);
+
+/// True on a fresh install: setup not done, no plan and no session. Read once,
+/// so that deleting everything later does not bring setup back.
+final firstLaunchProvider = FutureProvider<bool>((ref) async {
+  final db = await ref.watch(databaseProvider.future);
+  return await db.setting('setupDone') != 'on' &&
+      (await db.allDayPlans()).isEmpty &&
+      (await db.workoutStartDates()).isEmpty;
+}, retry: (_, _) => null);
+
 /// The current time. Tests replace it.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
@@ -260,6 +377,8 @@ typedef TodayStats = ({
   int streak,
   int streakDays, // days trained since the streak began
   TodayPlan? next, // null when there are no plans
+  int goal, // workouts a week
+  int repsLow,
 });
 
 /// The plan with its targets, from the last session of each exercise.
@@ -267,6 +386,7 @@ Future<TodayPlan> _withTargets(
   AppDatabase db,
   DayPlan plan,
   DateTime now,
+  AppPrefs prefs,
 ) async {
   final rows = <TodayRow>[];
   for (final e in await db.exercisesOfPlan(plan.id)) {
@@ -275,7 +395,7 @@ Future<TodayPlan> _withTargets(
       name: e.name,
       bodyweight: e.equipment == 'Bodyweight',
       last: last,
-      target: nextTarget(last, step: stepForEquipment(e.equipment)),
+      target: prefs.target(last, stepForEquipment(e.equipment)),
     ));
   }
   return (plan: plan, rows: rows);
@@ -287,17 +407,23 @@ final pickedPlanProvider = FutureProvider.autoDispose.family<TodayPlan?, int>((
   ref,
   planId,
 ) async {
+  final saved = ref.watch(prefsProvider.future);
   await ref.watch(todayStatsProvider.future);
   final db = await ref.watch(databaseProvider.future);
   final now = ref.watch(clockProvider)();
+  final prefs = await saved;
   for (final p in await db.allDayPlans()) {
-    if (p.id == planId) return _withTargets(db, p, now);
+    if (p.id == planId) return _withTargets(db, p, now, prefs);
   }
   return null;
 });
 
 final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
+  final saved = ref.watch(prefsProvider.future);
   final db = await ref.watch(databaseProvider.future);
+  final prefs = await saved;
+  final repsLow = prefs.repsLow;
+  final goal = prefs.weeklyGoal;
   final now = ref.watch(clockProvider)();
   final start = weekStart(now);
   final dates = await db.workoutStartDates();
@@ -340,7 +466,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
           (a, b) =>
               (trained[b.id] ?? epoch).isBefore(trained[a.id] ?? epoch) ? b : a,
         );
-    next = await _withTargets(db, pick, now);
+    next = await _withTargets(db, pick, now, prefs);
   }
 
   TodaySession? session;
@@ -367,10 +493,14 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     trainedDays: {for (final d in dates) DateTime(d.year, d.month, d.day)},
     sessionsThisWeek: thisWeek.length,
     volume: volumeKg(sets),
-    shareAtLeast8: sets.isEmpty ? null : shareOfSetsAtLeast8(sets),
-    streak: weekStreak(dates, now),
-    streakDays: streakDays(dates, now),
+    shareAtLeast8: sets.isEmpty
+        ? null
+        : shareOfSetsAtLeast8(sets, reps: repsLow),
+    streak: weekStreak(dates, now, goal: goal),
+    streakDays: streakDays(dates, now, goal: goal),
     next: next,
+    goal: goal,
+    repsLow: repsLow,
   );
 });
 

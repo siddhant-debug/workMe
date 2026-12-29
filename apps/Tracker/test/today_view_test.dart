@@ -66,6 +66,8 @@ void main() {
   }
 
   testWidgets('header shows the date and the streak', (t) async {
+    // Trained once, long ago: past the first day.
+    await t.runAsync(() => session(DateTime(2026, 11, 2, 9), [10]));
     await pumpToday(t);
     expect(find.text('Wednesday, 16 December'), findsOneWidget);
     expect(find.text('Today'), findsNothing);
@@ -106,6 +108,8 @@ void main() {
   });
 
   testWidgets('no sets yet shows zero volume and no share', (t) async {
+    // Trained once, long ago: none this week.
+    await t.runAsync(() => session(DateTime(2026, 11, 2, 9), [10]));
     await pumpToday(t);
     expect(find.text('of 5'), findsOneWidget);
     expect(find.bySemanticsLabel('0 of 5 workouts this week'), findsOneWidget);
@@ -168,9 +172,9 @@ void main() {
       await db.customStatement('DELETE FROM day_plans');
     });
     await pumpToday(t);
-    expect(find.text('No plans yet'), findsOneWidget);
-    expect(find.text('Build your first plan'), findsOneWidget);
-    await t.tap(find.byKey(const Key('start-workout')));
+    expect(find.text('No plan yet'), findsOneWidget);
+    expect(find.text('Build my own'), findsOneWidget);
+    await t.tap(find.byKey(const Key('empty-own')));
     await t.pumpAndSettle();
     expect(find.byType(PlanBuilderScreen), findsOneWidget);
   });

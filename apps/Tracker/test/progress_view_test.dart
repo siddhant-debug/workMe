@@ -74,7 +74,8 @@ void main() {
 
   testWidgets('nothing logged yet', (t) async {
     await pumpProgress(t);
-    expect(find.text('Log a workout to see your progress.'), findsOneWidget);
+    expect(find.byKey(const Key('progress-empty')), findsOneWidget);
+    expect(find.text('Your line starts here'), findsOneWidget);
   });
 
   testWidgets('the list shows the most recently trained exercise first', (

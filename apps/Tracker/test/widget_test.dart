@@ -16,10 +16,16 @@ void main() {
 
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
+    // Past the first-launch setup.
+    await db.putSetting('setupDone', 'on');
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [databaseProvider.overrideWith((ref) => db)],
+        overrides: [
+          databaseProvider.overrideWith((ref) => db),
+          // No loading screen.
+          timersEnabledProvider.overrideWithValue(false),
+        ],
         child: const TrackerApp(),
       ),
     );

@@ -72,7 +72,9 @@ void main() {
 
   testWidgets('empty state', (t) async {
     await pumpHistory(t);
-    expect(find.text('No sessions yet'), findsOneWidget);
+    expect(find.byKey(const Key('history-empty')), findsOneWidget);
+    expect(find.text('Nothing logged yet'), findsOneWidget);
+    expect(find.byKey(const Key('week-total')), findsNothing);
   });
 
   testWidgets('weeks have a heading with their volume', (t) async {

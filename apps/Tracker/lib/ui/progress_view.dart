@@ -14,7 +14,9 @@ import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'first_workout_button.dart';
 import 'widgets/display.dart';
+import 'widgets/empty_page.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/plan_tabs_row.dart';
@@ -105,6 +107,43 @@ class _RangeMenu extends StatelessWidget {
   }
 }
 
+/// The line that is not there yet: its first dot and a dashed way up.
+class _LinePainter extends CustomPainter {
+  const _LinePainter(this.dot, this.dash, this.base);
+
+  final Color dot;
+  final Color dash;
+  final Color base;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Drawn on 340 × 160 and stretched to the width.
+    Offset at(double x, double y) => Offset(x * size.width / 340, y);
+    Paint stroke(Color c, double width) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..color = c;
+    canvas
+      ..drawLine(at(10, 140), at(330, 140), stroke(base, 2))
+      ..drawPath(
+        dashes(
+          Path()..addPolygon([
+            at(20, 120),
+            at(120, 96),
+            at(220, 70),
+            at(320, 30),
+          ], false),
+        ),
+        stroke(dash, 3),
+      )
+      ..drawCircle(at(20, 120), 9, Paint()..color = dot);
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) =>
+      old.dot != dot || old.dash != dash || old.base != base;
+}
+
 /// An exercise and its sessions inside the chosen range.
 typedef _Entry = ({Exercise exercise, List<ExerciseSession> sessions});
 
@@ -151,7 +190,21 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
       error: (e, _) => _message('Could not load progress: $e'),
       data: (all) {
         if (all.isEmpty) {
-          return _message('Log a workout to see your progress.');
+          return EmptyPage(
+            key: const Key('progress-empty'),
+            top: _title,
+            art: SizedBox(
+              height: 160,
+              child: CustomPaint(
+                painter: _LinePainter(Tokens.accent, Tokens.muted, Tokens.line),
+              ),
+            ),
+            title: 'Your line starts here',
+            text:
+                'The first workout puts a dot on it. The second shows if you '
+                'went up.',
+            actions: const [FirstWorkoutButton()],
+          );
         }
         final from = now.subtract(Duration(days: _ranges[_range]!));
         final tabs = ref.watch(planTabsProvider).value ?? const <PlanTab>[];
@@ -500,9 +553,10 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     ];
     final bw = e.equipment == 'Bodyweight';
     final step = stepForEquipment(e.equipment);
+    final prefs = ref.watch(prefsProvider).value ?? const AppPrefs();
     final target = inRange.isEmpty
         ? null
-        : nextTarget(all!.last.sets, step: step)!;
+        : prefs.target(all!.last.sets, step)!;
 
     return Scaffold(
       body: PanelPage(
@@ -529,7 +583,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
               )
             else ...[
               const SizedBox(height: 8),
-              ..._numbers(inRange, target, step, bw),
+              ..._numbers(inRange, all.last.sets, target, prefs, step, bw),
               Padding(
                 padding: const EdgeInsets.only(top: 14),
                 child: _WeeklyCard(
@@ -638,21 +692,28 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
   /// Next target, estimated 1RM and volume.
   List<Widget> _numbers(
     List<ExerciseSession> inRange,
+    List<SetLog> last,
     Target target,
+    AppPrefs prefs,
     double step,
     bool bw,
   ) {
     final sets = [for (final s in inRange) ...s.sets];
     final oneRm = bestOneRepMax(sets);
-    final hitTop = target.reps == minReps;
+    // Heavier than last time: the top of the range was reached. The reps
+    // cannot say so, as the lowest and top reps may be the same.
+    final hitTop = last.every((s) => s.weightKg < target.weightKg);
     final lastWeight = hitTop ? target.weightKg - step : target.weightKg;
+    String reps(int n) => '$n ${n == 1 ? 'rep' : 'reps'}';
     return [
       SheetRow(
         'Next target',
         hitTop
-            ? 'You hit 3 × 10 at ${fmtLoad(lastWeight, bodyweight: bw)}. '
-                  'Add ${fmtKg(step)} kg and restart at 8 reps.'
-            : 'Keep ${fmtLoad(lastWeight, bodyweight: bw)} and aim for 10 reps on every set.',
+            ? 'You hit ${prefs.sets} × ${prefs.repsHigh} at '
+                  '${fmtLoad(lastWeight, bodyweight: bw)}. '
+                  'Add ${fmtKg(step)} kg and restart at ${reps(prefs.repsLow)}.'
+            : 'Keep ${fmtLoad(lastWeight, bodyweight: bw)} and aim for '
+                  '${reps(prefs.repsHigh)} on every set.',
         value: fmtSet(SetLog(target.weightKg, target.reps), bodyweight: bw),
         first: true,
       ),
