@@ -171,6 +171,16 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
             shown.add((exercise: p.exercise, sessions: inRange));
           }
         }
+        // A history that starts inside the range says since when. It counts
+        // every exercise of the tab, trained in the range or not.
+        final first = [
+          for (final p in all)
+            if (tab == null || tab.exerciseIds.contains(p.exercise.id))
+              for (final s in p.sessions) s.date,
+        ].fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+        final span = _range != '1W' && first != null && first.isAfter(from)
+            ? 'since ${first.day} ${months[first.month - 1]}'
+            : _rangeNames[_range]!;
         final compared = [
           for (final e in shown)
             if (e.sessions.length > 1) e,
@@ -180,8 +190,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
             if (e.sessions.length == 1) e,
         ];
         final page = PanelPage(
-          top: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          top: PageColumn(
             children: [
               Row(
                 children: [
@@ -203,7 +212,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
               ],
             ],
           ),
-          hero: shown.isEmpty ? null : _hero(shown, tab?.name),
+          hero: shown.isEmpty ? null : _hero(shown, tab?.name, span),
           sheet: [
             if (shown.isEmpty)
               _emptyText(
@@ -271,7 +280,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   );
 
   /// How many lifts went up in the chosen plan and range, and each of them.
-  Widget _hero(List<_Entry> shown, String? plan) {
+  Widget _hero(List<_Entry> shown, String? plan, String span) {
     final ups = liftsUp([
       for (final e in shown)
         (
@@ -285,7 +294,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HeroCaption('$group, ${_rangeNames[_range]}', ''),
+        HeroCaption('$group, $span', ''),
         Display(
           ups.isEmpty
               ? 'No lifts up yet'

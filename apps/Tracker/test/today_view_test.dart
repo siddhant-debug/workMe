@@ -91,6 +91,7 @@ void main() {
     });
     await pumpToday(t);
     expect(find.text('2 of 5'), findsOneWidget);
+    expect(find.text('workouts this week'), findsOneWidget);
   });
 
   testWidgets('shows this week\'s volume and the 8+ rep share', (t) async {
@@ -98,7 +99,7 @@ void main() {
     await t.runAsync(() => session(DateTime(2026, 12, 14, 9), [10, 9, 6, 8]));
     await pumpToday(t);
     expect(
-      find.text('1,320 kg moved, 75% of sets at 8+ reps'),
+      find.text('1,320 kg moved, 75% of sets reached 8 reps'),
       findsOneWidget,
     );
   });

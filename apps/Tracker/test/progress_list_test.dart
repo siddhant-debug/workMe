@@ -109,7 +109,8 @@ void main() {
       ('1W', 'All lifts, this week', '1 lift up'),
       ('1M', 'All lifts, past month', '2 lifts up'),
       ('6M', 'All lifts, past 6 months', '4 lifts up'),
-      ('1Y', 'All lifts, past year', '5 lifts up'),
+      // The first session ever, 301 days ago, is inside the year.
+      ('1Y', 'All lifts, since 18 Feb', '5 lifts up'),
     ]) {
       if (range != '3M') {
         await choose(t, find.byKey(const Key('range-menu')));
@@ -137,13 +138,124 @@ void main() {
     expect(find.byKey(Key('hero-lift-${bench.id}')), findsOneWidget);
     expect(find.text('50×8 → 55×8'), findsOneWidget);
     await choose(t, find.byKey(const Key('plan-tab-2')));
-    expect(find.text('Pull, past 3 months'), findsOneWidget);
+    expect(find.text('Pull, since 7 Dec'), findsOneWidget);
     expect(heroCount(t), 'No lifts up yet');
     expect(find.byKey(Key('hero-lift-${bench.id}')), findsNothing);
     await choose(t, find.byKey(const Key('plan-tab-1')));
-    expect(find.text('Push, past 3 months'), findsOneWidget);
+    expect(find.text('Push, since 8 Dec'), findsOneWidget);
     expect(heroCount(t), '1 lift up');
   });
+
+  Future<void> range(WidgetTester t, String r) async {
+    await choose(t, find.byKey(const Key('range-menu')));
+    await choose(t, find.byKey(Key('range-$r')));
+  }
+
+  testWidgets('a history shorter than the range says since when', (t) async {
+    await t.runAsync(() async {
+      await ago(25, bench.id, 50, 8);
+      await ago(1, bench.id, 55, 8);
+    });
+    await pump(t);
+    expect(find.text('All lifts, since 21 Nov'), findsOneWidget);
+    for (final r in ['1M', '6M', '1Y']) {
+      await range(t, r);
+      expect(find.text('All lifts, since 21 Nov'), findsOneWidget, reason: r);
+    }
+    await range(t, '1W');
+    expect(find.text('All lifts, this week'), findsOneWidget);
+  });
+
+  testWidgets('"since" is the first session ever, not the first in range', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      await ago(100, bench.id, 45, 8);
+      await ago(8, bench.id, 50, 8);
+      await ago(1, bench.id, 55, 8);
+    });
+    await pump(t);
+    expect(find.text('All lifts, past 3 months'), findsOneWidget);
+    await range(t, '1M');
+    expect(find.text('All lifts, past month'), findsOneWidget);
+    await range(t, '6M');
+    expect(find.text('All lifts, since 7 Sep'), findsOneWidget);
+  });
+
+  testWidgets('"since" looks only at the exercises of the tab', (t) async {
+    await t.runAsync(() async {
+      await ago(200, pull.id, 40, 8);
+      await ago(1, pull.id, 40, 8);
+      await ago(25, bench.id, 50, 8);
+    });
+    await pump(t);
+    expect(find.text('All lifts, past 3 months'), findsOneWidget);
+    await choose(t, find.byKey(const Key('plan-tab-1')));
+    expect(find.text('Push, since 21 Nov'), findsOneWidget);
+    await choose(t, find.byKey(const Key('plan-tab-2')));
+    expect(find.text('Pull, past 3 months'), findsOneWidget);
+  });
+
+  testWidgets('an exercise not trained in the range still counts', (t) async {
+    await t.runAsync(() async {
+      await ago(200, bench.id, 50, 8);
+      await ago(25, pull.id, 40, 8);
+      await ago(1, pull.id, 40, 8);
+    });
+    await pump(t);
+    expect(find.text('All lifts, past 3 months'), findsOneWidget);
+  });
+
+  for (final (days, caption) in [
+    (90, 'All lifts, past 3 months'),
+    (89, 'All lifts, since 18 Sep'),
+  ]) {
+    testWidgets('a first session $days days ago reads "$caption"', (t) async {
+      await t.runAsync(() => ago(days, bench.id, 50, 8));
+      await pump(t);
+      expect(find.text(caption), findsOneWidget);
+    });
+  }
+
+  testWidgets('the caption is one line on a small iPhone', (t) async {
+    await t.runAsync(() async {
+      await db.renamePlan(plan, 'Push Day');
+      await ago(100, bench.id, 50, 8);
+      await ago(1, bench.id, 55, 8);
+      await ago(1, pull.id, 40, 8);
+    });
+    await pump(t, size: const Size(375, 667));
+    await choose(t, find.byKey(const Key('plan-tab-1')));
+    final caption = find.text('Push Day, past 3 months');
+    // One line of 15 px text; two would be about twice as high.
+    expect(t.getSize(caption).height, lessThan(30));
+  });
+
+  for (final size in phones) {
+    for (final text in textScales) {
+      testWidgets('a long plan name with "since" fits '
+          '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {
+        await t.runAsync(() async {
+          await db.renamePlan(plan, longName);
+          await ago(25, bench.id, 50, 8);
+          await ago(1, pull.id, 40, 8);
+        });
+        await pump(t, size: size, text: text);
+        final tab = find.byKey(const Key('plan-tab-1'));
+        await Scrollable.ensureVisible(t.element(tab), alignment: 0.5);
+        await t.pumpAndSettle();
+        await choose(t, tab);
+        final caption = find.text('$longName, since 21 Nov');
+        await t.scrollUntilVisible(
+          caption,
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(t.takeException(), isNull);
+        expectInside(t, caption, size);
+      });
+    }
+  }
 
   testWidgets('one session: baseline only, in every tab', (t) async {
     await t.runAsync(() async {

@@ -74,7 +74,7 @@ void main() {
   for (final (sessions, headline) in [
     (4, '4 of 5'),
     (5, '5 for 5'),
-    (6, '6 this week'),
+    (6, '6'),
   ]) {
     testWidgets('$sessions sessions this week reads "$headline"', (t) async {
       await t.runAsync(() async {
@@ -85,8 +85,32 @@ void main() {
       });
       await pump(t);
       expect(textOf(t, 'week-headline'), headline);
+      final words = find.text('workouts this week');
+      expect(words, findsOneWidget);
+      double top(Finder f) => t.getTopLeft(f).dy;
+      expect(
+        top(words),
+        greaterThan(top(find.byKey(const Key('week-headline')))),
+      );
+      expect(top(words), lessThan(top(find.textContaining('kg moved'))));
     });
   }
+
+  testWidgets('a rest day past the goal still says "6 this week"', (t) async {
+    await t.runAsync(() async {
+      final upper = await plan('Upper');
+      final lower = await plan('Lower');
+      await db.saveSplit(name: 'UL', days: [upper, null, null, lower]);
+      for (var i = 0; i < 6; i++) {
+        await session(upper, DateTime(2026, 12, 14 + i % 4, 8 + i));
+      }
+    });
+    await pump(t);
+    expect(textOf(t, 'today-title'), 'Rest');
+    expect(textOf(t, 'week-headline'), 'Nothing to beat today');
+    expect(find.text('6 this week'), findsOneWidget);
+    expect(find.text('workouts this week'), findsNothing);
+  });
 
   testWidgets('without a split there is no day number or split line', (t) async {
     await t.runAsync(() => plan('Push'));
@@ -173,6 +197,7 @@ void main() {
     expect(textOf(t, 'week-headline'), 'Nothing to beat today');
     expect(find.text('Rest day'), findsOneWidget);
     expect(find.text('1 of 5 this week'), findsOneWidget);
+    expect(find.text('workouts this week'), findsNothing);
     expect(find.text('Next: Lower'), findsOneWidget);
     expect(find.text('1 exercise'), findsOneWidget);
     expect(find.text('In 2 days'), findsOneWidget);
@@ -302,8 +327,52 @@ void main() {
     expect(find.text('Could not load: boom'), findsOneWidget);
   });
 
+  testWidgets('a rest day at the goal says "5 for 5 this week"', (t) async {
+    await t.runAsync(() async {
+      final upper = await plan('Upper');
+      final lower = await plan('Lower');
+      await db.saveSplit(name: 'UL', days: [upper, null, null, lower]);
+      for (var i = 0; i < 5; i++) {
+        await session(upper, DateTime(2026, 12, 14 + i % 4, 8 + i));
+      }
+    });
+    await pump(t);
+    expect(find.text('5 for 5 this week'), findsOneWidget);
+    expect(find.text('workouts this week'), findsNothing);
+  });
+
+  for (final size in phones) {
+    for (final text in textScales) {
+      testWidgets('the lines under a big week stay on the screen '
+          '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {
+        await t.runAsync(() async {
+          final push = await plan('Push');
+          for (var i = 0; i < 12; i++) {
+            final at = DateTime(2026, 12, 14 + i % 4, 8 + i);
+            final w = await db.startWorkout(push, at);
+            await db.logSet(w, exercise, 999.5, 100, at);
+          }
+        });
+        await pump(t, size: size, text: text);
+        expect(t.takeException(), isNull);
+        expectInside(t, find.text('workouts this week'), size);
+        final moved = find.text(
+          '1,199,400 kg moved, 100% of sets reached 8 reps',
+        );
+        expect(moved, findsOneWidget);
+        expectInside(t, moved, size);
+      });
+    }
+  }
+
   /// Every state that has its own layout, with long names and old sessions.
   final states = <String, Future<void> Function()>{
+    'past the weekly goal': () async {
+      final long = await plan(longName);
+      for (var i = 0; i < 6; i++) {
+        await session(long, DateTime(2026, 12, 14 + i % 4, 8 + i));
+      }
+    },
     'a training day': () async {
       final long = await plan(longName);
       final other = await plan('Lower body and core work');

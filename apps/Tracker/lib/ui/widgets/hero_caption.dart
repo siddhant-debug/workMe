@@ -17,6 +17,7 @@ class HeroCaption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (right.isEmpty) return Text(left, style: _style);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -83,6 +83,33 @@ class FullBleed extends StatelessWidget {
   );
 }
 
+/// Takes the page's whole width and keeps the margin itself, so it can be
+/// touched in the margin too.
+abstract interface class SpansPage implements Widget {}
+
+/// The column of a top or hero panel that holds a [SpansPage] child: the other
+/// children get the margin here instead of from [PanelPage].
+class PageColumn extends StatelessWidget {
+  const PageColumn({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final w in children)
+        if (w is SpansPage)
+          w
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+            child: w,
+          ),
+    ],
+  );
+}
+
 /// Top panel, hero panel and sheet in one list.
 /// [sheet] is a list, not one column, so a long history stays lazy.
 class PanelPage extends StatelessWidget {
@@ -116,6 +143,7 @@ class PanelPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safeTop = padStatusBar ? MediaQuery.paddingOf(context).top : 0.0;
+    double side(Widget? w) => w is PageColumn ? 0 : Tokens.side;
     final pull = MediaQuery.sizeOf(context).height;
     final cap = SizedBox(
       height: Tokens.panelRadius,
@@ -131,9 +159,9 @@ class PanelPage extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
-              Tokens.side,
+              side(top),
               safeTop + 12,
-              Tokens.side,
+              side(top),
               18,
             ),
             child: top,
@@ -150,10 +178,10 @@ class PanelPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Tokens.side,
+                    padding: EdgeInsets.fromLTRB(
+                      side(hero),
                       22,
-                      Tokens.side,
+                      side(hero),
                       20,
                     ),
                     child: OnHero(child: hero!),
@@ -186,7 +214,7 @@ class PanelPage extends StatelessWidget {
           ],
         ),
         for (final w in sheet)
-          if (w is FullBleed)
+          if (w is FullBleed || w is SpansPage)
             w
           else
             Padding(

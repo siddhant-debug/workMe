@@ -128,8 +128,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     required bool canPick,
     List<PlanTab> tabs = const [],
     int? selected,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  }) => PageColumn(
     children: [
       // The button drops below the title when both do not fit on one line.
       Wrap(

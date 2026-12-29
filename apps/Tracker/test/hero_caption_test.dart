@@ -29,4 +29,22 @@ void main() {
     await pumpOn(t, const HeroCaption('', '8 exercises'));
     expect(t.getRect(find.text('8 exercises')).right, 390);
   });
+
+  testWidgets('with nothing on the right the left side takes the line', (
+    t,
+  ) async {
+    const long = 'Upper body push day, past 3 months';
+    await pumpOn(t, const HeroCaption('x', ''));
+    final oneLine = t.getSize(find.text('x')).height;
+    await pumpOn(t, const HeroCaption(long, ''));
+    expect(t.getSize(find.text(long)).height, oneLine);
+    // Wider than the half it had before.
+    expect(t.getSize(find.text(long)).width, greaterThan(195));
+  });
+
+  onEveryPhone(
+    'a long left side alone',
+    () => const HeroCaption(longName, ''),
+    (t, size) => expectInside(t, find.text(longName), size),
+  );
 }

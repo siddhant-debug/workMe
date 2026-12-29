@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../logic/plan_tabs.dart';
 import 'day_picker.dart';
+import 'panel_page.dart';
 
 /// "All", then the user's plans, on one sliding line. [selected] is a plan id,
 /// null for All.
-class PlanTabsRow extends StatelessWidget {
+class PlanTabsRow extends StatelessWidget implements SpansPage {
   const PlanTabsRow(
     this.tabs, {
     super.key,

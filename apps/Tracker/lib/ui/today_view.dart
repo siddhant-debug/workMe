@@ -191,7 +191,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
         ? '$sessions of $weeklySessionGoal'
         : sessions == weeklySessionGoal
         ? '$weeklySessionGoal for $weeklySessionGoal'
-        : '$sessions this week';
+        : '$sessions';
     final date =
         '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}';
 
@@ -229,12 +229,17 @@ class _TodayViewState extends ConsumerState<TodayView> {
                   textKey: Key('week-headline'),
                 )
               : Display(count, 64, textKey: const Key('week-headline')),
+          if (!rest)
+            const Text(
+              'workouts this week',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
           const SizedBox(height: 4),
           Text(
             s.shareAtLeast8 == null
                 ? 'No sets logged this week'
                 : '${fmtThousands(s.volume)} kg moved, '
-                      '${(s.shareAtLeast8! * 100).round()}% of sets at 8+ reps',
+                      '${(s.shareAtLeast8! * 100).round()}% of sets reached 8 reps',
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
@@ -253,8 +258,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
           _BackupNote(onTap: () => _openSettings(context, ref)),
         ],
       ),
-      hero: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      hero: PageColumn(
         children: [
           HeroCaption(
             shownSession != null
@@ -269,7 +273,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                       '${shownSession.sets == 1 ? 'set' : 'sets'}'
                 // A rest day has no exercises, so it shows the week's sessions.
                 : rest
-                ? (sessions > weeklySessionGoal ? count : '$count this week')
+                ? '$count this week'
                 : plan == null
                 ? ''
                 : _exercises(rows.length),

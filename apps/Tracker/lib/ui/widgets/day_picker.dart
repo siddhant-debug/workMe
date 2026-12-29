@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import '../../theme/tokens.dart';
+import 'panel_page.dart';
 
 /// The days to choose from, on one line that slides sideways. The chosen one
 /// is filled and kept in view.
-class DayPicker extends StatefulWidget {
+class DayPicker extends StatefulWidget implements SpansPage {
   const DayPicker(
     this.days, {
     super.key,
@@ -64,14 +68,19 @@ class _DayPickerState extends State<DayPicker> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final box = _chosen.currentContext?.findRenderObject();
       if (box == null || !_scroll.hasClients) return;
-      // Only this line scrolls, not the page around it. The start of the name
-      // wins when it is wider than the line.
-      for (final policy in [
-        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      ]) {
-        _scroll.position.ensureVisible(box, alignmentPolicy: policy);
-      }
+      // Only this line scrolls, not the page around it, and the chosen day
+      // stays out of the margins. The start of the name wins when it is wider
+      // than the line.
+      final viewport = RenderAbstractViewport.of(box);
+      final room = (Offset.zero & (box as RenderBox).size).inflate(Tokens.side);
+      double at(double alignment) =>
+          viewport.getOffsetToReveal(box, alignment, rect: room).offset;
+      final position = _scroll.position;
+      position.jumpTo(
+        math
+            .min(math.max(position.pixels, at(1)), at(0))
+            .clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
     });
   }
 
@@ -135,6 +144,8 @@ class _DayPickerState extends State<DayPicker> {
   Widget build(BuildContext context) => SingleChildScrollView(
     controller: _scroll,
     scrollDirection: Axis.horizontal,
+    // The page margin scrolls with the chips.
+    padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
     child: Row(
       children: [
         for (final (i, name) in widget.days.indexed)
