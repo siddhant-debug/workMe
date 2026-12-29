@@ -376,6 +376,7 @@ typedef TodayStats = ({
   double? shareAtLeast8, // null when no sets this week
   int streak,
   int streakDays, // days trained since the streak began
+  List<bool> recentWeeks, // goal reached, oldest first, this week last
   TodayPlan? next, // null when there are no plans
   int goal, // workouts a week
   int repsLow,
@@ -498,6 +499,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
         : shareOfSetsAtLeast8(sets, reps: repsLow),
     streak: weekStreak(dates, now, goal: goal),
     streakDays: streakDays(dates, now, goal: goal),
+    recentWeeks: recentWeeks(dates, now, goal: goal),
     next: next,
     goal: goal,
     repsLow: repsLow,

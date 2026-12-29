@@ -118,6 +118,33 @@ List<PeriodTotals> weeklyTotals(
 List<PeriodTotals> dailyTotals(List<SessionSets> sessions, DateTime today) =>
     _totals(sessions, weekStart(today), 7, 1);
 
+/// How many of [sessionDates] fall in each week, by its Monday.
+Map<DateTime, int> _perWeek(List<DateTime> sessionDates) {
+  final perWeek = <DateTime, int>{};
+  for (final d in sessionDates) {
+    final w = weekStart(d);
+    perWeek[w] = (perWeek[w] ?? 0) + 1;
+  }
+  return perWeek;
+}
+
+/// Whether each of the last 5 weeks had at least [goal] sessions, oldest
+/// first; the last is the week of [today].
+List<bool> recentWeeks(
+  List<DateTime> sessionDates,
+  DateTime today, {
+  int goal = weeklySessionGoal,
+}) {
+  final perWeek = _perWeek(sessionDates);
+  final monday = weekStart(today);
+  return [
+    for (var back = 4; back >= 0; back--)
+      (perWeek[DateTime(monday.year, monday.month, monday.day - 7 * back)] ??
+              0) >=
+          goal,
+  ];
+}
+
 /// Weeks in a row with at least [goal] sessions. A current week that has not
 /// reached the goal yet does not break the streak.
 int weekStreak(
@@ -125,11 +152,7 @@ int weekStreak(
   DateTime today, {
   int goal = weeklySessionGoal,
 }) {
-  final perWeek = <DateTime, int>{};
-  for (final d in sessionDates) {
-    final w = weekStart(d);
-    perWeek[w] = (perWeek[w] ?? 0) + 1;
-  }
+  final perWeek = _perWeek(sessionDates);
   var week = weekStart(today);
   if ((perWeek[week] ?? 0) < goal) {
     week = DateTime(week.year, week.month, week.day - 7);

@@ -331,21 +331,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (name.isNotEmpty) Text('Hi $name', style: _hiStyle),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 12,
-                      runSpacing: 2,
-                      children: [
-                        Text(date, style: _topStyle),
-                        Text(
-                          s.streak == 0
-                              ? '$goal this week starts a streak'
-                              : '${s.streak} week streak, '
-                                    '${s.streakDays} days trained',
-                          style: _topStyle.copyWith(color: Tokens.muted),
-                        ),
-                      ],
-                    ),
+                    Text(date, style: _topStyle),
                   ],
                 ),
               ),
@@ -419,6 +405,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
             ],
           ),
           _Weeks(trained: s.trainedDays, now: now, rest: rest),
+          _WeekChain(s, now),
           _BackupNote(onTap: () => _openSettings(context, ref)),
         ],
       ),
@@ -995,6 +982,131 @@ class _Day extends StatelessWidget {
               : isToday
               ? Center(child: Icon(Icons.circle, size: 8, color: Tokens.text))
               : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// The last weeks as a chain, a link filled for each week the goal was
+/// reached, under the streak in words.
+class _WeekChain extends StatelessWidget {
+  const _WeekChain(this.stats, this.now);
+
+  final TodayStats stats;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontSize: 14, fontWeight: FontWeight.w800);
+    final streak = stats.streak;
+    final days = stats.streakDays;
+    final weeks = stats.recentWeeks;
+    final monday = weekStart(now);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Container(
+        key: const Key('week-chain'),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: Tokens.control,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (streak == 0)
+              Text(
+                '${stats.goal} workouts this week starts a streak',
+                style: style,
+              )
+            else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                runSpacing: 2,
+                children: [
+                  Text(
+                    '$streak ${streak == 1 ? 'week' : 'weeks'} in a row',
+                    style: style,
+                  ),
+                  Text(
+                    '$days ${days == 1 ? 'day' : 'days'} trained',
+                    style: style.copyWith(color: Tokens.muted),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 10),
+            Row(
+              spacing: 6,
+              children: [
+                for (final (i, reached) in weeks.indexed)
+                  Expanded(
+                    child: _link(
+                      i,
+                      reached,
+                      i == weeks.length - 1
+                          ? null
+                          : DateTime(
+                              monday.year,
+                              monday.month,
+                              monday.day - 7 * (weeks.length - 1 - i),
+                            ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The [i]th link with its date under it. [week] is its Monday, null for
+  /// this week.
+  Widget _link(int i, bool reached, DateTime? week) {
+    final date = week == null ? null : '${week.day} ${months[week.month - 1]}';
+    final open = week == null && !reached;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          key: Key('week-link-$i'),
+          container: true,
+          label:
+              '${date == null ? 'This week' : 'Week of $date'}, '
+              'goal ${reached
+                  ? 'reached'
+                  : open
+                  ? 'not reached yet'
+                  : 'not reached'}',
+          child: open
+              ? Dashed(height: 12, radius: 6, color: Tokens.accent)
+              : Container(
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: reached
+                        ? Tokens.accent
+                        : Tokens.muted.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 4),
+        // The link's label says the date already.
+        ExcludeSemantics(
+          // Large text shrinks to stay under its own link.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              date ?? 'now',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Tokens.muted,
+              ),
+            ),
+          ),
         ),
       ],
     );

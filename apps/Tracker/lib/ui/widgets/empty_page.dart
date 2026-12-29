@@ -82,8 +82,12 @@ class Dashed extends StatelessWidget {
     this.width,
     required this.height,
     required this.radius,
+    this.color,
     this.child,
   });
+
+  /// Null is a faded muted.
+  final Color? color;
 
   final double? width;
   final double height;
@@ -92,7 +96,10 @@ class Dashed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _DashPainter(Tokens.muted.withValues(alpha: 0.5), radius),
+    painter: _DashPainter(
+      color ?? Tokens.muted.withValues(alpha: 0.5),
+      radius,
+    ),
     child: SizedBox(width: width, height: height, child: child),
   );
 }

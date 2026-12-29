@@ -71,7 +71,8 @@ void main() {
     await pumpToday(t);
     expect(find.text('Wednesday, 16 December'), findsOneWidget);
     expect(find.text('Today'), findsNothing);
-    expect(find.text('5 this week starts a streak'), findsOneWidget);
+    expect(find.text('5 workouts this week starts a streak'), findsOneWidget);
+    expect(find.text('5 this week starts a streak'), findsNothing);
   });
 
   testWidgets('shows the week streak', (t) async {
@@ -81,7 +82,9 @@ void main() {
       }
     });
     await pumpToday(t);
-    expect(find.text('1 week streak, 5 days trained'), findsOneWidget);
+    expect(find.text('1 week in a row'), findsOneWidget);
+    expect(find.text('5 days trained'), findsOneWidget);
+    expect(find.textContaining('week streak'), findsNothing);
   });
 
   testWidgets('counts sessions this week against the goal of 5', (t) async {

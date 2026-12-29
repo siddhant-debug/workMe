@@ -288,7 +288,10 @@ void main() {
           find.bySemanticsLabel('1 of $goal workouts this week'),
           findsOneWidget,
         );
-        expect(find.text('$goal this week starts a streak'), findsOneWidget);
+        expect(
+          find.text('$goal workouts this week starts a streak'),
+          findsOneWidget,
+        );
       });
     }
 
@@ -313,7 +316,8 @@ void main() {
         find.bySemanticsLabel('2 for 2 workouts this week'),
         findsOneWidget,
       );
-      expect(find.text('1 week streak, 2 days trained'), findsOneWidget);
+      expect(find.text('1 week in a row'), findsOneWidget);
+      expect(find.text('2 days trained'), findsOneWidget);
 
       await t.pumpWidget(const SizedBox());
       await t.runAsync(() => session(DateTime(2026, 12, 16, 9), [10]));
