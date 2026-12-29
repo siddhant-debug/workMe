@@ -25,9 +25,8 @@ class Glass extends StatelessWidget {
 
   /// How much of the bar's own colour lies over what is behind it. Lower is
   /// more see-through, but then the labels cannot be read on every theme.
-  static const tint = 0.66;
+  static const tint = 0.90;
   static const _blur = 22.0;
-  static const _colour = 1.7;
   static const radius = 33.0;
   static const _fade = Duration(milliseconds: 200);
 
@@ -76,10 +75,7 @@ class Glass extends StatelessWidget {
               duration: duration,
               builder: (_, v, _) => BackdropFilter(
                 enabled: v > 0 && !solid,
-                filter: ImageFilter.compose(
-                  outer: _saturate(1 + (_colour - 1) * v),
-                  inner: ImageFilter.blur(sigmaX: _blur * v, sigmaY: _blur * v),
-                ),
+                filter: ImageFilter.blur(sigmaX: _blur * v, sigmaY: _blur * v),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -88,18 +84,6 @@ class Glass extends StatelessWidget {
         face,
       ],
     );
-  }
-
-  static ColorFilter _saturate(double s) {
-    final r = 0.2126 * (1 - s);
-    final g = 0.7152 * (1 - s);
-    final b = 0.0722 * (1 - s);
-    return ColorFilter.matrix([
-      r + s, g, b, 0, 0, //
-      r, g + s, b, 0, 0, //
-      r, g, b + s, 0, 0, //
-      0, 0, 0, 1, 0, //
-    ]);
   }
 }
 

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/theme/tokens.dart';
@@ -24,11 +26,13 @@ void main() {
     test('the bar can be read in ${p.id}, whatever is behind it', () {
       Tokens.use(p.id);
       const white = Color(0xFFFFFFFF);
-      for (final (behind, ratio) in [
-        (Tokens.bg, 4.5),
-        (Tokens.top, 4.5),
-        (Tokens.hero, 4.5),
-        (white, 3.0),
+      // Every ratio that is too low, so one run names them all.
+      final low = <String>[];
+      for (final (name, behind) in [
+        ('page bg', Tokens.bg),
+        ('top', Tokens.top),
+        ('hero card', Tokens.hero),
+        ('white', white),
       ]) {
         final glass = Color.alphaBlend(
           Tokens.control.withValues(alpha: Glass.tint),
@@ -38,19 +42,22 @@ void main() {
           Tokens.text.withValues(alpha: 0.12),
           glass,
         );
-        expect(
-          Tokens.contrast(Tokens.soft, glass),
-          greaterThanOrEqualTo(ratio),
-          reason: 'label over $behind',
-        );
-        expect(
-          Tokens.contrast(selectedTabColor, pill),
-          greaterThanOrEqualTo(ratio),
-          reason: 'selected label over $behind',
-        );
+        for (final (label, ratio) in [
+          ('label', Tokens.contrast(Tokens.soft, glass)),
+          ('selected label', Tokens.contrast(selectedTabColor, pill)),
+        ]) {
+          if (ratio < 4.5) {
+            low.add('$label over $name: ${ratio.toStringAsFixed(2)}');
+          }
+        }
       }
+      expect(low, isEmpty);
     });
   }
+
+  test('the bar\'s own colour is nearly opaque', () {
+    expect(Glass.tint, 0.90);
+  });
 
   Widget bar(int index, {bool shown = true}) => Align(
     alignment: Alignment.bottomCenter,
@@ -82,6 +89,56 @@ void main() {
     await pumpOn(t, bar(0));
     expect(blur(t).enabled, isTrue);
     await pumpOn(t, bar(0, shown: false));
+    expect(blur(t).enabled, isFalse);
+  });
+
+  testWidgets('only blurs what is behind, without boosting its colour', (
+    t,
+  ) async {
+    await pumpOn(t, bar(0));
+    // A colour matrix composed with the blur would not be equal to it.
+    expect(blur(t).filter, ImageFilter.blur(sigmaX: 22, sigmaY: 22));
+  });
+
+  // The bar's own colour, as painted: the one box with a shadow.
+  Color painted(WidgetTester t) => t
+      .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+      .map((b) => b.decoration)
+      .whereType<BoxDecoration>()
+      .singleWhere((d) => d.boxShadow != null)
+      .color!;
+
+  testWidgets('paints its own colour at the tint, or fully when solid', (
+    t,
+  ) async {
+    await pumpOn(t, bar(0));
+    expect(painted(t), Tokens.control.withValues(alpha: Glass.tint));
+
+    await pumpOn(
+      t,
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(highContrast: true),
+          child: bar(0),
+        ),
+      ),
+    );
+    expect(painted(t), Tokens.control);
+  });
+
+  testWidgets('stays a plain blur half way through fading out', (t) async {
+    await pumpOn(t, bar(0));
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: Scaffold(body: bar(0, shown: false)),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    // Linear over 200 ms, so half the strength.
+    expect(blur(t).filter, ImageFilter.blur(sigmaX: 11, sigmaY: 11));
+    await t.pumpAndSettle();
     expect(blur(t).enabled, isFalse);
   });
 
