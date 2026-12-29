@@ -96,6 +96,21 @@ class _CompareScreenState extends State<CompareScreen> {
     });
   }
 
+  /// How much of the total change comes from the exercises in both workouts.
+  String _splitText() {
+    final split = volumeSplit(_c);
+    if (split.shared == 0) {
+      return 'No exercises in both workouts, so totals only show how much '
+          'you did.';
+    }
+    final noun = split.shared == 1 ? 'exercise' : 'exercises';
+    final other = split.otherKg;
+    return [
+      '${split.shared} $noun in both workouts: ${fmtSigned(split.sharedKg)} kg.',
+      if (other != null) 'Other exercises: ${fmtSigned(other)} kg.',
+    ].join('\n');
+  }
+
   /// The change in volume, large, over both sessions.
   Widget _hero() {
     final olderKg = _volumeOf(_c.older);
@@ -143,13 +158,7 @@ class _CompareScreenState extends State<CompareScreen> {
           if (r.label != 'Volume') _Line.row(r, onHero: true),
         const SizedBox(height: 10),
         Text(
-          switch (_c.same.length) {
-            0 =>
-              'No exercises are the same, so totals only show how much '
-                  'you did.',
-            1 => '1 exercise is the same.',
-            final n => '$n exercises are the same.',
-          },
+          _splitText(),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,

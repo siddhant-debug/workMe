@@ -95,9 +95,10 @@ void main() {
         expect(t.takeException(), isNull);
       });
 
-      testWidgets('Workout screen with Same as last time', (t) async {
+      testWidgets('Workout screen with Use last', (t) async {
         await pumpPhone(t, WorkoutScreen(planId: planId), scale);
         expect(find.byKey(const Key('same-as-last')), findsOneWidget);
+        expect(find.text('Use last: 60×10'), findsOneWidget);
         expect(find.byKey(const Key('exercise-menu')), findsOneWidget);
         expect(t.takeException(), isNull);
       });

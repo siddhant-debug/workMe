@@ -7,6 +7,9 @@ import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
+import 'support/app_font.dart';
+import 'support/widget_harness.dart';
+
 void main() {
   late AppDatabase db;
   late int planId;
@@ -86,11 +89,113 @@ void main() {
     });
   });
 
-  group('Same as last time', () {
+  group('Use last', () {
+    setUpAll(loadAppFont);
+
+    /// What the button says.
+    String label(WidgetTester t) => t
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('same-as-last')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+
+    Future<void> logSet(WidgetTester t, int number) async {
+      await t.tap(find.text('Log set $number'));
+      await settle(t);
+    }
+
     testWidgets('is not offered without history', (t) async {
       await pumpScreen(t);
       expect(find.byKey(const Key('same-as-last')), findsNothing);
     });
+
+    testWidgets('names the set that a tap fills in', (t) async {
+      await previousSession(bench, [(60, 10), (60, 9), (57.5, 8)]);
+      await pumpScreen(t);
+      expect(label(t), 'Use last: 60×10');
+      expect(find.text('Same as last time'), findsNothing);
+
+      // The steppers do not change what is offered.
+      await t.tap(find.byTooltip('Weight up'));
+      await t.pump();
+      expect(label(t), 'Use last: 60×10');
+
+      await logSet(t, 1);
+      expect(label(t), 'Use last: 60×9');
+      await logSet(t, 2);
+      expect(label(t), 'Use last: 57.5×8');
+      // Past last time's final set.
+      await logSet(t, 3);
+      expect(label(t), 'Use last: 57.5×8');
+      await t.tap(find.byTooltip('Weight up'));
+      await t.tap(find.byKey(const Key('same-as-last')));
+      await t.pump();
+      expect(textOf(t, 'weight-value'), '57.5');
+      expect(textOf(t, 'reps-value'), '8');
+    });
+
+    testWidgets('goes back a set when a logged set is deleted', (t) async {
+      await previousSession(bench, [(60, 10), (55, 9)]);
+      await pumpScreen(t);
+      await logSet(t, 1);
+      expect(label(t), 'Use last: 55×9');
+      await t.tap(find.byKey(const Key('set-1-row')));
+      await t.pump();
+      await t.tap(find.text('Delete set 1'));
+      await settle(t);
+      expect(label(t), 'Use last: 60×10');
+    });
+
+    testWidgets('a bodyweight exercise reads BW, or the added weight', (
+      t,
+    ) async {
+      final pullUps = all.firstWhere((e) => e.name == 'Pull-ups');
+      planId = await db.createPlan('Pull', [pullUps.id]);
+      await previousSession(pullUps, [(0, 8), (10, 6)]);
+      await pumpScreen(t);
+      expect(label(t), 'Use last: BW×8');
+      await logSet(t, 1);
+      expect(label(t), 'Use last: +10×6');
+    });
+
+    for (final size in phones) {
+      for (final scale in textScales) {
+        testWidgets('a long set fits ${size.width.toInt()}×'
+            '${size.height.toInt()} at $scale', (t) async {
+          await previousSession(bench, [(102.5, 12)]);
+          t.view.physicalSize = size;
+          t.view.devicePixelRatio = 1;
+          addTearDown(t.view.reset);
+          await t.pumpWidget(
+            ProviderScope(
+              overrides: [
+                databaseProvider.overrideWith((ref) => db),
+                timersEnabledProvider.overrideWithValue(false),
+              ],
+              child: MaterialApp(
+                theme: buildTheme(),
+                builder: (context, app) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scale)),
+                  child: app!,
+                ),
+                home: WorkoutScreen(planId: planId),
+              ),
+            ),
+          );
+          await settle(t);
+          final button = find.byKey(const Key('same-as-last'));
+          expect(label(t), 'Use last: 102.5×12');
+          expectInside(t, button, size);
+          expect(t.getSize(button).height, greaterThanOrEqualTo(44));
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
 
     testWidgets('puts last time\'s numbers for the set being done', (t) async {
       await previousSession(bench, [(60, 10), (60, 9), (57.5, 8)]);

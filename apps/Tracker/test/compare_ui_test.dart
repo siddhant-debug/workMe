@@ -193,7 +193,14 @@ void main() {
     expect(inside('compare-newer', 'Thu 24 Dec'), findsOneWidget);
 
     expect(inside('compare-total', '5 → 6'), findsOneWidget);
-    expect(inside('compare-total', '1 exercise is the same.'), findsOneWidget);
+    // Incline went 335 to 545 kg. The workouts went 535 to 1,035 kg.
+    Finder total(String text) => find.descendant(
+      of: key('compare-total'),
+      matching: find.textContaining(text),
+    );
+    expect(total('1 exercise in both workouts: +210 kg.'), findsOneWidget);
+    expect(total('Other exercises: +290 kg.'), findsOneWidget);
+    expect(find.textContaining('is the same'), findsNothing);
     final card = 'compare-exercise-${id('Incline dumbbell press')}';
     expect(inside(card, '335 → 545 kg'), findsOneWidget);
     final gain = t.widget<Text>(inside(card, '+210 kg (+63%)'));
@@ -213,10 +220,11 @@ void main() {
     await open(t, push21, pull22);
     expect(
       find.text(
-        'No exercises are the same, so totals only show how much you did.',
+        'No exercises in both workouts, so totals only show how much you did.',
       ),
       findsOneWidget,
     );
+    expect(find.textContaining('Other exercises'), findsNothing);
     expect(find.text('Same exercises'), findsNothing);
   });
 

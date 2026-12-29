@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../db/database.dart';
 import '../logic/best_day.dart';
+import '../logic/chart_dates.dart';
 import '../logic/format.dart';
 import '../logic/lifts_up.dart';
 import '../logic/plan_tabs.dart';
@@ -942,9 +943,8 @@ class _WeeklyCardState extends State<_WeeklyCard>
     final avg = done.isEmpty
         ? 0
         : done.fold<num>(0, (a, b) => a + b) / done.length;
-    final pct = prev > 0 ? ((cur - prev) / prev * 100).round() : null;
-    final change = pct == null ? '' : ' (${pct >= 0 ? '+' : ''}$pct%)';
-    final text = 'This week ${_fmt(cur)} vs ${_fmt(prev)} last week$change.';
+    final text =
+        'This week so far ${_fmt(cur)}. Last week ${_fmt(prev)} in total.';
     return done.isEmpty
         ? text
         : '$text Average of the weeks you trained: ${_fmt(avg.round())}.';
@@ -978,34 +978,64 @@ class _Chart extends StatelessWidget {
   final DateTime today;
   final Target target;
 
-  DateTime get _start => sessions.first.date;
+  /// Whole calendar days after the first session. In UTC, so that a clock
+  /// change does not shorten a day.
+  int _day(DateTime d) {
+    final s = sessions.first.date;
+    return DateTime.utc(
+      d.year,
+      d.month,
+      d.day,
+    ).difference(DateTime.utc(s.year, s.month, s.day)).inDays;
+  }
 
-  double _x(DateTime d) => d.difference(_start).inMinutes / 1440.0;
-
-  String _dateAt(double x) {
-    final d = _start.add(Duration(minutes: (x * 1440).round()));
+  String _dateText(int day) {
+    final s = sessions.first.date;
+    final d = DateTime(s.year, s.month, s.day + day);
     return '${d.day} ${months[d.month - 1]}';
+  }
+
+  /// How wide the date under [day] is drawn.
+  double _dateWidth(BuildContext context, int day, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: _dateText(day),
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
   }
 
   @override
   Widget build(BuildContext context) {
+    final days = [for (final s in sessions) _day(s.date)];
     final spots = [
-      for (final s in sessions) FlSpot(_x(s.date), bestSet(s.sets)!.weightKg),
+      for (var i = 0; i < sessions.length; i++)
+        FlSpot(days[i].toDouble(), bestSet(sessions[i].sets)!.weightKg),
     ];
-    final now = math.max(_x(today), spots.last.x);
+    final now = math.max(_day(today).toDouble(), spots.last.x);
     // The next session sits a little after today.
     final gap = math.max(1.0, now * 0.06);
     final next = FlSpot(now + gap, target.weightKg);
-    // Up to four dates, at least a day apart, none after today.
-    final dateStep = math.max(1.0, now / 3);
     final weights = [...spots.map((s) => s.y), next.y];
     final axis = weightAxis(weights.reduce(math.min), weights.reduce(math.max));
 
     final label = TextStyle(color: Tokens.onHero, fontSize: 11);
-    return LineChart(
+    final minX = -gap / 2;
+    final maxX = next.x + gap / 2;
+    // Grows with the text, so a number never wraps.
+    final leftSize = MediaQuery.textScalerOf(context).scale(11) * 3.6;
+    final widths = {for (final d in days) d: _dateWidth(context, d, label)};
+    final labelWidth = widths.values.reduce(math.max);
+
+    Widget chart(List<int> dated, double Function(int) shift) => LineChart(
       LineChartData(
-        minX: -gap / 2,
-        maxX: next.x + gap / 2,
+        minX: minX,
+        maxX: maxX,
         minY: axis.min,
         maxY: axis.max,
         gridData: FlGridData(
@@ -1025,23 +1055,24 @@ class _Chart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: MediaQuery.textScalerOf(context).scale(11) + 16,
-              interval: dateStep,
+              interval: 1,
               minIncluded: false,
               maxIncluded: false,
-              getTitlesWidget: (v, meta) => v < -0.01 || v > now + 0.01
-                  ? const SizedBox.shrink()
-                  : SideTitleWidget(
+              getTitlesWidget: (v, meta) => dated.contains(v)
+                  ? SideTitleWidget(
                       meta: meta,
-                      fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
-                      child: Text(_dateAt(v), style: label),
-                    ),
+                      child: Transform.translate(
+                        offset: Offset(shift(v.round()), 0),
+                        child: Text(_dateText(v.round()), style: label),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              // Grows with the text, so a number never wraps.
-              reservedSize: MediaQuery.textScalerOf(context).scale(11) * 3.6,
+              reservedSize: leftSize,
               interval: axis.step,
               getTitlesWidget: (v, meta) => SideTitleWidget(
                 meta: meta,
@@ -1076,6 +1107,29 @@ class _Chart extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    // Which dates fit depends on how wide a day is drawn.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final dayWidth = (constraints.maxWidth - leftSize) / (maxX - minX);
+        // A date is centred on its point. The card reaches Tokens.side past
+        // the chart; one that would pass that edge moves left to end on it.
+        double shift(int day) => math.min(
+          0,
+          constraints.maxWidth +
+              Tokens.side -
+              (leftSize + (day - minX) * dayWidth + widths[day]! / 2),
+        );
+        final dated = chartDateDays(days, minGap: (labelWidth + 6) / dayWidth);
+        // A moved last date must not run into the one before it.
+        dated.removeWhere(
+          (d) =>
+              d != days.last &&
+              (days.last - d) * dayWidth < labelWidth + 6 - shift(days.last),
+        );
+        return chart(dated, shift);
+      },
     );
   }
 }

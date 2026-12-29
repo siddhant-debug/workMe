@@ -103,10 +103,48 @@ void main() {
     expect(change(t).style!.color, Tokens.text);
     expect(
       find.text(
-        'No exercises are the same, so totals only show how much you did.',
+        'No exercises in both workouts, so totals only show how much you did.',
       ),
       findsOneWidget,
     );
+    expect(find.textContaining('Other exercises'), findsNothing);
+  });
+
+  testWidgets('only shared exercises: one sentence, no rest', (t) async {
+    await pump(t, session(21, both, kg: 100), session(24, both, kg: 150));
+    expect(
+      find.textContaining('1 exercise in both workouts: +4,200 kg.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Other exercises'), findsNothing);
+  });
+
+  testWidgets('several shared exercises and the rest', (t) async {
+    // Each exercise is 7 sets of 10. Shared: two, each +2.5 kg a rep. Other:
+    // one on each side, the newer 2.5 kg heavier.
+    await pump(
+      t,
+      session(21, [(1, 'Bench'), (2, 'Fly'), (3, 'Press')], kg: 100, reps: 10),
+      session(24, [(1, 'Bench'), (2, 'Fly'), (4, 'Squat')], kg: 102.5, reps: 10),
+    );
+    expect(
+      find.textContaining('2 exercises in both workouts: +350 kg.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Other exercises: +175 kg.'), findsOneWidget);
+  });
+
+  testWidgets('a loss and no change are written plainly', (t) async {
+    await pump(
+      t,
+      session(21, [(1, 'Bench'), (2, 'Fly')], kg: 100, reps: 10),
+      session(24, [(1, 'Bench')], kg: 100, reps: 10),
+    );
+    expect(
+      find.textContaining('1 exercise in both workouts: 0 kg.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Other exercises: −7,000 kg.'), findsOneWidget);
   });
 
   testWidgets('an older volume of 0 shows the kg change', (t) async {
@@ -169,6 +207,15 @@ void main() {
       expectInside(t, find.byKey(const Key('compare-change')), size);
       expectTapTarget(t, find.byKey(const Key('compare-back')));
       final list = find.byType(Scrollable).first;
+      // The two sentences under the totals.
+      for (final line in [
+        find.textContaining('1 exercise in both workouts: −1,610 kg.'),
+        find.textContaining('Other exercises: −1,610 kg.'),
+      ]) {
+        await t.scrollUntilVisible(line, 100, scrollable: list);
+        expectInside(t, line, size);
+        expect(t.takeException(), isNull);
+      }
       await t.scrollUntilVisible(
         find.byKey(const Key('compare-exercise-1')),
         200,

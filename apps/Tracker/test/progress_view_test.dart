@@ -380,8 +380,28 @@ void main() {
       expect(text(t, 'weekly-when'), 'Week of 14 Dec, so far');
       expect(
         text(t, 'weekly-summary'),
-        'This week 900 kg vs 1,500 kg last week (-40%). '
+        'This week so far 900 kg. Last week 1,500 kg in total. '
         'Average of the weeks you trained: 1,500 kg.',
+      );
+      expect(find.textContaining('%'), findsNothing);
+    });
+
+    testWidgets('sets and sessions read the same way', (t) async {
+      await twoWeeks(t);
+      await scrollToCard(t);
+      await t.tap(find.byKey(const Key('metric-sets')));
+      await t.pump();
+      expect(
+        text(t, 'weekly-summary'),
+        'This week so far 2 sets. Last week 3 sets in total. '
+        'Average of the weeks you trained: 3 sets.',
+      );
+      await t.tap(find.byKey(const Key('metric-sessions')));
+      await t.pump();
+      expect(
+        text(t, 'weekly-summary'),
+        'This week so far 1 session. Last week 1 session in total. '
+        'Average of the weeks you trained: 1 session.',
       );
     });
 
@@ -432,6 +452,20 @@ void main() {
       );
     });
 
+    testWidgets('a week off reads 0, with the average of the others', (t) async {
+      await t.runAsync(() async {
+        await log(DateTime(2026, 12, 1, 9), bench, 50, [10]);
+        await log(DateTime(2026, 12, 15, 9), bench, 50, [8]);
+      });
+      await pumpDetail(t, bench);
+      await scrollToCard(t);
+      expect(
+        text(t, 'weekly-summary'),
+        'This week so far 400 kg. Last week 0 kg in total. '
+        'Average of the weeks you trained: 500 kg.',
+      );
+    });
+
     testWidgets('a range with only one week still draws', (t) async {
       await t.runAsync(() async {
         await log(DateTime(2026, 12, 15, 9), bench, 50, [10]);
@@ -441,7 +475,7 @@ void main() {
       expect(text(t, 'weekly-readout'), '500 kg');
       expect(
         text(t, 'weekly-summary'),
-        'This week 500 kg vs 0 kg last week.',
+        'This week so far 500 kg. Last week 0 kg in total.',
       );
     });
   });

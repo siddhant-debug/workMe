@@ -5,6 +5,7 @@ import '../data/similar_exercises.dart';
 import 'format.dart';
 import 'stats.dart';
 import 'suggestion.dart';
+import 'volume_change.dart';
 
 typedef CompareExercise = ({
   int id,
@@ -96,6 +97,28 @@ WorkoutComparison compareWorkouts(CompareSession a, CompareSession b) {
       for (final e in newer.exercises)
         if (!olderIds.contains(e.id)) e,
     ],
+  );
+}
+
+/// The volume change of the exercises in both workouts, and the rest of the
+/// total change. [otherKg] is null when neither workout has other exercises.
+({int shared, double sharedKg, double? otherKg}) volumeSplit(
+  WorkoutComparison c,
+) {
+  final shared = volumeChange(
+    volumeKg([for (final e in c.same) ...e.older.sets]),
+    volumeKg([for (final e in c.same) ...e.newer.sets]),
+  ).kg;
+  final total = volumeChange(
+    volumeKg(_allSets(c.older)),
+    volumeKg(_allSets(c.newer)),
+  ).kg;
+  return (
+    shared: c.same.length,
+    sharedKg: shared,
+    otherKg: c.onlyOlder.isEmpty && c.onlyNewer.isEmpty
+        ? null
+        : roundKg(total - shared),
   );
 }
 

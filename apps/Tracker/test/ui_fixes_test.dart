@@ -246,17 +246,20 @@ void main() {
       await log(DateTime(2026, 12, 8, 12), bench, [(60, 8)]);
       await log(DateTime(2026, 12, 14, 12), bench, [(62.5, 8)]);
       await openDetail(t, bench);
-      // 12 days, so a date every 4 days, up to today.
-      for (final d in ['8 Dec', '12 Dec', '16 Dec', '20 Dec']) {
+      // Dates only under the two sessions: none between them, after them or
+      // under the next target.
+      final chart = find.byKey(const Key('progress-chart'));
+      for (final d in ['8 Dec', '14 Dec']) {
         expect(
-          find.descendant(
-            of: find.byKey(const Key('progress-chart')),
-            matching: find.text(d),
-          ),
+          find.descendant(of: chart, matching: find.text(d)),
           findsOneWidget,
           reason: d,
         );
       }
+      expect(
+        find.descendant(of: chart, matching: find.textContaining('Dec')),
+        findsNWidgets(2),
+      );
       expect(find.byKey(const Key('one-session-hint')), findsNothing);
       expect(t.takeException(), isNull);
     });

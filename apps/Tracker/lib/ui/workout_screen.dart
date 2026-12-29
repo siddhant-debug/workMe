@@ -84,6 +84,11 @@ class _Row {
     editing = null;
   }
 
+  /// Last time's set for the one being done now, or its final one. Only when
+  /// [last] is not empty.
+  SetLog get lastForCurrent =>
+      last[done.length < last.length ? done.length : last.length - 1];
+
   /// For these the weight is the extra weight on top of the body.
   bool get bodyweight => exercise.equipment == 'Bodyweight';
 
@@ -805,12 +810,8 @@ class _ExercisePageState extends State<_ExercisePage> {
               onSame: r.last.isEmpty || r.editing != null
                   ? null
                   : () => setState(() {
-                      // The set being done now, or the last one last time.
-                      final i = r.done.length < r.last.length
-                          ? r.done.length
-                          : r.last.length - 1;
-                      r.weight = r.last[i].weightKg;
-                      r.reps = r.last[i].reps;
+                      r.weight = r.lastForCurrent.weightKg;
+                      r.reps = r.lastForCurrent.reps;
                     }),
             ),
             sheet: [
@@ -1162,7 +1163,10 @@ class _TargetHero extends StatelessWidget {
                   minimumSize: const Size(44, 44),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('Same as last time'),
+                child: Text(
+                  'Use last: '
+                  '${fmtSet(row.lastForCurrent, bodyweight: row.bodyweight)}',
+                ),
               ),
           ],
         ),
