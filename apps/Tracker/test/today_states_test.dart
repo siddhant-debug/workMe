@@ -272,6 +272,83 @@ void main() {
     await db.finishWorkout(w, at.add(const Duration(hours: 1)));
   }
 
+  /// Whether the chip of day [i] has a tick.
+  bool ticked(int i) => find
+      .descendant(
+        of: find.byWidgetPredicate((w) {
+          final key = w.key;
+          return key == Key('split-day-$i') ||
+              key == Key('split-day-$i-current');
+        }),
+        matching: find.byIcon(Icons.check),
+      )
+      .evaluate()
+      .isNotEmpty;
+
+  testWidgets('every day done this week is ticked', (t) async {
+    await t.runAsync(() async {
+      final push = await plan('Push');
+      final pull = await plan('Pull');
+      final legs = await plan('Legs');
+      await db.saveSplit(name: 'PPL', days: [push, pull, legs]);
+      await session(push, DateTime(2026, 12, 14, 9));
+      await session(pull, DateTime(2026, 12, 15, 9));
+    });
+    await pump(t);
+    expect([for (var i = 0; i < 3; i++) ticked(i)], [true, true, false]);
+    expect(find.byKey(const Key('split-day-2-current')), findsOneWidget);
+  });
+
+  testWidgets('today\'s unfinished workout gets no tick', (t) async {
+    await t.runAsync(() async {
+      final push = await plan('Push');
+      final pull = await plan('Pull');
+      await db.saveSplit(name: 'PP', days: [push, pull]);
+      await session(push, DateTime(2026, 12, 17, 9));
+      await session(pull, DateTime(2026, 12, 18, 9));
+    });
+    await pump(t);
+    expect([ticked(0), ticked(1)], [true, false]);
+  });
+
+  testWidgets('with no split, the plans trained this week are ticked', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      final push = await plan('Push');
+      final pull = await plan('Pull');
+      await plan('Legs');
+      await session(push, DateTime(2026, 12, 13, 9));
+      await session(pull, DateTime(2026, 12, 15, 9));
+    });
+    await pump(t);
+    expect([for (var i = 0; i < 3; i++) ticked(i)], [false, true, false]);
+  });
+
+  testWidgets('the chips open with today\'s at the left', (t) async {
+    await t.runAsync(() async {
+      final ids = [
+        for (final name in [
+          'Upper body strength',
+          'Lower body and core',
+          'Arms and shoulders',
+          'Back and biceps',
+          'Legs and glutes',
+        ])
+          await plan(name),
+      ];
+      await db.saveSplit(name: 'Five', days: ids);
+      await session(ids[0], DateTime(2026, 12, 14, 9));
+      await session(ids[1], DateTime(2026, 12, 15, 9));
+    });
+    await pump(t, size: Size(phones.first.width, 2400));
+    final chip = find.descendant(
+      of: find.byKey(const Key('split-day-2-current')),
+      matching: find.byType(InkWell),
+    );
+    expect(t.getRect(chip).left, closeTo(Tokens.side, 0.5));
+  });
+
   testWidgets('after today\'s workout Today shows it, then the next one', (
     t,
   ) async {

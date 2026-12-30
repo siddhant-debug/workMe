@@ -455,7 +455,8 @@ class _TodayViewState extends ConsumerState<TodayView> {
               [for (final d in days) d?.name],
               onHero: true,
               selected: picked != null ? pick!.index : suggested,
-              done: session != null && session.finished ? trained : null,
+              lead: suggested,
+              done: s.done,
               onSelect: (i) => setState(
                 () => _pick = (
                   index: i,
