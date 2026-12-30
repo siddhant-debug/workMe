@@ -183,7 +183,9 @@ void main() {
     });
     await pump(t, SplitBuilderScreen(plans: plans), size, text);
     expect(
-      t.widget<TextField>(find.byKey(const Key('splitName'))).textCapitalization,
+      t
+          .widget<TextField>(find.byKey(const Key('splitName')))
+          .textCapitalization,
       TextCapitalization.words,
     );
     expectTapTarget(t, find.byTooltip('Back'));
@@ -229,6 +231,14 @@ void main() {
   onPhones('muscle guide', (t, size, text) async {
     await pump(t, const MuscleGuideScreen(), size, text);
     expectTapTarget(t, find.byTooltip('Back'));
+    final legs = find.byKey(const Key('guide-group-5'), skipOffstage: false);
+    await t.ensureVisible(legs);
+    await t.pumpAndSettle();
+    await t.tap(legs);
+    await t.pumpAndSettle();
+    await reach(t, find.byKey(const Key('guide-side-back')), size);
+    await t.tap(find.byKey(const Key('guide-side-back')));
+    await t.pumpAndSettle();
     final chip = find.byKey(const Key('guide-chip-hamstringsInner'));
     await reach(t, chip, size);
     await t.tap(chip);

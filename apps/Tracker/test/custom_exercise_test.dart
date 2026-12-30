@@ -110,6 +110,7 @@ void main() {
     await t.tap(find.text('Dumbbell').last);
     await t.pumpAndSettle();
     await pick(t, 'main', 'upperChest');
+    // Front delts is filled in already, so one tap takes it off.
     await pick(t, 'helping', 'frontDelt');
 
     await t.tap(find.byKey(const Key('custom-save')));
@@ -126,7 +127,40 @@ void main() {
     expect(saved.category, 'push');
     expect(saved.equipment, 'Dumbbell');
     expect(muscleInfo('Landmine press').primary, [Muscle.upperChest]);
-    expect(muscleInfo('Landmine press').secondary, [Muscle.frontDelt]);
+    expect(muscleInfo('Landmine press').secondary, [
+      Muscle.lowerChest,
+      Muscle.tricepsLong,
+      Muscle.tricepsLateral,
+      Muscle.tricepsMedial,
+    ]);
+  });
+
+  const note = 'Filled in for you. Change if needed.';
+
+  testWidgets('helping muscles are filled in from the main one', (t) async {
+    await openOwnForm(t);
+    expect(find.text(note), findsNothing);
+    await pick(t, 'main', 'sideDelt');
+    expect(find.text(note), findsOneWidget);
+    expect(find.text('Traps'), findsOneWidget);
+
+    // A new main muscle refills them.
+    await pick(t, 'main', 'sideDelt');
+    await pick(t, 'main', 'glutes');
+    expect(find.text('Traps'), findsNothing);
+    expect(find.text('Hamstrings (outer), Hamstrings (inner)'), findsOneWidget);
+  });
+
+  testWidgets('helping muscles you changed are left alone', (t) async {
+    await openOwnForm(t);
+    await pick(t, 'main', 'sideDelt');
+    await pick(t, 'helping', 'traps');
+    await pick(t, 'helping', 'abs');
+    expect(find.text(note), findsNothing);
+
+    await pick(t, 'main', 'glutes');
+    expect(find.text('Abs'), findsOneWidget);
+    expect(find.textContaining('Hamstrings'), findsNothing);
   });
 
   testWidgets('a name that is taken shows a message', (t) async {
@@ -182,6 +216,56 @@ void main() {
       (await t.runAsync(() => db.catalogue()))!.any((e) => e.name == 'Mine'),
       isFalse,
     );
+  });
+
+  Future<void> showCustom(WidgetTester t) async {
+    final chip = find.text('Custom', skipOffstage: false);
+    await t.ensureVisible(chip);
+    await t.pumpAndSettle();
+    await t.tap(chip);
+    await t.pumpAndSettle();
+  }
+
+  const none = "You haven't made any exercises yet.";
+
+  testWidgets('the Custom tab is empty until you make one', (t) async {
+    await openBuilder(t);
+    await showCustom(t);
+    expect(find.text(none), findsOneWidget);
+    expect(find.text('Barbell bench press'), findsNothing);
+    expect(find.byKey(const Key('add-own-exercise')), findsOneWidget);
+  });
+
+  testWidgets('the Custom tab lists only your own exercises', (t) async {
+    await t.runAsync(() async {
+      await db.seedCatalogueIfEmpty();
+      await db.addCustomExercise(
+        name: 'Mine',
+        category: ExerciseCategory.pull,
+        equipment: 'Cable',
+        muscles: (primary: [Muscle.lats], secondary: []),
+      );
+    });
+    await openBuilder(t);
+    await showCustom(t);
+    expect(find.text('Mine'), findsOneWidget);
+    expect(find.text('Barbell bench press'), findsNothing);
+    expect(find.text(none), findsNothing);
+    expect(find.byTooltip('Muscles for Mine'), findsOneWidget);
+    expect(find.byTooltip('Delete Mine'), findsOneWidget);
+  });
+
+  testWidgets('after making one, Custom is open with it ticked', (t) async {
+    await openOwnForm(t);
+    await t.enterText(find.byKey(const Key('custom-name')), 'Landmine press');
+    await pick(t, 'main', 'upperChest');
+    await t.tap(find.byKey(const Key('custom-save')));
+    await settle(t);
+    expect(find.text('Barbell bench press'), findsNothing);
+    expect(find.text('Your plan (1)'), findsOneWidget);
+    // Once in "Your plan", once in the list under it.
+    expect(find.text('Landmine press'), findsNWidgets(2));
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
   });
 
   testWidgets('catalogue exercises have no delete button', (t) async {

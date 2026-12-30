@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/exercise_catalogue.dart';
 import '../data/muscles.dart';
+import '../logic/helping_muscles.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/body_diagram.dart';
@@ -49,6 +50,9 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
   final _helping = <Muscle>[];
   String? _error;
 
+  /// Once the user changes the helping muscles, they are not refilled.
+  bool _helpingTouched = false;
+
   /// The muscle drop-down that is open: 'main', 'helping' or none.
   String? _open;
 
@@ -75,6 +79,13 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
       if (!list.remove(m)) {
         other.remove(m);
         list.add(m);
+      }
+      if (identical(list, _helping)) {
+        _helpingTouched = true;
+      } else if (!_helpingTouched) {
+        _helping
+          ..clear()
+          ..addAll(suggestedHelping(_main));
       }
     });
   }
@@ -138,6 +149,14 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
           _title('Helping muscles (optional)'),
           const SizedBox(height: 6),
           _muscleDropdown('helping', 'None', _helping, _main),
+          if (!_helpingTouched && _helping.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Filled in for you. Change if needed.',
+                style: TextStyle(fontSize: 14, color: Tokens.muted),
+              ),
+            ),
           const SizedBox(height: 16),
           SizedBox(
             height: 300,

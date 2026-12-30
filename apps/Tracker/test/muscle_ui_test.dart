@@ -9,6 +9,7 @@ import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/plans_view.dart';
 import 'package:tracker/ui/widgets/body_diagram.dart';
+import 'package:tracker/ui/widgets/muscle_zoom.dart';
 
 void main() {
   late AppDatabase db;
@@ -45,7 +46,10 @@ void main() {
           clockProvider.overrideWithValue(() => now),
           timersEnabledProvider.overrideWithValue(false),
         ],
-        child: MaterialApp(theme: buildTheme(), home: Scaffold(body: home)),
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: Scaffold(body: home),
+        ),
       ),
     );
     await settle(t);
@@ -96,29 +100,10 @@ void main() {
       await t.scrollUntilVisible(find.text('Muscle guide'), 200);
       await t.tap(find.text('Muscle guide'));
       await t.pumpAndSettle();
-      expect(find.byType(BodyDiagram), findsOneWidget);
+      expect(find.byType(MuscleZoom), findsOneWidget);
       for (final p in BodyPart.values) {
         expect(find.text(p.label), findsOneWidget);
       }
-    });
-
-    testWidgets('tapping a muscle highlights it on the figure', (t) async {
-      await pump(t, const PlansView());
-      await t.scrollUntilVisible(find.text('Muscle guide'), 200);
-      await t.tap(find.text('Muscle guide'));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('guide-chip-tricepsLong')));
-      await t.pumpAndSettle();
-      final d = t.widget<BodyDiagram>(find.byType(BodyDiagram));
-      expect(d.primary, [Muscle.tricepsLong]);
-      expect(
-        t.widget<Text>(find.byKey(const Key('guide-selected'))).data,
-        'Triceps (long head)',
-      );
-      // Tapping it again clears the highlight.
-      await t.tap(find.byKey(const Key('guide-chip-tricepsLong')));
-      await t.pumpAndSettle();
-      expect(t.widget<BodyDiagram>(find.byType(BodyDiagram)).primary, isEmpty);
     });
   });
 

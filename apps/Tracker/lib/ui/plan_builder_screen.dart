@@ -17,6 +17,9 @@ import 'widgets/section_head.dart';
 import 'widgets/square_button.dart';
 import 'widgets/swipe_tabs.dart';
 
+/// The tab of the user's own exercises, after the body parts.
+const _customPart = 'Custom';
+
 class PlanBuilderScreen extends ConsumerStatefulWidget {
   /// Builds a new plan, or edits [editing].
   const PlanBuilderScreen({super.key, this.editing});
@@ -30,6 +33,7 @@ class PlanBuilderScreen extends ConsumerStatefulWidget {
 class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   final _name = TextEditingController();
   final _picked = <Exercise>[];
+
   /// The body part shown, null for all of them.
   String? _part;
   String _query = '';
@@ -94,7 +98,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
     if (!mounted) return;
     setState(() {
       final e = all.firstWhere((x) => x.id == id);
-      _part = null;
+      _part = _customPart;
       if (!_isPicked(e)) _picked.add(e);
     });
   }
@@ -168,6 +172,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
         (e) => e.muscle,
       ))
         g.part,
+      _customPart,
     ];
     // The swipe takes tabs with ids: here a tab's id is its place.
     final tabs = [
@@ -175,7 +180,8 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
         (planId: i, name: part, exerciseIds: const <int>[]),
     ];
     final at = _part == null ? null : parts.indexOf(_part!);
-    void showPart(int? i) => setState(() => _part = i == null ? null : parts[i]);
+    void showPart(int? i) =>
+        setState(() => _part = i == null ? null : parts[i]);
     final page = Scaffold(
       body: PanelPage(
         bottomInset: 24,
@@ -277,13 +283,17 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
             ),
             error: (e, _) => Text('Could not load exercises: $e'),
             data: (all) {
+              final own = _part == _customPart;
               final shown = [
                 for (final g in byBodyPart(
-                  all.where(_matches),
+                  all.where((e) => (!own || e.isCustom) && _matches(e)),
                   (e) => e.muscle,
                 ))
-                  if (_part == null || g.part == _part) g,
+                  if (_part == null || own || g.part == _part) g,
               ];
+              final empty = own && !all.any((e) => e.isCustom)
+                  ? "You haven't made any exercises yet."
+                  : 'No exercise matches.';
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -291,7 +301,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
                     Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        'No exercise matches.',
+                        empty,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Tokens.muted),
                       ),
@@ -325,18 +335,13 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
 }
 
 const _title = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
-TextStyle get _caption => TextStyle(
-  fontSize: 14,
-  fontWeight: FontWeight.w500,
-  color: Tokens.muted,
-);
+TextStyle get _caption =>
+    TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tokens.muted);
 
 /// A row of the sheet, with the line above it.
 BoxDecoration _line(bool first) => BoxDecoration(
   border: Border(
-    top: first
-        ? BorderSide.none
-        : BorderSide(color: Tokens.line, width: 1.5),
+    top: first ? BorderSide.none : BorderSide(color: Tokens.line, width: 1.5),
   ),
 );
 
