@@ -370,6 +370,7 @@ typedef TodayStats = ({
   TodaySplit? split, // null when no split is active or it has no plan day
   List<TodayDay?> days, // the split's days, null for rest; else every plan
   TodaySession? session, // null when nothing was logged today
+  Set<int> done, // places of [days] trained this week
   Set<DateTime> trainedDays, // every day with a workout, at midnight
   int sessionsThisWeek,
   double volume, // kg lifted this week
@@ -436,6 +437,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
   TodayPlan? next;
   TodaySplit? split;
   final plans = await db.allDayPlans();
+  final history = await db.planSessions();
   var choices = <TodayDay?>[
     for (final p in plans) (planId: p.id, name: p.name),
   ];
@@ -444,7 +446,7 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     final active = await db.activeSplit();
     if (active != null) {
       final days = await db.daysOfSplit(active.id);
-      final at = nextInSplit(days, await db.planSessions(), now);
+      final at = nextInSplit(days, history, now);
       if (at != null) {
         fromSplit = plans.firstWhere((p) => p.id == days[at.upNext]);
         final names = {for (final p in plans) p.id: p.name};
@@ -487,10 +489,24 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     );
   }
 
+  // Today's workout gets its tick only once it is finished.
+  final open = latest != null && latest.workout.endedAt == null
+      ? latest.workout
+      : null;
+  final done = doneThisWeek(
+    [for (final d in choices) d?.planId],
+    [
+      for (final s in history)
+        if (s.planId != open?.planId || s.date != open?.startedAt) s,
+    ],
+    now,
+  );
+
   return (
     split: split,
     days: choices,
     session: session,
+    done: done,
     trainedDays: {for (final d in dates) DateTime(d.year, d.month, d.day)},
     sessionsThisWeek: thisWeek.length,
     volume: volumeKg(sets),

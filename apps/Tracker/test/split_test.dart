@@ -94,6 +94,39 @@ void main() {
     });
   });
 
+  group('doneThisWeek', () {
+    // 28 Dec 2026 is a Monday.
+    final wednesday = dec(30);
+
+    test('ticks the days trained since Monday, not before', () {
+      final history = [s(upper, 27), s(lower, 28), s(legs, 29)];
+      expect(doneThisWeek([upper, lower, legs], history, wednesday), {1, 2});
+    });
+
+    test('a repeated plan ticks the place the split had got to', () {
+      const days = [push, upper, legs, push, upper, legs];
+      final history = [s(push, 21), s(upper, 22), s(legs, 23), s(push, 28)];
+      expect(doneThisWeek(days, history, wednesday), {3});
+    });
+
+    test('a split of seven days ticks from its start again', () {
+      const week = [push, upper, legs, push, upper, legs, null];
+      final history = [s(push, 21), s(upper, 22), s(push, 28)];
+      expect(doneThisWeek(week, history, wednesday), {0});
+    });
+
+    test('a list of plans ticks the plans trained', () {
+      final history = [s(legs, 27), s(push, 28), s(lower, 29), s(push, 30)];
+      expect(doneThisWeek([upper, lower, push], history, wednesday), {1, 2});
+    });
+
+    test('nothing to tick', () {
+      expect(doneThisWeek([upper, null], [], wednesday), isEmpty);
+      expect(doneThisWeek([], [s(upper, 28)], wednesday), isEmpty);
+      expect(doneThisWeek([null], [s(upper, 28)], wednesday), isEmpty);
+    });
+  });
+
   group('saved splits', () {
     late AppDatabase db;
     late int a;

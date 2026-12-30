@@ -148,6 +148,78 @@ void main() {
       )
       .position;
 
+  group('a lead chip', () {
+    const names = [
+      'Upper body strength',
+      'Lower body and core',
+      'Arms and shoulders',
+      'Back and biceps',
+      'Legs and glutes',
+    ];
+    late int lead;
+    late int selected;
+    late StateSetter change;
+
+    Future<void> open(WidgetTester t, int at, {double text = 1}) async {
+      lead = selected = at;
+      await pumpOn(
+        t,
+        StatefulBuilder(
+          builder: (context, setState) {
+            change = setState;
+            return DayPicker(
+              names,
+              lead: lead,
+              selected: selected,
+              onSelect: (i) => setState(() => selected = i),
+            );
+          },
+        ),
+        size: phones.first,
+        text: text,
+      );
+      await t.pumpAndSettle();
+    }
+
+    Finder chip(int i) => find.descendant(
+      of: find.byKey(Key('split-day-$i${i == selected ? '-current' : ''}')),
+      matching: find.byType(InkWell),
+    );
+
+    for (final text in textScales) {
+      testWidgets('is at the left margin on open, at $text', (t) async {
+        await open(t, 2, text: text);
+        expect(t.getRect(chip(2)).left, closeTo(Tokens.side, 0.5));
+      });
+    }
+
+    testWidgets('near the end, the row only goes to its end', (t) async {
+      await open(t, 4);
+      expect(row(t).pixels, row(t).maxScrollExtent);
+      expect(t.getRect(chip(4)).right, phones.first.width - Tokens.side);
+    });
+
+    testWidgets('tapping another chip does not jump the row', (t) async {
+      await open(t, 2);
+      // Slides the row so the next chip starts in the middle of the screen.
+      row(t).jumpTo(row(t).pixels + t.getRect(chip(3)).left - 160);
+      await t.pumpAndSettle();
+      await t.tapAt(t.getRect(chip(3)).centerLeft + const Offset(10, 0));
+      await t.pumpAndSettle();
+      expect(selected, 3);
+      // Only as far as it takes to show the chip, not back to the lead.
+      expect((t.getRect(chip(2)).left - Tokens.side).abs(), greaterThan(1));
+      expect(t.getRect(chip(3)).left, greaterThanOrEqualTo(Tokens.side - 0.5));
+    });
+
+    testWidgets('the row follows when the lead changes', (t) async {
+      await open(t, 1);
+      change(() => lead = selected = 2);
+      await t.pumpAndSettle();
+      expect(t.getRect(chip(2)).left, closeTo(Tokens.side, 0.5));
+    });
+  });
+
   /// Slides the row so chip [i] lies under [x], then taps there.
   Future<void> tapAtX(WidgetTester t, String prefix, int i, double x) async {
     await t.ensureVisible(find.byType(DayPicker));

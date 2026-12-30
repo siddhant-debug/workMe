@@ -7,14 +7,15 @@ import '../../theme/tokens.dart';
 import 'panel_page.dart';
 
 /// The days to choose from, on one line that slides sideways. The chosen one
-/// is filled and kept in view.
+/// is filled and kept in view. The line opens with [lead] at the left.
 class DayPicker extends StatefulWidget implements SpansPage {
   const DayPicker(
     this.days, {
     super.key,
     required this.selected,
     required this.onSelect,
-    this.done,
+    this.lead,
+    this.done = const {},
     this.keyPrefix = 'split-day',
     this.onHero = false,
   });
@@ -31,8 +32,11 @@ class DayPicker extends StatefulWidget implements SpansPage {
   /// Null when what is shown is not one of [days].
   final int? selected;
 
-  /// The day trained today, which gets a tick.
-  final int? done;
+  /// The day put at the left margin, when the line opens and when it changes.
+  final int? lead;
+
+  /// The days trained this week, which get a tick.
+  final Set<int> done;
   final ValueChanged<int> onSelect;
 
   @override
@@ -42,6 +46,8 @@ class DayPicker extends StatefulWidget implements SpansPage {
 class _DayPickerState extends State<DayPicker> {
   final _scroll = ScrollController();
   final _chosen = GlobalKey();
+  final _lead = GlobalKey();
+  var _opened = false;
 
   @override
   void didChangeDependencies() {
@@ -49,13 +55,19 @@ class _DayPickerState extends State<DayPicker> {
     // A new screen size or text size moves the chosen day, so look again.
     MediaQuery.sizeOf(context);
     MediaQuery.textScalerOf(context);
-    _show();
+    // Once another day is picked, that one stays in view, not the lead.
+    _show(lead: !_opened || widget.selected == widget.lead);
+    _opened = true;
   }
 
   @override
   void didUpdateWidget(DayPicker old) {
     super.didUpdateWidget(old);
-    if (old.selected != widget.selected) _show();
+    if (old.lead != widget.lead) {
+      _show(lead: true);
+    } else if (old.selected != widget.selected) {
+      _show();
+    }
   }
 
   @override
@@ -64,9 +76,11 @@ class _DayPickerState extends State<DayPicker> {
     super.dispose();
   }
 
-  void _show() {
+  /// Scrolls the chosen day into view, or the lead one to the left.
+  void _show({bool lead = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final box = _chosen.currentContext?.findRenderObject();
+      final first = lead ? _lead.currentContext : null;
+      final box = (first ?? _chosen.currentContext)?.findRenderObject();
       if (box == null || !_scroll.hasClients) return;
       // Only this line scrolls, not the page around it, and the chosen day
       // stays out of the margins. The start of the name wins when it is wider
@@ -77,8 +91,9 @@ class _DayPickerState extends State<DayPicker> {
           viewport.getOffsetToReveal(box, alignment, rect: room).offset;
       final position = _scroll.position;
       position.jumpTo(
-        math
-            .min(math.max(position.pixels, at(1)), at(0))
+        (first != null
+                ? at(0)
+                : math.min(math.max(position.pixels, at(1)), at(0)))
             .clamp(position.minScrollExtent, position.maxScrollExtent),
       );
     });
@@ -116,12 +131,12 @@ class _DayPickerState extends State<DayPicker> {
           ),
           child: Row(
             children: [
-              if (i == widget.done) ...[
+              if (widget.done.contains(i)) ...[
                 Icon(
                   Icons.check,
                   size: 18,
                   color: color,
-                  semanticLabel: 'Done today',
+                  semanticLabel: 'Done this week',
                 ),
                 const SizedBox(width: 6),
               ],
@@ -156,7 +171,10 @@ class _DayPickerState extends State<DayPicker> {
             ),
             // The gap stays outside the box that is scrolled into view.
             padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
-            child: _day(i, name),
+            child: KeyedSubtree(
+              key: i == widget.lead ? _lead : null,
+              child: _day(i, name),
+            ),
           ),
       ],
     ),
