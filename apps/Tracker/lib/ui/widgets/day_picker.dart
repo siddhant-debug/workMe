@@ -49,6 +49,13 @@ class _DayPickerState extends State<DayPicker> {
   final _chosen = GlobalKey();
   final _lead = GlobalKey();
 
+  // For a lead on a line that slides: the gap before it is as wide as the
+  // margin, so the day before is off the screen, and the line gets enough
+  // room at its end for the lead to reach the left.
+  static const _gap = 8.0;
+  bool _apart = false;
+  double _tail = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -81,21 +88,50 @@ class _DayPickerState extends State<DayPicker> {
   /// Scrolls the chosen day into view, or the lead one to the left.
   void _show({bool lead = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final first = lead ? _lead.currentContext : null;
-      final box = (first ?? _chosen.currentContext)?.findRenderObject();
-      if (box == null || !_scroll.hasClients) return;
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
       // Only this line scrolls, not the page around it, and the chosen day
       // stays out of the margins. The start of the name wins when it is wider
       // than the line.
-      final viewport = RenderAbstractViewport.of(box);
-      final room = (Offset.zero & (box as RenderBox).size).inflate(Tokens.side);
-      double at(double alignment) =>
-          viewport.getOffsetToReveal(box, alignment, rect: room).offset;
-      final position = _scroll.position;
+      double at(RenderObject box, double alignment) =>
+          RenderAbstractViewport.of(box)
+              .getOffsetToReveal(
+                box,
+                alignment,
+                rect: (Offset.zero & (box as RenderBox).size).inflate(
+                  Tokens.side,
+                ),
+              )
+              .offset;
+
+      final start = _lead.currentContext?.findRenderObject();
+      if (start != null) {
+        // How far the line would slide with neither the wide gap nor the room.
+        final end =
+            position.maxScrollExtent -
+            _tail -
+            (_apart ? Tokens.side - _gap : 0);
+        final apart = widget.lead! > 0 && end > 0.5;
+        final tail = end > 0.5
+            ? math.max(0.0, at(start, 0) - (position.maxScrollExtent - _tail))
+            : 0.0;
+        if (apart != _apart || (tail - _tail).abs() > 0.5) {
+          setState(() {
+            _apart = apart;
+            _tail = tail;
+          });
+          _show(lead: lead);
+          return;
+        }
+      }
+
+      final first = lead ? start : null;
+      final box = first ?? _chosen.currentContext?.findRenderObject();
+      if (box == null) return;
       position.jumpTo(
         (first != null
-                ? at(0)
-                : math.min(math.max(position.pixels, at(1)), at(0)))
+                ? at(box, 0)
+                : math.min(math.max(position.pixels, at(box, 1)), at(box, 0)))
             .clamp(position.minScrollExtent, position.maxScrollExtent),
       );
     });
@@ -162,7 +198,7 @@ class _DayPickerState extends State<DayPicker> {
     controller: _scroll,
     scrollDirection: Axis.horizontal,
     // The page margin scrolls with the chips.
-    padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+    padding: EdgeInsets.only(left: Tokens.side, right: Tokens.side + _tail),
     child: Row(
       children: [
         for (final (i, name) in widget.days.indexed)
@@ -172,7 +208,13 @@ class _DayPickerState extends State<DayPicker> {
               '${i == widget.selected ? '-current' : ''}',
             ),
             // The gap stays outside the box that is scrolled into view.
-            padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+            padding: EdgeInsets.only(
+              left: i == 0
+                  ? 0
+                  : i == widget.lead && _apart
+                  ? Tokens.side
+                  : _gap,
+            ),
             child: KeyedSubtree(
               key: i == widget.lead ? _lead : null,
               child: _day(i, name),

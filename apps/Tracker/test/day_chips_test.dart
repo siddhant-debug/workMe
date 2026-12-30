@@ -193,10 +193,19 @@ void main() {
       });
     }
 
-    testWidgets('near the end, the row only goes to its end', (t) async {
+    for (final text in textScales) {
+      testWidgets('leaves the chip before it off the screen, at $text', (
+        t,
+      ) async {
+        await open(t, 2, text: text);
+        expect(t.getRect(chip(1)).right, lessThanOrEqualTo(0.5));
+      });
+    }
+
+    testWidgets('that is last still reaches the left margin', (t) async {
       await open(t, 4);
-      expect(row(t).pixels, row(t).maxScrollExtent);
-      expect(t.getRect(chip(4)).right, phones.first.width - Tokens.side);
+      expect(t.getRect(chip(4)).left, closeTo(Tokens.side, 0.5));
+      expect(t.getRect(chip(3)).right, lessThanOrEqualTo(0.5));
     });
 
     testWidgets('tapping another chip does not jump the row', (t) async {

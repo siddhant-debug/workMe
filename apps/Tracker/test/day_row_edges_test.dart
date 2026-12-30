@@ -219,7 +219,7 @@ void main() {
   for (final size in [phones.first, const Size(390, 844)]) {
     for (final text in textScales) {
       testWidgets(
-        'today\'s chip last in the row is in full on '
+        'today\'s chip last in the row is at the left on '
         '${size.width.toInt()} at $text',
         (t) async {
           await t.runAsync(() async {
@@ -233,9 +233,8 @@ void main() {
           expect(t.takeException(), isNull);
           expect(current(4), isTrue);
           expect(ticks(5), [0, 1, 2, 3]);
-          expect(row(t).pixels, row(t).maxScrollExtent);
-          expect(chip(t, 4).left, greaterThanOrEqualTo(Tokens.side - 0.5));
-          expect(chip(t, 4).right, closeTo(size.width - Tokens.side, 0.5));
+          expect(chip(t, 4).left, closeTo(Tokens.side, 0.5));
+          expect(chip(t, 3).right, lessThanOrEqualTo(0.5));
         },
       );
     }
