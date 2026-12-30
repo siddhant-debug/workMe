@@ -84,10 +84,7 @@ WorkoutComparison compareWorkouts(CompareSession a, CompareSession b) {
     same: [
       for (final e in newer.exercises)
         if (olderIds.contains(e.id))
-          compareExercises(
-            older.exercises.firstWhere((o) => o.id == e.id),
-            e,
-          ),
+          compareExercises(older.exercises.firstWhere((o) => o.id == e.id), e),
     ],
     onlyOlder: [
       for (final e in older.exercises)
@@ -120,6 +117,59 @@ WorkoutComparison compareWorkouts(CompareSession a, CompareSession b) {
         ? null
         : roundKg(total - shared),
   );
+}
+
+/// The sessions of the week of [day] as one, starting on its Monday, so that
+/// [compareWorkouts] can compare two weeks. The sets of an exercise are put
+/// together in date order.
+CompareSession weekSession(Iterable<CompareSession> sessions, DateTime day) {
+  final week = _ofWeek(sessions, day);
+  final merged = <int, CompareExercise>{};
+  for (final s in week) {
+    for (final e in s.exercises) {
+      merged[e.id] = (
+        id: e.id,
+        name: e.name,
+        bodyweight: e.bodyweight,
+        sets: [...?merged[e.id]?.sets, ...e.sets],
+      );
+    }
+  }
+  return (
+    id: 0,
+    name: 'Week',
+    start: weekStart(day),
+    finished: week.every((s) => s.finished),
+    exercises: merged.values.toList(),
+  );
+}
+
+/// A plan's kg in two weeks. A side is null when the plan was not done then.
+typedef PlanTotal = ({String name, double? olderKg, double? newerKg});
+
+/// Each plan done in the week of [a] or of [b]: those of the newer week in the
+/// order they were done, then those only in the older one. Plan names are
+/// unique, so the name is the plan.
+List<PlanTotal> planTotals(
+  Iterable<CompareSession> sessions,
+  DateTime a,
+  DateTime b,
+) {
+  final aFirst = !a.isAfter(b);
+  Map<String, double> kgByPlan(DateTime day) {
+    final kg = <String, double>{};
+    for (final s in _ofWeek(sessions, day).where(canCompare)) {
+      kg[s.name] = roundKg((kg[s.name] ?? 0) + volumeKg(_allSets(s)));
+    }
+    return kg;
+  }
+
+  final older = kgByPlan(aFirst ? a : b);
+  final newer = kgByPlan(aFirst ? b : a);
+  return [
+    for (final name in {...newer.keys, ...older.keys})
+      (name: name, olderKg: older[name], newerKg: newer[name]),
+  ];
 }
 
 /// Compares any two exercises, the same one or not.
@@ -264,6 +314,29 @@ List<SetLog> _allSets(CompareSession s) => [
   for (final e in s.exercises) ...e.sets,
 ];
 
+/// The sessions in the week of [day], the first one first.
+List<CompareSession> _ofWeek(Iterable<CompareSession> sessions, DateTime day) {
+  final week = weekStart(day);
+  return [
+    for (final s in sessions)
+      if (weekStart(s.start) == week) s,
+  ]..sort((x, y) {
+    final byStart = x.start.compareTo(y.start);
+    return byStart != 0 ? byStart : x.id.compareTo(y.id);
+  });
+}
+
+/// A line that counts something in both, such as sessions.
+CompareRow countRow(String label, int before, int after) => (
+  label: label,
+  before: '$before',
+  after: '$after',
+  change: (
+    direction: _direction(after - before),
+    text: after == before ? 'same' : fmtSigned(after - before),
+  ),
+);
+
 Direction _direction(num d) => d > 0
     ? Direction.up
     : d < 0
@@ -274,21 +347,11 @@ Direction _direction(num d) => d > 0
 /// bodyweight exercises without added weight.
 List<CompareRow> _totalRows(List<SetLog> older, List<SetLog> newer) {
   int reps(List<SetLog> sets) => sets.fold(0, (sum, s) => sum + s.reps);
-  CompareRow count(String label, int before, int after) => (
-    label: label,
-    before: '$before',
-    after: '$after',
-    change: (
-      direction: _direction(after - before),
-      text: after == before ? 'same' : fmtSigned(after - before),
-    ),
-  );
-
   final volOld = roundKg(volumeKg(older));
   final volNew = roundKg(volumeKg(newer));
   return [
-    count('Sets', older.length, newer.length),
-    count('Reps', reps(older), reps(newer)),
+    countRow('Sets', older.length, newer.length),
+    countRow('Reps', reps(older), reps(newer)),
     if (volOld != 0 || volNew != 0)
       (
         label: 'Volume',
