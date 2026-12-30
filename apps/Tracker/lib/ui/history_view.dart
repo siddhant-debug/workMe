@@ -231,7 +231,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           );
         }
         final tabs = ref.watch(planTabsProvider).value ?? const <PlanTab>[];
-        // Null when All is chosen, or the chosen plan is gone.
+        // Null when Weekly is chosen, or the chosen plan is gone.
         final tab = tabs.where((t) => t.planId == _planId).firstOrNull;
         final shown = [
           for (final w in all)
@@ -553,11 +553,18 @@ class _WeekRowsState extends State<_WeekRows> {
                       fmtDayDate(w.workout.startedAt).split(' ').first,
                       style: under,
                     ),
-                    Text(
-                      '${fmtThousands(_volume(w))} kg',
-                      style: under.copyWith(
-                        color: Tokens.heroAccent,
-                        fontWeight: FontWeight.w800,
+                    const SizedBox(width: 8),
+                    // Very large text shrinks the kg, so it stays on the line.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${fmtThousands(_volume(w))} kg',
+                          style: under.copyWith(
+                            color: Tokens.heroAccent,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -575,6 +582,8 @@ class _WeekRowsState extends State<_WeekRows> {
       child: RawScrollbar(
         controller: _controller,
         thumbVisibility: true,
+        // The safe areas are the screen's, not this box's.
+        padding: EdgeInsets.zero,
         thumbColor: Tokens.heroAccent,
         thickness: 3,
         radius: const Radius.circular(2),
@@ -706,7 +715,7 @@ class _SessionRow extends StatelessWidget {
   /// The first session of a week has no line above it.
   final bool first;
 
-  /// Every exercise shows, not only the first three.
+  /// Every exercise shows, not only the first two.
   final bool expanded;
   final VoidCallback? onExpand;
   final VoidCallback? onDelete;

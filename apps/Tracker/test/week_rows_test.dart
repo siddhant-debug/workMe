@@ -48,6 +48,7 @@ void main() {
     WidgetTester t, {
     Size size = const Size(390, 8000),
     double text = 1,
+    EdgeInsets padding = EdgeInsets.zero,
   }) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -63,7 +64,7 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
-            ).copyWith(textScaler: TextScaler.linear(text)),
+            ).copyWith(textScaler: TextScaler.linear(text), padding: padding),
             child: child!,
           ),
           home: const Scaffold(body: HistoryView()),
@@ -144,6 +145,26 @@ void main() {
     );
   });
 
+  testWidgets('the notch and home bar do not shorten the scrollbar', (t) async {
+    await t.runAsync(() async {
+      for (final day in [14, 15, 16]) {
+        await session(DateTime(2026, 12, day, 9));
+      }
+    });
+    await pumpHistory(t, padding: const EdgeInsets.only(top: 47, bottom: 34));
+    final height = t.getSize(boxes).height;
+    // Two and a half of three rows show, so the thumb is that much of the box.
+    expect(
+      find.descendant(of: boxes, matching: find.byType(RawScrollbar)),
+      paints..something((method, args) {
+        if (method != #drawRRect) return false;
+        final thumb = args.first as RRect;
+        return thumb.top.abs() < 0.5 &&
+            (thumb.height - height * 2.5 / 3).abs() < 0.5;
+      }),
+    );
+  });
+
   testWidgets('deleting down to two takes the box away', (t) async {
     await t.runAsync(() async {
       for (final day in [14, 15, 16]) {
@@ -215,6 +236,7 @@ void main() {
     for (final s in phones)
       for (final x in textScales) (s, x),
     (const Size(320, 568), 2.0),
+    (const Size(320, 568), 3.0),
   ]) {
     testWidgets('a long name and a big total stay in the rows at '
         '${size.width.toInt()}×${size.height.toInt()}, text $text', (t) async {
