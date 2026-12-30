@@ -161,18 +161,15 @@ void main() {
     expect(inside('compare-plan-Push Day', '100 kg → 150 kg'), findsOneWidget);
     expect(inside('compare-plan-Push Day', '+50 kg'), findsOneWidget);
     expect(inside('compare-plan-Legs', '– → 240 kg'), findsOneWidget);
-    expect(inside('compare-plan-Legs', 'only in this week'), findsOneWidget);
+    expect(inside('compare-plan-Legs', 'only this week'), findsOneWidget);
     expect(inside('compare-plan-Pull day', '600 kg → –'), findsOneWidget);
-    expect(
-      inside('compare-plan-Pull day', 'only in last week'),
-      findsOneWidget,
-    );
+    expect(inside('compare-plan-Pull day', 'only last week'), findsOneWidget);
 
     final card = 'compare-exercise-${id('Incline dumbbell press')}';
     expect(inside(card, '100 → 150 kg'), findsOneWidget);
-    expect(inside('only-older', 'Only in last week'), findsOneWidget);
+    expect(inside('only-older', 'Only last week'), findsOneWidget);
     expect(inside('only-older', 'Smith machine row'), findsOneWidget);
-    expect(inside('only-newer', 'Only in this week'), findsOneWidget);
+    expect(inside('only-newer', 'Only this week'), findsOneWidget);
     expect(inside('only-newer', 'Face pull'), findsOneWidget);
     // Only workouts get the free choice of two exercises.
     expect(key('compare-pick'), findsNothing);
@@ -197,8 +194,33 @@ void main() {
     expect(inside('compare-newer', 'This week'), findsOneWidget);
     expect(inside('compare-older', 'workout not finished'), findsOneWidget);
     expect(inside('compare-newer', 'workout not finished'), findsNothing);
-    expect(inside('only-newer', 'Only in this week'), findsOneWidget);
-    expect(inside('compare-plan-Legs', 'only in this week'), findsOneWidget);
+    expect(inside('only-newer', 'Only this week'), findsOneWidget);
+    expect(inside('compare-plan-Legs', 'only this week'), findsOneWidget);
+  });
+
+  testWidgets('sessions count as on the week cards', (t) async {
+    await t.runAsync(() async {
+      await twoWeeks();
+      await session(DateTime(2026, 12, 23, 12), 'Push Day', {});
+    });
+    await pumpHistory(t);
+    expect(find.text('3 sessions'), findsOneWidget);
+    await tap(t, 'compare-start');
+    await tap(t, lastWeek);
+    await tap(t, thisWeek);
+    expect(inside('compare-total', '2 → 3'), findsOneWidget);
+  });
+
+  testWidgets('an open workout without sets leaves no note', (t) async {
+    await t.runAsync(() async {
+      await twoWeeks();
+      await session(DateTime(2026, 12, 23, 12), 'Push Day', {}, finish: false);
+    });
+    await pumpHistory(t);
+    await tap(t, 'compare-start');
+    await tap(t, lastWeek);
+    await tap(t, thisWeek);
+    expect(find.textContaining('not finished'), findsNothing);
   });
 
   testWidgets('a week of another year says the year', (t) async {

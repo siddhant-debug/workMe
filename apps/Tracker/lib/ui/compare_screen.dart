@@ -45,10 +45,10 @@ String weekName(DateTime week, DateTime now) {
   return 'Week of ${week.day} ${months[week.month - 1]}$year';
 }
 
-/// [weekName] as it reads in the middle of a sentence.
-String _inWeek(String name) => name.startsWith('Week of')
-    ? 'the w${name.substring(1)}'
-    : name.toLowerCase();
+/// What was done in the week called [name] and not in the other one.
+String _onlyIn(String name) => name.startsWith('Week of')
+    ? 'only in the w${name.substring(1)}'
+    : 'only ${name.toLowerCase()}';
 
 /// Two workouts side by side, and any exercise of one against any exercise of
 /// the other. Or two weeks: the same, plus the kg of each plan. Nothing here
@@ -107,10 +107,21 @@ class _CompareScreenState extends State<CompareScreen> {
       ? weekName(_c.newer.start, widget.now)
       : sessionDate(_c.newer, _c.older, widget.now);
 
-  /// The workouts with sets in the week of [side].
-  int _countIn(CompareSession side) => _all
-      .where((s) => weekStart(s.start) == side.start && canCompare(s))
-      .length;
+  Iterable<CompareSession> _inWeek(CompareSession side) =>
+      _all.where((s) => weekStart(s.start) == side.start);
+
+  /// The note under a side that still has a workout open. A week is not
+  /// unfinished itself, and an open workout without sets is in no figure.
+  String? _openNote(CompareSession side) {
+    if (!_weeks) return side.finished ? null : 'not finished';
+    return _inWeek(side).any((s) => !s.finished && canCompare(s))
+        ? 'workout not finished'
+        : null;
+  }
+
+  /// "Only last week", or "Only on" a date.
+  String _onlyTitle(String side) =>
+      _weeks ? 'O${_onlyIn(side).substring(1)}' : 'Only on $side';
 
   CompareExercise? _older;
   CompareExercise? _newer;
@@ -164,9 +175,6 @@ class _CompareScreenState extends State<CompareScreen> {
     ].join('\n');
   }
 
-  /// A week is not finished only because a workout in it is still open.
-  String get _unfinished => _weeks ? 'workout not finished' : 'not finished';
-
   /// Each plan's kg in both weeks.
   Widget _plans() => Column(
     key: const Key('compare-plans'),
@@ -177,8 +185,8 @@ class _CompareScreenState extends State<CompareScreen> {
         _PlanLine(
           p,
           key: Key('compare-plan-${p.name}'),
-          olderWeek: _inWeek(_olderDate),
-          newerWeek: _inWeek(_newerDate),
+          onlyOlder: _onlyIn(_olderDate),
+          onlyNewer: _onlyIn(_newerDate),
         ),
     ],
   );
@@ -213,7 +221,7 @@ class _CompareScreenState extends State<CompareScreen> {
           key: const Key('compare-older'),
           title: _weeks ? _olderDate : _c.older.name,
           date: _weeks ? null : _olderDate,
-          unfinished: _c.older.finished ? null : _unfinished,
+          unfinished: _openNote(_c.older),
           kg: olderKg,
           share: bars.older,
         ),
@@ -222,14 +230,19 @@ class _CompareScreenState extends State<CompareScreen> {
           key: const Key('compare-newer'),
           title: _weeks ? _newerDate : _c.newer.name,
           date: _weeks ? null : _newerDate,
-          unfinished: _c.newer.finished ? null : _unfinished,
+          unfinished: _openNote(_c.newer),
           kg: newerKg,
           share: bars.newer,
         ),
         const SizedBox(height: 10),
         if (_weeks)
           _Line.row(
-            countRow('Sessions', _countIn(_c.older), _countIn(_c.newer)),
+            // Every workout, as the week cards count them.
+            countRow(
+              'Sessions',
+              _inWeek(_c.older).length,
+              _inWeek(_c.newer).length,
+            ),
             onHero: true,
           ),
         // The volume is in the bars.
@@ -285,17 +298,13 @@ class _CompareScreenState extends State<CompareScreen> {
               if (_c.onlyOlder.isNotEmpty)
                 _OnlyBlock(
                   key: const Key('only-older'),
-                  title: _weeks
-                      ? 'Only in ${_inWeek(_olderDate)}'
-                      : 'Only on $_olderDate',
+                  title: _onlyTitle(_olderDate),
                   exercises: _c.onlyOlder,
                 ),
               if (_c.onlyNewer.isNotEmpty)
                 _OnlyBlock(
                   key: const Key('only-newer'),
-                  title: _weeks
-                      ? 'Only in ${_inWeek(_newerDate)}'
-                      : 'Only on $_newerDate',
+                  title: _onlyTitle(_newerDate),
                   exercises: _c.onlyNewer,
                 ),
               if (!_weeks)
@@ -768,13 +777,15 @@ class _PlanLine extends StatelessWidget {
   const _PlanLine(
     this.plan, {
     super.key,
-    required this.olderWeek,
-    required this.newerWeek,
+    required this.onlyOlder,
+    required this.onlyNewer,
   });
 
   final PlanTotal plan;
-  final String olderWeek;
-  final String newerWeek;
+
+  /// Shown when the plan was done in that week alone.
+  final String onlyOlder;
+  final String onlyNewer;
 
   @override
   Widget build(BuildContext context) {
@@ -809,7 +820,9 @@ class _PlanLine extends StatelessWidget {
                 Text(
                   diff != null
                       ? fmtChange(kg: diff)
-                      : 'only in ${newer == null ? olderWeek : newerWeek}',
+                      : newer == null
+                      ? onlyOlder
+                      : onlyNewer,
                   style: TextStyle(color: colour, fontWeight: FontWeight.w600),
                 ),
               ],
