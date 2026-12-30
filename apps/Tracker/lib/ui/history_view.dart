@@ -42,7 +42,7 @@ String _weekLabel(DateTime week, DateTime now) {
 }
 
 /// How many exercises a session shows before "more exercises".
-const _shownExercises = 3;
+const _shownExercises = 2;
 
 class HistoryView extends ConsumerStatefulWidget {
   const HistoryView({super.key});
@@ -52,7 +52,7 @@ class HistoryView extends ConsumerStatefulWidget {
 }
 
 class _HistoryViewState extends ConsumerState<HistoryView> {
-  int? _planId; // null = All
+  int? _planId; // null = Weekly
 
   /// The ticked sessions while two are being picked, null otherwise.
   List<WorkoutDetail>? _picked;
@@ -159,14 +159,16 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         PlanTabsRow(
           tabs,
           selected: selected,
+          allLabel: 'Weekly',
           onSelect: (id) => setState(() => _planId = id),
         ),
       ],
     ],
   );
 
-  /// The kg moved this week by the sessions the filter keeps.
-  Widget _hero(List<WorkoutDetail> shown, DateTime now) {
+  /// The kg moved this week by the sessions the filter keeps. [rows] lists
+  /// this week's workouts under it.
+  Widget _hero(List<WorkoutDetail> shown, DateTime now, {bool rows = false}) {
     final sessions = [
       for (final w in shown) (start: w.workout.startedAt, sets: _allLogs(w)),
     ];
@@ -181,6 +183,11 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       volumeKg: week.volumeKg,
       previousKg: last,
       numberKey: const Key('week-total'),
+      workouts: [
+        if (rows)
+          for (final w in shown)
+            if (weekStart(w.workout.startedAt) == weekStart(now)) w,
+      ],
       note: Text(
         '${last > 0 ? (week.volumeKg / last * 100).round() : 0}% of last '
         'week\'s ${fmtThousands(last)} kg',
@@ -263,7 +270,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   tabs: tabs,
                   selected: tab?.planId,
                 ),
-                hero: empty ? null : _hero(shown, now),
+                hero: empty ? null : _hero(shown, now, rows: tab == null),
                 sheet: [
                   if (shown.isEmpty)
                     const _Empty('No sessions here')
@@ -278,7 +285,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                           style: TextStyle(color: Tokens.muted),
                         ),
                       ),
-                    ..._weeks(shown, now),
+                    ..._weeks(shown, now, rows: tab == null),
                   ],
                 ],
               ),
@@ -301,6 +308,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     int sessions,
     double volumeKg,
     double previousKg,
+    List<WorkoutDetail> workouts,
   ) {
     final p = volumeChange(previousKg, volumeKg).percent;
     return _WeekTotal(
@@ -308,6 +316,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       sessions: sessions,
       volumeKg: volumeKg,
       previousKg: previousKg,
+      workouts: workouts,
       note: p == null
           ? null
           : Text(
@@ -328,7 +337,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     );
   }
 
-  List<Widget> _weeks(List<WorkoutDetail> sessions, DateTime now) {
+  /// [rows] lists each past week's workouts on its card.
+  List<Widget> _weeks(
+    List<WorkoutDetail> sessions,
+    DateTime now, {
+    required bool rows,
+  }) {
     final weeks = <DateTime, List<WorkoutDetail>>{};
     for (final w in sessions) {
       weeks.putIfAbsent(weekStart(w.workout.startedAt), () => []).add(w);
@@ -348,6 +362,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               e.value.length,
               volumes[e.key]!,
               volumes[DateTime(e.key.year, e.key.month, e.key.day - 7)] ?? 0,
+              rows ? e.value : const [],
             ),
           ),
         for (final (i, w) in e.value.indexed)
@@ -427,7 +442,7 @@ class _GhostRow extends StatelessWidget {
 }
 
 /// What a week card holds: its name, sessions and kg moved, then a bar of the
-/// kg towards [previousKg] with [note] under it.
+/// kg towards [previousKg] with [note] under it, then a row per workout.
 class _WeekTotal extends StatelessWidget {
   const _WeekTotal({
     required this.caption,
@@ -436,6 +451,7 @@ class _WeekTotal extends StatelessWidget {
     required this.previousKg,
     this.note,
     this.numberKey,
+    this.workouts = const [],
   });
 
   final String caption;
@@ -446,6 +462,9 @@ class _WeekTotal extends StatelessWidget {
   final double previousKg;
   final Widget? note;
   final Key? numberKey;
+
+  /// Newest first. Empty leaves out the rows.
+  final List<WorkoutDetail> workouts;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -472,8 +491,102 @@ class _WeekTotal extends StatelessWidget {
         const SizedBox(height: 8),
         ?note,
       ],
+      if (workouts.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _WeekRows(workouts),
+      ],
     ],
   );
+}
+
+/// A week's workouts. More than [_shown] scroll inside a box, so the card
+/// stays short.
+class _WeekRows extends StatefulWidget {
+  const _WeekRows(this.workouts);
+
+  final List<WorkoutDetail> workouts;
+
+  @override
+  State<_WeekRows> createState() => _WeekRowsState();
+}
+
+class _WeekRowsState extends State<_WeekRows> {
+  static const _shown = 2;
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    // Two lines of text and the space around them.
+    final height = 16 + (scaler.scale(16) + scaler.scale(14)) * 1.3;
+    const top = TextStyle(fontSize: 16, height: 1.3);
+    const under = TextStyle(fontSize: 14, height: 1.3);
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final w in widget.workouts)
+          SizedBox(
+            key: Key('week-row-${w.workout.id}'),
+            height: height,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // One line, so every row is as tall as the box counts on. The
+                // entry below has the whole name.
+                Text(
+                  w.planName ?? 'Workout',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: top.copyWith(fontWeight: FontWeight.w700),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      fmtDayDate(w.workout.startedAt).split(' ').first,
+                      style: under,
+                    ),
+                    Text(
+                      '${fmtThousands(_volume(w))} kg',
+                      style: under.copyWith(
+                        color: Tokens.heroAccent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+    if (widget.workouts.length <= _shown) return rows;
+    return SizedBox(
+      key: const Key('week-rows-scroll'),
+      // Half of the next row shows, so it reads as a list to scroll.
+      height: height * (_shown + 0.5),
+      child: RawScrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        thumbColor: Tokens.heroAccent,
+        thickness: 3,
+        radius: const Radius.circular(2),
+        child: SingleChildScrollView(
+          controller: _controller,
+          // Keeps the figures clear of the scrollbar.
+          padding: const EdgeInsets.only(right: 10),
+          child: rows,
+        ),
+      ),
+    );
+  }
 }
 
 /// "Pick two sessions" with a way out, and a shortcut to the latest two.
