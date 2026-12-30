@@ -32,15 +32,6 @@ List<SetLog> _allLogs(WorkoutDetail w) => [
 
 double _volume(WorkoutDetail w) => volumeKg(_allLogs(w));
 
-/// The heading of a week before this one.
-String _weekLabel(DateTime week, DateTime now) {
-  final thisWeek = weekStart(now);
-  if (week == DateTime(thisWeek.year, thisWeek.month, thisWeek.day - 7)) {
-    return 'Last week';
-  }
-  return 'Week of ${week.day} ${months[week.month - 1]}';
-}
-
 /// How many exercises a session shows before "more exercises".
 const _shownExercises = 2;
 
@@ -57,6 +48,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   /// The ticked sessions while two are being picked, null otherwise.
   List<WorkoutDetail>? _picked;
 
+  /// The Monday of the ticked week. Weeks are picked instead of sessions, so
+  /// [_picked] is empty while this is set.
+  DateTime? _pickedWeek;
+
   /// The sessions opened to show every exercise.
   final Set<int> _expanded = {};
 
@@ -66,7 +61,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   /// Ticks or unticks [w]. The second tick opens the comparison.
   void _tick(WorkoutDetail w) {
     final picked = _picked;
-    if (picked == null) return;
+    if (picked == null || _pickedWeek != null) return;
     if (_isPicked(w)) {
       setState(() => _picked = const []);
       return;
@@ -87,6 +82,70 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           second: second,
           now: ref.read(clockProvider)(),
         ),
+      ),
+    );
+  }
+
+  /// Ticks or unticks the week of [week]. The second tick opens the
+  /// comparison. [all] is every session.
+  void _tickWeek(DateTime week, List<WorkoutDetail> all) {
+    final picked = _pickedWeek;
+    if (picked == null) {
+      setState(() => _pickedWeek = week);
+    } else if (picked == week) {
+      setState(() => _pickedWeek = null);
+    } else {
+      _compareWeeks(all, picked, week);
+    }
+  }
+
+  void _compareWeeks(List<WorkoutDetail> all, DateTime first, DateTime second) {
+    _stopPicking();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CompareScreen.weeks(
+          sessions: all,
+          firstWeek: first,
+          secondWeek: second,
+          now: ref.read(clockProvider)(),
+        ),
+      ),
+    );
+  }
+
+  void _stopPicking() => setState(() {
+    _picked = null;
+    _pickedWeek = null;
+  });
+
+  /// Chooses a plan tab. Only Weekly picks weeks, so a ticked one is let go.
+  void _select(int? planId) => setState(() {
+    _planId = planId;
+    if (planId != null) _pickedWeek = null;
+  });
+
+  /// A week card that can be ticked while picking.
+  Widget _pickableWeek(
+    DateTime week,
+    List<WorkoutDetail> all,
+    Widget Function(Widget tick) card,
+  ) {
+    final hasSets = all.any(
+      (w) => weekStart(w.workout.startedAt) == week && _hasSets(w),
+    );
+    final enabled = hasSets && _picked!.isEmpty;
+    final picked = _pickedWeek == week;
+    return _Pickable(
+      key: Key('pick-week-${week.toIso8601String().substring(0, 10)}'),
+      picked: picked,
+      onTap: enabled ? () => _tickWeek(week, all) : null,
+      child: card(
+        hasSets
+            ? Icon(
+                picked ? Icons.check_circle : Icons.circle_outlined,
+                color: Tokens.heroAccent.withValues(alpha: enabled ? 1 : 0.35),
+              )
+            : Text('No sets', style: TextStyle(color: Tokens.onHero)),
       ),
     );
   }
@@ -143,7 +202,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           if (canPick)
             TextButton.icon(
               key: const Key('compare-start'),
-              onPressed: () => setState(() => _picked = const []),
+              onPressed: () => setState(() {
+                _picked = const [];
+                _pickedWeek = null;
+              }),
               style: TextButton.styleFrom(
                 backgroundColor: Tokens.control,
                 foregroundColor: Tokens.text,
@@ -160,7 +222,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           tabs,
           selected: selected,
           allLabel: 'Weekly',
-          onSelect: (id) => setState(() => _planId = id),
+          onSelect: _select,
         ),
       ],
     ],
@@ -168,7 +230,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   /// The kg moved this week by the sessions the filter keeps. [rows] lists
   /// this week's workouts under it.
-  Widget _hero(List<WorkoutDetail> shown, DateTime now, {bool rows = false}) {
+  Widget _hero(
+    List<WorkoutDetail> shown,
+    DateTime now, {
+    bool rows = false,
+    Widget? tick,
+  }) {
     final sessions = [
       for (final w in shown) (start: w.workout.startedAt, sets: _allLogs(w)),
     ];
@@ -183,6 +250,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       volumeKg: week.volumeKg,
       previousKg: last,
       numberKey: const Key('week-total'),
+      tick: tick,
       workouts: [
         if (rows)
           for (final w in shown)
@@ -247,19 +315,28 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         final empty = !shown.any(
           (w) => weekStart(w.workout.startedAt) == weekStart(now),
         );
+        // Newest first: the weeks that have something to compare.
+        final weeks = {
+          for (final w in all)
+            if (_hasSets(w)) weekStart(w.workout.startedAt),
+        }.take(2).toList();
         // Above the list, so it stays in view while scrolling.
         final page = Column(
           children: [
             if (picked != null)
               _PickBar(
-                count: picked.length,
-                latestLabel: tab == null || latest.length < 2
-                    ? null
+                count: picked.length + (_pickedWeek == null ? 0 : 1),
+                // Weekly picks weeks too.
+                prompt: tab == null ? 'Pick two' : 'Pick two sessions',
+                latestLabel: tab == null
+                    ? (weeks.length < 2 ? null : 'Last 2 weeks')
                     // No plan name: the chosen tab says it, and a long one
                     // would push the buttons onto their own line.
-                    : 'Last 2',
-                onLatest: () => _compare(latest[0], latest[1]),
-                onCancel: () => setState(() => _picked = null),
+                    : (latest.length < 2 ? null : 'Last 2'),
+                onLatest: () => tab == null
+                    ? _compareWeeks(all, weeks[0], weeks[1])
+                    : _compare(latest[0], latest[1]),
+                onCancel: _stopPicking,
               ),
             Expanded(
               child: PanelPage(
@@ -270,7 +347,16 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   tabs: tabs,
                   selected: tab?.planId,
                 ),
-                hero: empty ? null : _hero(shown, now, rows: tab == null),
+                hero: empty
+                    ? null
+                    : picked != null && tab == null
+                    // This week has no card below, so the hero is ticked.
+                    ? _pickableWeek(
+                        weekStart(now),
+                        all,
+                        (tick) => _hero(shown, now, rows: true, tick: tick),
+                      )
+                    : _hero(shown, now, rows: tab == null),
                 sheet: [
                   if (shown.isEmpty)
                     const _Empty('No sessions here')
@@ -295,7 +381,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         return SwipeTabs(
           tabs,
           selected: tab?.planId,
-          onSelect: (id) => setState(() => _planId = id),
+          onSelect: _select,
           child: page,
         );
       },
@@ -308,10 +394,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     int sessions,
     double volumeKg,
     double previousKg,
-    List<WorkoutDetail> workouts,
-  ) {
+    List<WorkoutDetail> workouts, {
+    Widget? tick,
+  }) {
     final p = volumeChange(previousKg, volumeKg).percent;
     return _WeekTotal(
+      tick: tick,
       caption: label,
       sessions: sessions,
       volumeKg: volumeKg,
@@ -352,18 +440,27 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       for (final e in weeks.entries)
         e.key: e.value.fold(0.0, (s, w) => s + _volume(w)),
     };
+    Widget card(DateTime week, List<WorkoutDetail> inWeek, [Widget? tick]) =>
+        _pastWeek(
+          weekName(week, now),
+          inWeek.length,
+          volumes[week]!,
+          volumes[DateTime(week.year, week.month, week.day - 7)] ?? 0,
+          rows ? inWeek : const [],
+          tick: tick,
+        );
     return [
       for (final e in weeks.entries) ...[
         // This week's total is the hero, so it has no card.
         if (e.key != thisWeek)
           FullBleed(
-            child: _pastWeek(
-              _weekLabel(e.key, now),
-              e.value.length,
-              volumes[e.key]!,
-              volumes[DateTime(e.key.year, e.key.month, e.key.day - 7)] ?? 0,
-              rows ? e.value : const [],
-            ),
+            child: _picked != null && rows
+                ? _pickableWeek(
+                    e.key,
+                    sessions,
+                    (tick) => card(e.key, e.value, tick),
+                  )
+                : card(e.key, e.value),
           ),
         for (final (i, w) in e.value.indexed)
           _picked == null
@@ -378,7 +475,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               : _Pickable(
                   key: Key('pick-session-${w.workout.id}'),
                   picked: _isPicked(w),
-                  onTap: _hasSets(w) ? () => _tick(w) : null,
+                  onTap: _hasSets(w) && _pickedWeek == null
+                      ? () => _tick(w)
+                      : null,
                   child: _SessionRow(
                     session: w,
                     first: i == 0,
@@ -388,7 +487,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                             _isPicked(w)
                                 ? Icons.check_circle
                                 : Icons.circle_outlined,
-                            color: _isPicked(w) ? Tokens.accent : Tokens.muted,
+                            color: _isPicked(w)
+                                ? Tokens.accent
+                                // Faded while a week is picked.
+                                : Tokens.muted.withValues(
+                                    alpha: _pickedWeek == null ? 1 : 0.35,
+                                  ),
                           )
                         : Text(
                             'No sets',
@@ -452,6 +556,7 @@ class _WeekTotal extends StatelessWidget {
     this.note,
     this.numberKey,
     this.workouts = const [],
+    this.tick,
   });
 
   final String caption;
@@ -466,11 +571,25 @@ class _WeekTotal extends StatelessWidget {
   /// Newest first. Empty leaves out the rows.
   final List<WorkoutDetail> workouts;
 
+  /// The mark shown while weeks are being picked.
+  final Widget? tick;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      HeroCaption(caption, sessions == 1 ? '1 session' : '$sessions sessions'),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: HeroCaption(
+              caption,
+              sessions == 1 ? '1 session' : '$sessions sessions',
+            ),
+          ),
+          if (tick != null) ...[const SizedBox(width: 12), tick!],
+        ],
+      ),
       Display(
         fmtThousands(volumeKg),
         98,
@@ -598,10 +717,11 @@ class _WeekRowsState extends State<_WeekRows> {
   }
 }
 
-/// "Pick two sessions" with a way out, and a shortcut to the latest two.
+/// [prompt] with a way out, and a shortcut to the latest two.
 class _PickBar extends StatelessWidget {
   const _PickBar({
     required this.count,
+    required this.prompt,
     required this.latestLabel,
     required this.onLatest,
     required this.onCancel,
@@ -609,7 +729,10 @@ class _PickBar extends StatelessWidget {
 
   final int count;
 
-  /// Null when there are no two sessions to offer.
+  /// Shown until something is ticked.
+  final String prompt;
+
+  /// Null when there are no two sessions or weeks to offer.
   final String? latestLabel;
   final VoidCallback onLatest;
   final VoidCallback onCancel;
@@ -629,7 +752,7 @@ class _PickBar extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                count == 0 ? 'Pick two sessions' : '$count of 2 picked',
+                count == 0 ? prompt : '$count of 2 picked',
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,

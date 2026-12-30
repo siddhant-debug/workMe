@@ -152,7 +152,7 @@ void main() {
     expect(key('compare-start'), findsNothing);
     // Below the status bar.
     expect(
-      t.getTopLeft(find.text('Pick two sessions')).dy,
+      t.getTopLeft(find.text('Pick two')).dy,
       greaterThanOrEqualTo(40),
     );
     t.view.physicalSize = const Size(390, 667);

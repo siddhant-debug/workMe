@@ -136,7 +136,7 @@ void main() {
     await tap(t, 'compare-start');
     expect(inside('pick-session-$empty', 'No sets'), findsOneWidget);
     await tap(t, 'pick-session-$empty');
-    expect(find.text('Pick two sessions'), findsOneWidget);
+    expect(find.text('Pick two'), findsOneWidget);
   });
 
   testWidgets('tick, untick, keep through a filter, cancel', (t) async {
@@ -149,7 +149,7 @@ void main() {
     await tap(t, 'pick-session-$push21');
     expect(find.text('1 of 2 picked'), findsOneWidget);
     await tap(t, 'pick-session-$push21');
-    expect(find.text('Pick two sessions'), findsOneWidget);
+    expect(find.text('Pick two'), findsOneWidget);
 
     await tap(t, 'pick-session-$push21');
     await t.tap(key('plan-tab-2'));
