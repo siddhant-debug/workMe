@@ -9,7 +9,7 @@ import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/plans_view.dart';
 import 'package:tracker/ui/widgets/body_diagram.dart';
-import 'package:tracker/ui/widgets/muscle_zoom.dart';
+import 'package:tracker/ui/widgets/muscle_map.dart';
 
 void main() {
   late AppDatabase db;
@@ -100,9 +100,16 @@ void main() {
       await t.scrollUntilVisible(find.text('Muscle guide'), 200);
       await t.tap(find.text('Muscle guide'));
       await t.pumpAndSettle();
-      expect(find.byType(MuscleZoom), findsOneWidget);
-      for (final p in BodyPart.values) {
-        expect(find.text(p.label), findsOneWidget);
+      expect(find.byType(MuscleMap), findsOneWidget);
+      // "All", then one button for each body part.
+      for (var i = 0; i <= BodyPart.values.length; i++) {
+        expect(
+          find.byKey(
+            Key('guide-group-$i${i == 0 ? '-current' : ''}'),
+            skipOffstage: false,
+          ),
+          findsOneWidget,
+        );
       }
     });
   });

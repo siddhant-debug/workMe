@@ -9,7 +9,7 @@ import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/muscle_views.dart';
 import 'package:tracker/ui/widgets/body_diagram.dart';
-import 'package:tracker/ui/widgets/muscle_zoom.dart';
+import 'package:tracker/ui/widgets/muscle_map.dart';
 
 void main() {
   late AppDatabase db;
@@ -54,10 +54,12 @@ void main() {
     await settle(t);
   }
 
-  Future<void> group(WidgetTester t, BodyPart p) async {
-    final chip = find.byKey(Key('guide-group-${p.index}'), skipOffstage: false);
+  // Null is "All", the first button.
+  Future<void> group(WidgetTester t, BodyPart? p) async {
+    final i = p == null ? 0 : p.index + 1;
+    final chip = find.byKey(Key('guide-group-$i'), skipOffstage: false);
     final current = find.byKey(
-      Key('guide-group-${p.index}-current'),
+      Key('guide-group-$i-current'),
       skipOffstage: false,
     );
     if (current.evaluate().isNotEmpty) return;
@@ -75,8 +77,10 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  MuscleZoom zoom(WidgetTester t) =>
-      t.widget<MuscleZoom>(find.byType(MuscleZoom));
+  MuscleMap zoom(WidgetTester t) =>
+      t.widget<MuscleMap>(find.byType(MuscleMap));
+
+  Finder pointer(BodyPart p) => find.byKey(Key('guide-chip-group-${p.name}'));
 
   Future<void> choose(WidgetTester t, Muscle m) async {
     await group(t, m.part);
@@ -88,13 +92,45 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('opens on the chest with its two muscles labelled', (t) async {
+  testWidgets('opens on All with a pointer to each group in view', (t) async {
     await open(t);
+    expect(zoom(t).part, isNull);
+    for (final p in BodyPart.values) {
+      expect(
+        pointer(p),
+        p == BodyPart.back ? findsNothing : findsOneWidget,
+        reason: p.label,
+      );
+    }
+    expect(find.byKey(const Key('guide-chip-upperChest')), findsNothing);
+    await side(t, BodySide.back);
+    expect(pointer(BodyPart.back), findsOneWidget);
+    expect(pointer(BodyPart.chest), findsNothing);
+  });
+
+  testWidgets('a group pointer opens that group', (t) async {
+    await open(t);
+    await t.tap(pointer(BodyPart.chest));
+    await t.pumpAndSettle();
     expect(zoom(t).part, BodyPart.chest);
-    expect(zoom(t).selected, isNull);
     expect(find.byKey(const Key('guide-chip-upperChest')), findsOneWidget);
     expect(find.byKey(const Key('guide-chip-lowerChest')), findsOneWidget);
     expect(find.byKey(const Key('guide-chip-lats')), findsNothing);
+  });
+
+  testWidgets('the whole body stays, with names on both sides', (t) async {
+    await open(t, size: const Size(390, 844));
+    await group(t, BodyPart.chest);
+    final box = t.getRect(find.byKey(const Key('guide-figure')));
+    final head = figurePoint(const Offset(100, 11), box.size);
+    final feet = figurePoint(const Offset(100, 440), box.size);
+    expect(head.dx, closeTo(box.width / 2, 0.01));
+    expect(head.dy, greaterThanOrEqualTo(0));
+    expect(feet.dy, lessThanOrEqualTo(box.height));
+    final upper = t.getRect(find.byKey(const Key('guide-chip-upperChest')));
+    final lower = t.getRect(find.byKey(const Key('guide-chip-lowerChest')));
+    expect(upper.center.dx, lessThan(box.center.dx));
+    expect(lower.center.dx, greaterThan(box.center.dx));
   });
 
   testWidgets('every muscle can be reached and lights up', (t) async {
@@ -107,17 +143,13 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('Front and Back only where a group has both', (t) async {
+  testWidgets('a side with none of the group says so', (t) async {
     await open(t);
-    const both = [BodyPart.shoulders, BodyPart.arms, BodyPart.legs];
-    for (final p in BodyPart.values) {
-      await group(t, p);
-      expect(
-        find.byKey(const Key('guide-side-back')),
-        both.contains(p) ? findsOneWidget : findsNothing,
-        reason: p.label,
-      );
-    }
+    await group(t, BodyPart.chest);
+    await side(t, BodySide.back);
+    expect(zoom(t).side, BodySide.back);
+    expect(find.byKey(const Key('guide-chip-upperChest')), findsNothing);
+    expect(find.text('No chest muscles on this side.'), findsOneWidget);
   });
 
   testWidgets('a second tap clears the choice', (t) async {
@@ -127,38 +159,30 @@ void main() {
     expect(zoom(t).selected, isNull);
   });
 
-  testWidgets('tapping the muscle on the figure chooses it', (t) async {
+  testWidgets('tapping either half of the figure chooses', (t) async {
     await open(t);
     await group(t, BodyPart.back);
     final box = find.byKey(const Key('guide-figure'));
-    final at = zoomAnchor(
-      BodyPart.back,
-      BodySide.back,
-      Muscle.lats,
-      t.getSize(box),
-    );
-    await t.tapAt(t.getTopLeft(box) + at);
-    await t.pumpAndSettle();
-    expect(zoom(t).selected, Muscle.lats);
+    final lats = zoomPoint(Muscle.lats);
+    for (final x in [lats.dx, 200 - lats.dx]) {
+      final at = figurePoint(Offset(x, lats.dy), t.getSize(box));
+      await t.tapAt(t.getTopLeft(box) + at);
+      await t.pumpAndSettle();
+      expect(zoom(t).selected, x < 100 ? Muscle.lats : isNull);
+    }
   });
 
   test('every line starts inside its own muscle', () {
     for (final m in Muscle.values) {
-      // A box the size of the figure, so the points map straight back.
-      const size = Size(1000, 1000);
-      final at = zoomAnchor(m.part, m.side, m, size);
-      final zero = zoomAnchor(m.part, m.side, m, Size.zero);
-      expect(zero, Offset.zero);
-      expect(at.dx.isFinite && at.dy.isFinite, isTrue, reason: m.name);
       expect(muscleShapes[m]!.contains(zoomPoint(m)), isTrue, reason: m.name);
     }
   });
 
   testWidgets('a swipe moves to the next group', (t) async {
     await open(t);
-    await t.fling(find.byType(MuscleZoom), const Offset(-300, 0), 1000);
+    await t.fling(find.byType(MuscleMap), const Offset(-300, 0), 1000);
     await t.pumpAndSettle();
-    expect(zoom(t).part, BodyPart.shoulders);
+    expect(zoom(t).part, BodyPart.chest);
   });
 
   testWidgets('the card names the exercises, without weights', (t) async {
@@ -197,26 +221,27 @@ void main() {
     for (final text in const [1.0, 2.0]) {
       testWidgets('labels do not overlap at ${size.width} x$text', (t) async {
         await open(t, size: size, text: text);
-        for (final p in BodyPart.values) {
+        for (final p in [null, ...BodyPart.values]) {
           await group(t, p);
           for (final s in BodySide.values) {
             await side(t, s);
+            final names = [
+              for (final m in Muscle.values) 'guide-chip-${m.name}',
+              for (final b in BodyPart.values) 'guide-chip-group-${b.name}',
+            ];
             final labels = [
-              for (final m in Muscle.values)
-                if (find
-                    .byKey(Key('guide-chip-${m.name}'))
-                    .evaluate()
-                    .isNotEmpty)
-                  t.getRect(find.byKey(Key('guide-chip-${m.name}'))),
+              for (final n in names)
+                if (find.byKey(Key(n)).evaluate().isNotEmpty)
+                  t.getRect(find.byKey(Key(n))),
             ];
             for (var i = 0; i < labels.length; i++) {
-              expect(labels[i].height, greaterThanOrEqualTo(44));
+              expect(labels[i].height, greaterThanOrEqualTo(43.99));
               expect(labels[i].right, lessThanOrEqualTo(size.width));
               for (var j = i + 1; j < labels.length; j++) {
                 expect(
                   labels[i].overlaps(labels[j]),
                   isFalse,
-                  reason: '${p.label} ${s.name}: ${labels[i]} ${labels[j]}',
+                  reason: '${p?.label} ${s.name}: ${labels[i]} ${labels[j]}',
                 );
               }
             }

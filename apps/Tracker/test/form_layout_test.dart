@@ -231,7 +231,7 @@ void main() {
   onPhones('muscle guide', (t, size, text) async {
     await pump(t, const MuscleGuideScreen(), size, text);
     expectTapTarget(t, find.byTooltip('Back'));
-    final legs = find.byKey(const Key('guide-group-5'), skipOffstage: false);
+    final legs = find.byKey(const Key('guide-group-6'), skipOffstage: false);
     await t.ensureVisible(legs);
     await t.pumpAndSettle();
     await t.tap(legs);

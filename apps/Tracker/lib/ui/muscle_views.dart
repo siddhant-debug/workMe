@@ -7,7 +7,7 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'widgets/body_diagram.dart';
 import 'widgets/day_picker.dart';
-import 'widgets/muscle_zoom.dart';
+import 'widgets/muscle_map.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/pushed_top.dart';
 import 'widgets/section_head.dart';
@@ -152,12 +152,13 @@ class MuscleGuideScreen extends ConsumerStatefulWidget {
 }
 
 class _MuscleGuideScreenState extends ConsumerState<MuscleGuideScreen> {
-  BodyPart _part = BodyPart.values.first;
+  /// Null shows every muscle group.
+  BodyPart? _part;
   BodySide _side = BodySide.front;
   Muscle? _selected;
 
-  void _showPart(BodyPart part) {
-    final sides = _sidesOf(part);
+  void _showPart(BodyPart? part) {
+    final sides = part == null ? BodySide.values : _sidesOf(part);
     setState(() {
       _part = part;
       if (!sides.contains(_side)) _side = sides.first;
@@ -168,11 +169,12 @@ class _MuscleGuideScreenState extends ConsumerState<MuscleGuideScreen> {
   @override
   Widget build(BuildContext context) {
     final catalogue = ref.watch(catalogueProvider).value ?? const <Exercise>[];
-    final sides = _sidesOf(_part);
-    // The swipe takes tabs with ids, and null is the first of them.
+    final part = _part;
+    final tab = part == null ? null : part.index + 1;
+    // The swipe takes tabs with ids, and null is "All", the first of them.
     final tabs = [
-      for (final p in BodyPart.values.skip(1))
-        (planId: p.index, name: p.label, exerciseIds: const <int>[]),
+      for (final p in BodyPart.values)
+        (planId: p.index + 1, name: p.label, exerciseIds: const <int>[]),
     ];
     final page = Scaffold(
       body: PanelPage(
@@ -180,41 +182,49 @@ class _MuscleGuideScreenState extends ConsumerState<MuscleGuideScreen> {
         top: const PushedTop('Muscle guide'),
         sheet: [
           DayPicker(
-            [for (final p in BodyPart.values) p.label],
+            ['All', for (final p in BodyPart.values) p.label],
             keyPrefix: 'guide-group',
-            selected: _part.index,
-            onSelect: (i) => _showPart(BodyPart.values[i]),
+            selected: tab ?? 0,
+            onSelect: (i) =>
+                _showPart(i == 0 ? null : BodyPart.values[i - 1]),
           ),
           const SizedBox(height: 12),
-          if (sides.length > 1) ...[
-            Segments<BodySide>(
-              values: sides,
-              selected: _side,
-              label: (s) => s == BodySide.front ? 'Front' : 'Back',
-              keyOf: (s) => Key('guide-side-${s.name}'),
-              onSelect: (s) => setState(() {
-                _side = s;
-                _selected = null;
-              }),
-            ),
-            const SizedBox(height: 12),
-          ],
-          MuscleZoom(
-            part: _part,
+          Segments<BodySide>(
+            values: BodySide.values,
+            selected: _side,
+            label: (s) => s == BodySide.front ? 'Front' : 'Back',
+            keyOf: (s) => Key('guide-side-${s.name}'),
+            onSelect: (s) => setState(() {
+              if (s != _side) _selected = null;
+              _side = s;
+            }),
+          ),
+          const SizedBox(height: 12),
+          MuscleMap(
+            part: part,
+            onPart: _showPart,
             side: _side,
             selected: _selected,
             onSelect: (m) =>
                 setState(() => _selected = _selected == m ? null : m),
           ),
           const SizedBox(height: 12),
-          _MuscleCard(muscle: _selected, catalogue: catalogue),
+          _MuscleCard(
+            muscle: _selected,
+            catalogue: catalogue,
+            hint: part == null
+                ? 'Tap a muscle group to see its muscles.'
+                : !_sidesOf(part).contains(_side)
+                ? 'No ${part.label.toLowerCase()} muscles on this side.'
+                : 'Tap a muscle to see which exercises train it.',
+          ),
         ],
       ),
     );
     return SwipeTabs(
       tabs,
-      selected: _part.index == 0 ? null : _part.index,
-      onSelect: (i) => _showPart(BodyPart.values[i ?? 0]),
+      selected: tab,
+      onSelect: (i) => _showPart(i == null ? null : BodyPart.values[i - 1]),
       child: page,
     );
   }
@@ -222,7 +232,14 @@ class _MuscleGuideScreenState extends ConsumerState<MuscleGuideScreen> {
 
 /// The chosen muscle's name and the names of the exercises that train it.
 class _MuscleCard extends StatelessWidget {
-  const _MuscleCard({required this.muscle, required this.catalogue});
+  const _MuscleCard({
+    required this.muscle,
+    required this.catalogue,
+    required this.hint,
+  });
+
+  /// Shown while no muscle is chosen.
+  final String hint;
 
   final Muscle? muscle;
   final List<Exercise> catalogue;
@@ -267,7 +284,7 @@ class _MuscleCard extends StatelessWidget {
       ),
       child: m == null
           ? Text(
-              'Tap a muscle to see which exercises train it.',
+              hint,
               textAlign: TextAlign.center,
               style: quiet,
             )
