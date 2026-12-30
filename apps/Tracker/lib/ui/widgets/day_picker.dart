@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
@@ -47,7 +48,6 @@ class _DayPickerState extends State<DayPicker> {
   final _scroll = ScrollController();
   final _chosen = GlobalKey();
   final _lead = GlobalKey();
-  var _opened = false;
 
   @override
   void didChangeDependencies() {
@@ -56,8 +56,7 @@ class _DayPickerState extends State<DayPicker> {
     MediaQuery.sizeOf(context);
     MediaQuery.textScalerOf(context);
     // Once another day is picked, that one stays in view, not the lead.
-    _show(lead: !_opened || widget.selected == widget.lead);
-    _opened = true;
+    _show(lead: widget.selected == widget.lead);
   }
 
   @override
@@ -67,6 +66,9 @@ class _DayPickerState extends State<DayPicker> {
       _show(lead: true);
     } else if (old.selected != widget.selected) {
       _show();
+    } else if (!setEquals(old.done, widget.done)) {
+      // A tick widens its chip, so those after it move.
+      _show(lead: widget.selected == widget.lead);
     }
   }
 

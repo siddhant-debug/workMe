@@ -489,15 +489,18 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     );
   }
 
-  // Today's workout gets its tick only once it is finished.
-  final open = latest != null && latest.workout.endedAt == null
-      ? latest.workout
-      : null;
+  // A workout of today gets its tick only once it is finished.
+  final today = DateTime(now.year, now.month, now.day);
+  final open = {
+    for (final w in await db.select(db.workouts).get())
+      if (w.endedAt == null && !w.startedAt.isBefore(today))
+        (w.planId, w.startedAt),
+  };
   final done = doneThisWeek(
     [for (final d in choices) d?.planId],
     [
       for (final s in history)
-        if (s.planId != open?.planId || s.date != open?.startedAt) s,
+        if (!open.contains((s.planId, s.date))) s,
     ],
     now,
   );

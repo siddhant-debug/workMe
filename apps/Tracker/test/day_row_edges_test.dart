@@ -291,11 +291,19 @@ void main() {
     expect(chip(t, 2).left, closeTo(Tokens.side, 0.5));
   });
 
-  // BUG: DayPicker only moves the row when the lead or chosen place changes.
-  // In a new week the ticks before today's chip go, the chips get narrower and
-  // the row keeps its old offset, so today's chip is cut off at the left. This
-  // happens when the app is resumed on a new week with Today open. Remove
-  // `skip` when fixed.
+  // A row the lazy list let go of is built again with the pick it had.
+  testWidgets('a row built with another day picked shows that day', (t) async {
+    await pumpOn(
+      t,
+      DayPicker(_names, lead: 0, selected: 4, onSelect: (_) {}),
+      size: phones.first,
+    );
+    await t.pumpAndSettle();
+    expect(chip(t, 4).left, greaterThanOrEqualTo(Tokens.side - 0.5));
+    expect(chip(t, 4).right, closeTo(phones.first.width - Tokens.side, 0.5));
+  });
+
+  // In a new week the ticks before today's chip go and the chips get narrower.
   testWidgets('today\'s chip stays at the left when a new week drops ticks', (
     t,
   ) async {
@@ -312,11 +320,8 @@ void main() {
     expect(ticks(5), isEmpty);
     expect(current(2), isTrue);
     expect(chip(t, 2).left, closeTo(Tokens.side, 0.5));
-  }, skip: true);
+  });
 
-  // BUG: only the latest workout of today is left out when it is unfinished.
-  // One left open before another was finished today still gets a tick. Remove
-  // `skip` when fixed.
   testWidgets('an earlier unfinished workout of today gets no tick', (t) async {
     await t.runAsync(() async {
       final ids = await plans(_names.sublist(0, 3));
@@ -329,5 +334,5 @@ void main() {
     });
     await pump(t);
     expect(ticks(3), [1]);
-  }, skip: true);
+  });
 }
