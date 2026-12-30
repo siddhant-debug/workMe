@@ -123,7 +123,7 @@ void main() {
     expect(find.text('Wed 16 Dec'), findsOneWidget);
   });
 
-  testWidgets('more than three exercises collapse, one tap opens them', (
+  testWidgets('more than two exercises collapse, one tap opens them', (
     t,
   ) async {
     late int w;
@@ -131,12 +131,12 @@ void main() {
       w = await session(DateTime(2026, 12, 16, 9));
     });
     await pumpHistory(t, size: const Size(1200, 8000));
-    expect(find.text('102.5×12'), findsNWidgets(21));
-    expect(find.text('2 more exercises'), findsOneWidget);
+    expect(find.text('102.5×12'), findsNWidgets(14));
+    expect(find.text('3 more exercises'), findsOneWidget);
     await t.tap(key('more-exercises-$w'));
     await t.pumpAndSettle();
     expect(find.text('102.5×12'), findsNWidgets(35));
-    expect(find.text('2 more exercises'), findsNothing);
+    expect(find.text('3 more exercises'), findsNothing);
   });
 
   testWidgets('picking shows every exercise, the bar stays on top', (t) async {
@@ -148,7 +148,7 @@ void main() {
     await t.tap(key('compare-start'));
     await t.pumpAndSettle();
     expect(find.text('102.5×12'), findsNWidgets(70));
-    expect(find.text('2 more exercises'), findsNothing);
+    expect(find.text('3 more exercises'), findsNothing);
     expect(key('compare-start'), findsNothing);
     // Below the status bar.
     expect(
@@ -180,9 +180,14 @@ void main() {
         final other = await db.createPlan('Arms', [ids.first]);
         final w = await db.startWorkout(other, DateTime(2026, 11, 2, 9));
         await db.logSet(w, ids.first, 20, 10, DateTime(2026, 11, 2, 9));
+        // Three in this week, so its rows scroll.
+        await session(DateTime(2026, 12, 15, 9), exercises: 1);
+        await session(DateTime(2026, 12, 14, 9), exercises: 1);
       });
       await pumpHistory(t, size: size, text: text);
       expectInside(t, key('week-total'), size);
+      expectInside(t, key('week-row-$newer'), size);
+      expect(key('week-rows-scroll'), findsOneWidget);
       expectTapTarget(t, key('compare-start'));
       await reach(t, key('more-exercises-$newer'));
       expectTapTarget(t, key('more-exercises-$newer'));

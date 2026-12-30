@@ -30,10 +30,7 @@ void main() {
     bool finish = true,
   }) async {
     final planId =
-        (await db.allDayPlans())
-            .where((p) => p.name == plan)
-            .firstOrNull
-            ?.id ??
+        (await db.allDayPlans()).where((p) => p.name == plan).firstOrNull?.id ??
         await db.createPlan(plan, [id('Pull-ups')]);
     final w = await db.startWorkout(planId, at);
     for (final e in log.entries) {
@@ -159,7 +156,7 @@ void main() {
     await t.pumpAndSettle();
     expect(key('pick-session-$push21'), findsNothing);
     expect(find.text('1 of 2 picked'), findsOneWidget);
-    await t.tap(find.text('All'));
+    await t.tap(find.text('Weekly'));
     await t.pumpAndSettle();
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
@@ -329,11 +326,12 @@ void main() {
       await pumpHistory(t, size: const Size(320, 640), textScale: scale);
       await tap(t, 'compare-start');
       for (final s in [push24, push21]) {
-        await t.scrollUntilVisible(
-          key('pick-session-$s'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        // From the margin: the week's rows scroll on their own.
+        for (var i = 0; i < 50; i++) {
+          if (key('pick-session-$s').evaluate().isNotEmpty) break;
+          await t.dragFrom(const Offset(5, 500), const Offset(0, -200));
+          await t.pump();
+        }
         await t.ensureVisible(key('pick-session-$s'));
         await t.pumpAndSettle();
         // Near the top: with large text a card is taller than the screen.
