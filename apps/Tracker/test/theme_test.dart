@@ -20,6 +20,7 @@ import 'package:tracker/ui/progress_view.dart';
 import 'package:tracker/ui/settings_screen.dart';
 import 'package:tracker/ui/today_view.dart';
 import 'package:tracker/ui/widgets/panel_page.dart';
+import 'package:tracker/ui/widgets/sheen.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
 class _Tools implements FileTools {
@@ -166,15 +167,18 @@ void main() {
       await t.runAsync(() => log(DateTime(2026, 12, 8, 9), 50, [8]));
       await pump(t, const TrackerApp());
       expect(Tokens.palette.id, 'yellow');
-      final panel = t.widget<ColoredBox>(
-        find
-            .descendant(
-              of: find.byType(PanelPage),
-              matching: find.byType(ColoredBox),
-            )
-            .first,
+      expect(
+        t.widget<Sheen>(find.byKey(const Key('today-card'))).color,
+        Tokens.hero,
       );
-      expect(panel.color, Tokens.bg);
+      final title = t.widget<Text>(find.byKey(const Key('today-title')));
+      expect(title.style!.color, Tokens.heroAccent);
+      expect(
+        Theme.of(
+          t.element(find.byType(TodayView)),
+        ).scaffoldBackgroundColor,
+        Tokens.bg,
+      );
     });
 
     testWidgets('in Settings repaints at once and stays there', (t) async {

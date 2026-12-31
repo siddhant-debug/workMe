@@ -210,10 +210,15 @@ void main() {
 
     expect(find.byType(FinishedScreen), findsNothing);
     expect(find.byType(WorkoutScreen), findsNothing);
-    expect(find.text('No sets logged this week'), findsNothing);
     expect(find.bySemanticsLabel('1 of 5 workouts this week'), findsOneWidget);
     expect(find.text('Done today'), findsOneWidget);
-    expect(find.text('1 set'), findsOneWidget);
+    final card = find.byKey(const Key('today-card'));
+    for (final words in ['1', 'set']) {
+      expect(
+        find.descendant(of: card, matching: find.text(words)),
+        findsOneWidget,
+      );
+    }
     expect(find.byKey(const Key('continue-workout')), findsNothing);
   });
 

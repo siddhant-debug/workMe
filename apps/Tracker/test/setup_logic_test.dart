@@ -79,21 +79,6 @@ void main() {
     });
   });
 
-  group('share of sets that reached the low end', () {
-    final done = sets(40, [10, 9, 6, 5]);
-
-    test('8 unless told otherwise', () {
-      expect(shareOfSetsAtLeast8(done), 0.5);
-      expect(shareOfSetsAtLeast8(done, reps: 8), 0.5);
-    });
-
-    test('other rep counts', () {
-      expect(shareOfSetsAtLeast8(done, reps: 6), 0.75);
-      expect(shareOfSetsAtLeast8(done, reps: 10), 0.25);
-      expect(shareOfSetsAtLeast8([], reps: 6), 0);
-    });
-  });
-
   group('weekly goal 2 and 7', () {
     // Wednesday 16 Dec 2026.
     final today = DateTime(2026, 12, 16);

@@ -14,21 +14,6 @@ void main() {
     });
   });
 
-  group('share of sets with 8+ reps', () {
-    test('3 of 4 sets', () {
-      final sets = const [
-        SetLog(60, 8),
-        SetLog(60, 10),
-        SetLog(60, 7),
-        SetLog(60, 9),
-      ];
-      expect(shareOfSetsAtLeast8(sets), 0.75);
-    });
-    test('no sets is 0', () {
-      expect(shareOfSetsAtLeast8([]), 0);
-    });
-  });
-
   group('best set', () {
     test('heaviest weight, then most reps at that weight', () {
       final b = bestSet(const [

@@ -2,7 +2,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/db/database.dart';
-import 'package:tracker/logic/suggestion.dart';
 import 'package:tracker/state/providers.dart';
 
 /// Where the setup answers are kept, and what Today works out from them.
@@ -123,12 +122,10 @@ void main() {
     await session(DateTime(2026, 12, 14, 9), [10, 10, 10]);
     final s = await stats(container());
     final t = s.next!.rows.single.target!;
-    final expected = nextTarget(s.next!.rows.single.last, step: 2.5)!;
-    expect((t.weightKg, t.reps), (expected.weightKg, expected.reps));
     expect((t.weightKg, t.reps), (62.5, 8));
   });
 
-  test('targets, share and streak follow the saved values', () async {
+  test('targets and streak follow the saved values', () async {
     await session(DateTime(2026, 12, 7, 9), [10]);
     await session(DateTime(2026, 12, 8, 9), [10]);
     await session(DateTime(2026, 12, 14, 9), [12, 12]);
@@ -137,7 +134,6 @@ void main() {
     final c = container();
     final before = await stats(c);
     expect(before.streak, 0);
-    expect(before.shareAtLeast8, closeTo(4 / 6, 1e-9));
 
     final n = c.read(prefsProvider.notifier);
     await c.read(prefsProvider.future);
@@ -147,7 +143,6 @@ void main() {
     final after = await c.read(todayStatsProvider.future);
     final t = after.next!.rows.single.target!;
     expect((t.weightKg, t.reps), (62.5, 6));
-    expect(after.shareAtLeast8, closeTo(5 / 6, 1e-9));
     expect(after.streak, 2);
     expect(after.streakDays, 4);
   });

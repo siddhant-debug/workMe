@@ -4,17 +4,8 @@ import 'package:tracker/logic/suggestion.dart';
 import 'package:tracker/logic/target_kind.dart';
 
 void main() {
-  void row(
-    String name,
-    List<SetLog> last,
-    Target? target,
-    TargetKind kind,
-    String hint,
-  ) {
-    test(name, () {
-      expect(targetKind(last, target), kind);
-      expect(targetHint(last, target), hint);
-    });
+  void row(String name, List<SetLog> last, Target? target, TargetKind kind) {
+    test(name, () => expect(targetKind(last, target), kind));
   }
 
   row(
@@ -22,70 +13,55 @@ void main() {
     const [SetLog(12.5, 10), SetLog(15, 10), SetLog(15, 10), SetLog(15, 8)],
     const Target(15, 10),
     TargetKind.match,
-    'repeat',
   );
   row(
     'more reps at the best weight',
     const [SetLog(35, 12), SetLog(40, 8), SetLog(40, 6), SetLog(30, 7)],
     const Target(40, 10),
     TargetKind.beat,
-    '+2 reps',
   );
   row(
-    'a heavier target shows the weight, even with fewer reps',
+    'a heavier target beats, even with fewer reps',
     const [SetLog(50, 10), SetLog(50, 10), SetLog(50, 10)],
     const Target(52.5, 8),
     TargetKind.beat,
-    '+2.5 kg',
   );
   row(
     'the best set counts, not the last one',
     const [SetLog(60, 12), SetLog(60, 8)],
     const Target(60, 10),
     TargetKind.match,
-    'repeat',
   );
+  row('nothing before and no target', const [], null, TargetKind.fresh);
   row(
-    'nothing before and no target',
-    const [],
-    null,
-    TargetKind.fresh,
-    'set a baseline',
-  );
-  row(
-    'one rep more is singular',
+    'one rep more beats',
     const [SetLog(25, 9)],
     const Target(25, 10),
     TargetKind.beat,
-    '+1 rep',
   );
   row(
     'a lighter target is not a beat',
     const [SetLog(60, 6)],
     const Target(55, 10),
     TargetKind.match,
-    'repeat',
   );
   row(
     'sets before but no target is fresh',
     const [SetLog(60, 8)],
     null,
     TargetKind.fresh,
-    'set a baseline',
   );
   row(
     'a target with nothing before is fresh',
     const [],
     const Target(60, 10),
     TargetKind.fresh,
-    'set a baseline',
   );
   row(
-    'a weight step has no rounding noise',
+    'a small weight step is a beat',
     const [SetLog(0.1, 10)],
     const Target(0.3, 8),
     TargetKind.beat,
-    '+0.2 kg',
   );
 
   test('the target is hit by the same weight with enough reps', () {

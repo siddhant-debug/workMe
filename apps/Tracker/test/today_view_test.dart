@@ -70,7 +70,15 @@ void main() {
     await t.runAsync(() => session(DateTime(2026, 11, 2, 9), [10]));
     await pumpToday(t);
     expect(find.text('Wednesday, 16 December'), findsOneWidget);
-    expect(find.text('Today'), findsNothing);
+    // "Today" is the card's caption, not the header's.
+    expect(find.text('Today'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('today-card')),
+        matching: find.text('Today'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('5 workouts this week starts a streak'), findsOneWidget);
     expect(find.text('5 this week starts a streak'), findsNothing);
   });
@@ -95,29 +103,18 @@ void main() {
       await session(DateTime(2026, 12, 10, 9), [10]);
     });
     await pumpToday(t);
-    expect(find.text('of 5'), findsOneWidget);
-    expect(find.text('workouts\nthis week'), findsOneWidget);
+    expect(find.text('2 of 5'), findsOneWidget);
+    expect(find.text('workouts this week'), findsOneWidget);
     expect(find.bySemanticsLabel('2 of 5 workouts this week'), findsOneWidget);
   });
 
-  testWidgets('shows this week\'s volume and the 8+ rep share', (t) async {
-    // 40 kg x (10 + 9 + 6 + 8) = 1,320 kg; 3 of 4 sets have 8+ reps.
-    await t.runAsync(() => session(DateTime(2026, 12, 14, 9), [10, 9, 6, 8]));
-    await pumpToday(t);
-    expect(find.text('1,320'), findsOneWidget);
-    expect(find.text('kg moved'), findsOneWidget);
-    expect(find.text('75%'), findsOneWidget);
-    expect(find.text('sets reached 8 reps'), findsOneWidget);
-  });
-
-  testWidgets('no sets yet shows zero volume and no share', (t) async {
+  testWidgets('no sessions this week counts zero', (t) async {
     // Trained once, long ago: none this week.
     await t.runAsync(() => session(DateTime(2026, 11, 2, 9), [10]));
     await pumpToday(t);
-    expect(find.text('of 5'), findsOneWidget);
+    expect(find.text('0 of 5'), findsOneWidget);
     expect(find.bySemanticsLabel('0 of 5 workouts this week'), findsOneWidget);
     expect(find.textContaining('kg moved'), findsNothing);
-    expect(find.text('No sets logged this week'), findsOneWidget);
   });
 
   testWidgets('week row lists Monday to Sunday', (t) async {
@@ -137,11 +134,10 @@ void main() {
       t.widget<Text>(find.byKey(const Key('today-title'))).data,
       'Pull',
     );
-    expect(find.text('Beat last time'), findsOneWidget);
     expect(find.text(pullEx.first.name), findsOneWidget);
   });
 
-  testWidgets('rows show the last session and the target', (t) async {
+  testWidgets('rows show the target from the last session', (t) async {
     await t.runAsync(() async {
       await session(
         DateTime(2026, 12, 1, 9),
@@ -152,7 +148,6 @@ void main() {
       await session(DateTime(2026, 12, 14, 9), [10]);
     });
     await pumpToday(t);
-    expect(find.text('Last 40×10, 40×10, 40×10'), findsOneWidget);
     // 3 x 10 reached: +2.5 kg and back to 8 reps.
     expect(find.text('42.5×8'), findsOneWidget);
   });

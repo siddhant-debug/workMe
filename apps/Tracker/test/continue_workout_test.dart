@@ -159,7 +159,13 @@ void main() {
     ) async {
       await pump(t, today());
       expect(find.text('Done today'), findsOneWidget);
-      expect(find.text('3 sets'), findsOneWidget);
+      final card = find.byKey(const Key('today-card'));
+      for (final words in ['3', 'sets']) {
+        expect(
+          find.descendant(of: card, matching: find.text(words)),
+          findsOneWidget,
+        );
+      }
       expect(find.byKey(const Key('continue-workout')), findsNothing);
     });
 

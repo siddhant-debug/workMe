@@ -5,12 +5,6 @@ const weeklySessionGoal = 5;
 double volumeKg(List<SetLog> sets) =>
     sets.fold(0.0, (sum, s) => sum + s.weightKg * s.reps);
 
-/// The share of [sets] with at least [reps] reps.
-double shareOfSetsAtLeast8(List<SetLog> sets, {int reps = minReps}) {
-  if (sets.isEmpty) return 0;
-  return sets.where((s) => s.reps >= reps).length / sets.length;
-}
-
 /// Heaviest weight, then the most reps at that weight.
 SetLog? bestSet(List<SetLog> sets) {
   SetLog? best;
@@ -128,20 +122,14 @@ Map<DateTime, int> _perWeek(List<DateTime> sessionDates) {
   return perWeek;
 }
 
-/// Whether each of the last 5 weeks had at least [goal] sessions, oldest
-/// first; the last is the week of [today].
-List<bool> recentWeeks(
-  List<DateTime> sessionDates,
-  DateTime today, {
-  int goal = weeklySessionGoal,
-}) {
+/// The sessions of each of the last 5 weeks, oldest first; the last is the
+/// week of [today].
+List<int> recentWeeks(List<DateTime> sessionDates, DateTime today) {
   final perWeek = _perWeek(sessionDates);
   final monday = weekStart(today);
   return [
     for (var back = 4; back >= 0; back--)
-      (perWeek[DateTime(monday.year, monday.month, monday.day - 7 * back)] ??
-              0) >=
-          goal,
+      perWeek[DateTime(monday.year, monday.month, monday.day - 7 * back)] ?? 0,
   ];
 }
 

@@ -10,7 +10,6 @@ import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/history_view.dart';
 import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/progress_view.dart';
-import 'package:tracker/ui/today_view.dart';
 import 'package:tracker/ui/widgets/day_picker.dart';
 
 import 'support/app_font.dart';
@@ -148,7 +147,7 @@ void main() {
       )
       .position;
 
-  group('a lead chip', () {
+  group('the chosen chip', () {
     const names = [
       'Upper body strength',
       'Lower body and core',
@@ -156,12 +155,11 @@ void main() {
       'Back and biceps',
       'Legs and glutes',
     ];
-    late int lead;
     late int selected;
     late StateSetter change;
 
     Future<void> open(WidgetTester t, int at, {double text = 1}) async {
-      lead = selected = at;
+      selected = at;
       await pumpOn(
         t,
         StatefulBuilder(
@@ -169,7 +167,6 @@ void main() {
             change = setState;
             return DayPicker(
               names,
-              lead: lead,
               selected: selected,
               onSelect: (i) => setState(() => selected = i),
             );
@@ -187,26 +184,15 @@ void main() {
     );
 
     for (final text in textScales) {
-      testWidgets('is at the left margin on open, at $text', (t) async {
+      testWidgets('is inside the margins on open, at $text', (t) async {
         await open(t, 2, text: text);
-        expect(t.getRect(chip(2)).left, closeTo(Tokens.side, 0.5));
+        expect(t.getRect(chip(2)).left, greaterThanOrEqualTo(Tokens.side - 0.5));
+        expect(
+          t.getRect(chip(2)).right,
+          lessThanOrEqualTo(phones.first.width - Tokens.side + 0.5),
+        );
       });
     }
-
-    for (final text in textScales) {
-      testWidgets('leaves the chip before it off the screen, at $text', (
-        t,
-      ) async {
-        await open(t, 2, text: text);
-        expect(t.getRect(chip(1)).right, lessThanOrEqualTo(0.5));
-      });
-    }
-
-    testWidgets('that is last still reaches the left margin', (t) async {
-      await open(t, 4);
-      expect(t.getRect(chip(4)).left, closeTo(Tokens.side, 0.5));
-      expect(t.getRect(chip(3)).right, lessThanOrEqualTo(0.5));
-    });
 
     testWidgets('tapping another chip does not jump the row', (t) async {
       await open(t, 2);
@@ -216,16 +202,19 @@ void main() {
       await t.tapAt(t.getRect(chip(3)).centerLeft + const Offset(10, 0));
       await t.pumpAndSettle();
       expect(selected, 3);
-      // Only as far as it takes to show the chip, not back to the lead.
+      // Only as far as it takes to show the chip, not back to the one before.
       expect((t.getRect(chip(2)).left - Tokens.side).abs(), greaterThan(1));
       expect(t.getRect(chip(3)).left, greaterThanOrEqualTo(Tokens.side - 0.5));
     });
 
-    testWidgets('the row follows when the lead changes', (t) async {
-      await open(t, 1);
-      change(() => lead = selected = 2);
+    testWidgets('the row follows when the choice changes', (t) async {
+      await open(t, 0);
+      change(() => selected = 4);
       await t.pumpAndSettle();
-      expect(t.getRect(chip(2)).left, closeTo(Tokens.side, 0.5));
+      expect(
+        t.getRect(chip(4)).right,
+        closeTo(phones.first.width - Tokens.side, 0.5),
+      );
     });
   });
 
@@ -256,30 +245,12 @@ void main() {
     expect(find.byKey(Key('$prefix-$i-current')), findsOneWidget);
   }
 
-  Future<void> saveSplit(WidgetTester t) => t.runAsync(() async {
-    final ids = [for (final p in await db.select(db.dayPlans).get()) p.id];
-    await db.saveSplit(name: 'UL', days: [ids[0], null, ids[1]]);
-  });
-
   // Both of these are inside the 22 px margins.
   final margins = {'left': 8.0, 'right': phones.first.width - 10};
 
   for (final MapEntry(key: side, value: x) in margins.entries) {
     // A chip far enough along the row to be slid under [x].
     final i = side == 'left' ? 1 : 2;
-
-    testWidgets('a tap in the $side margin picks the chip, Today', (t) async {
-      await saveSplit(t);
-      await pump(t, Scaffold(body: TodayView(onStart: () {})));
-      // Day 0 is current at first and day 1 is the rest day, so pick day 2.
-      // For the left margin, then go back to day 0.
-      if (side == 'right') {
-        await tapAtX(t, 'split-day', 2, x);
-      } else {
-        await tapAtX(t, 'split-day', 2, phones.first.width / 2);
-        await tapAtX(t, 'split-day', 0, x);
-      }
-    });
 
     for (final (name, home) in [
       ('Progress', const Scaffold(body: ProgressView())),
@@ -335,17 +306,6 @@ void main() {
       expect(find.byKey(const Key('plan-tab-2-current')), findsOneWidget);
     });
   }
-
-  testWidgets('Today', (t) async {
-    await saveSplit(t);
-    await pump(t, Scaffold(body: TodayView(onStart: () {})));
-    // What is around the chips keeps the page margin.
-    atMargin(t, 'today-title');
-    final start = t.getRect(find.byKey(const Key('start-workout')));
-    expect(start.left, Tokens.side);
-    expect(start.right, phones.first.width - Tokens.side);
-    await check(t);
-  });
 
   testWidgets('Progress', (t) async {
     await pump(t, const Scaffold(body: ProgressView()));

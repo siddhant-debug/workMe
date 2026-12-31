@@ -42,7 +42,6 @@ void main() {
     expect(dailyTotals(const [], today).length, 7);
     expect(weekStreak(const [], today), 0);
     expect(bestSet(const []), isNull);
-    expect(shareOfSetsAtLeast8(const []), 0);
   });
 
   test('stats: Sunday belongs to the week that started on Monday', () {

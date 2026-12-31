@@ -1,4 +1,3 @@
-import 'format.dart';
 import 'stats.dart';
 import 'suggestion.dart';
 
@@ -13,22 +12,6 @@ TargetKind targetKind(List<SetLog> last, Target? target) {
     return TargetKind.beat;
   }
   return TargetKind.match;
-}
-
-/// "+2.5 kg", "+2 reps", "repeat" or "set a baseline".
-String targetHint(List<SetLog> last, Target? target) {
-  switch (targetKind(last, target)) {
-    case TargetKind.fresh:
-      return 'set a baseline';
-    case TargetKind.match:
-      return 'repeat';
-    case TargetKind.beat:
-      final best = bestSet(last)!;
-      final kg = roundKg(target!.weightKg - best.weightKg);
-      return kg != 0
-          ? fmtChange(kg: kg)
-          : fmtChange(reps: target.reps - best.reps);
-  }
 }
 
 /// True when one set reached the target: heavier, or the same weight with at

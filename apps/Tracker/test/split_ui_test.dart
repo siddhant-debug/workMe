@@ -7,6 +7,7 @@ import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/plans_view.dart';
 import 'package:tracker/ui/today_view.dart';
+import 'package:tracker/ui/workout_screen.dart';
 
 void main() {
   late AppDatabase db;
@@ -66,9 +67,16 @@ void main() {
     });
     await pump(t, TodayView(onStart: () {}));
     expect(title(t), 'Lower');
-    expect(find.text('UL. Tap a day to train it instead'), findsOneWidget);
-    // The fourth day is marked as today.
-    expect(find.byKey(const Key('split-day-3-current')), findsOneWidget);
+  });
+
+  testWidgets('Today keeps its place in a plan listed twice', (t) async {
+    await t.runAsync(() async {
+      await db.saveSplit(name: 'UUL', days: [upper, upper, lower]);
+      await session(upper, DateTime(2026, 12, 15, 9));
+    });
+    await pump(t, TodayView(onStart: () {}));
+    // The plan trained longest ago would be Lower.
+    expect(title(t), 'Upper');
   });
 
   testWidgets('a rest day is shown and the next plan can still be started', (
@@ -79,11 +87,11 @@ void main() {
       await session(upper, DateTime(2026, 12, 15, 9));
     });
     await pump(t, TodayView(onStart: () {}));
-    expect(title(t), 'Rest');
-    expect(find.text('Next: Lower'), findsOneWidget);
-    expect(find.text('Start Lower anyway'), findsOneWidget);
-    expect(find.byKey(const Key('rest-marker')), findsOneWidget);
-    expect(find.text('Beat last time'), findsNothing);
+    expect(title(t), 'Rest day');
+    expect(find.text('Tomorrow is Lower, with 1 exercise.'), findsOneWidget);
+    await t.tap(find.text('Train it today'));
+    await settle(t);
+    expect(t.widget<WorkoutScreen>(find.byType(WorkoutScreen)).planId, lower);
   });
 
   testWidgets('a split is built with a rest day and followed', (t) async {

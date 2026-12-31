@@ -13,6 +13,7 @@ import 'package:tracker/ui/plan_builder_screen.dart';
 import 'package:tracker/ui/progress_view.dart';
 import 'package:tracker/ui/setup_screen.dart';
 import 'package:tracker/ui/today_view.dart';
+import 'package:tracker/ui/widgets/sheen.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
 import 'support/app_font.dart';
@@ -174,8 +175,15 @@ void main() {
       expect(key('today-first'), findsOneWidget);
       expect(key('today-no-plan'), findsNothing);
       for (var n = 1; n <= 5; n++) {
-        final box = t.widget<Container>(key('week-block-$n'));
-        expect((box.decoration! as BoxDecoration).color, Tokens.control);
+        final box = t.widget<Sheen>(
+          find
+              .ancestor(
+                of: key('week-block-$n'),
+                matching: find.byType(Sheen),
+              )
+              .first,
+        );
+        expect(box.color, Tokens.control);
       }
       expect(key('week-block-6'), findsNothing);
       expect(find.textContaining('first block'), findsOneWidget);
@@ -216,7 +224,7 @@ void main() {
       );
       await pump(t, today());
       expect(key('today-first'), findsNothing);
-      expect(find.text('Beat last time'), findsOneWidget);
+      expect(key('today-card'), findsOneWidget);
     });
   });
 

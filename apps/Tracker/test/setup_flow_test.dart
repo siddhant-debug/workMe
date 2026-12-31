@@ -220,7 +220,7 @@ void main() {
     await db.putSetting('setupDone', 'on');
     await t.runAsync(() => session(DateTime(2026, 12, 10, 9), [10]));
     await pump(t, today());
-    expect(find.text('of 5'), findsOneWidget);
+    expect(find.text('0 of 5'), findsOneWidget);
     await tap(t, 'settings-button');
     await tap(t, 'settings-setup');
     await t.enterText(
@@ -236,7 +236,7 @@ void main() {
     await tap(t, 'setup-next2');
     await t.tap(find.byType(RoundBackButton));
     await settle(t);
-    expect(find.text('of 4'), findsOneWidget);
+    expect(find.text('0 of 4'), findsOneWidget);
     expect(find.textContaining('Hi Sid'), findsOneWidget);
   });
 
@@ -283,7 +283,7 @@ void main() {
           expect(key('week-block-$n'), findsOneWidget);
         }
         expect(key('week-block-${goal + 1}'), findsNothing);
-        expect(find.text('of $goal'), findsOneWidget);
+        expect(find.text('1 of $goal'), findsOneWidget);
         expect(
           find.bySemanticsLabel('1 of $goal workouts this week'),
           findsOneWidget,
@@ -298,11 +298,11 @@ void main() {
     testWidgets('blocks are shorter above 5', (t) async {
       await t.runAsync(() => session(DateTime(2026, 12, 10, 9), [10]));
       await pump(t, today());
-      expect(t.getSize(key('week-block-1')).height, 20);
+      expect(t.getSize(key('week-block-1')).height, 18);
       await t.pumpWidget(const SizedBox());
       await training(goal: 7);
       await pump(t, today());
-      expect(t.getSize(key('week-block-1')).height, lessThan(20));
+      expect(t.getSize(key('week-block-1')).height, lessThan(18));
     });
 
     testWidgets('reached and passed, with a goal of 2', (t) async {
@@ -313,7 +313,7 @@ void main() {
       });
       await pump(t, today());
       expect(
-        find.bySemanticsLabel('2 for 2 workouts this week'),
+        find.bySemanticsLabel('2 of 2 workouts this week'),
         findsOneWidget,
       );
       expect(find.text('1 week in a row'), findsOneWidget);
@@ -328,14 +328,14 @@ void main() {
   });
 
   group('rep range and sets', () {
-    testWidgets('Today counts sets that reached the low end', (t) async {
+    testWidgets('Today\'s target goes back to the low end', (t) async {
       await training(low: 6, high: 12);
       await t.runAsync(
-        () => session(DateTime(2026, 12, 14, 9), [10, 9, 6, 5]),
+        () => session(DateTime(2026, 12, 14, 9), [12, 12, 12]),
       );
+      // A session of another day, so the card shows targets.
       await pump(t, today());
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('sets reached 6 reps'), findsOneWidget);
+      expect(find.text('62.5×6'), findsOneWidget);
     });
 
     testWidgets('a new exercise starts at the low end, with that many rows', (

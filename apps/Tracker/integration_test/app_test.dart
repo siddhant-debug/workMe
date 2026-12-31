@@ -65,6 +65,19 @@ Future<void> finish(WidgetTester t) async {
   await tapOn(t, find.byKey(const Key('finished-done')));
 }
 
+/// Today's card counts [n] sets: the number with the word under it.
+void expectSetsOnCard(int n) {
+  for (final words in ['$n', n == 1 ? 'set' : 'sets']) {
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('today-card')),
+        matching: find.text(words),
+      ),
+      findsOneWidget,
+    );
+  }
+}
+
 /// Taps through the real app on a simulator or phone. It uses the real
 /// database, so run it on a simulator, not on the phone with your data.
 void main() {
@@ -398,7 +411,7 @@ void main() {
     // Today shows it as done and can reopen it; the set is still there.
     await goTab(t, 'Today');
     expect(find.text('Done today'), findsOneWidget);
-    expect(find.text('1 set'), findsOneWidget);
+    expectSetsOnCard(1);
     await tap(find.byKey(const Key('reopen-workout')));
     expect(find.textContaining('Set 2 of '), findsOneWidget);
     await tap(logButton);
@@ -407,7 +420,7 @@ void main() {
 
     // One session, two sets.
     await goTab(t, 'Today');
-    expect(find.text('2 sets'), findsOneWidget);
+    expectSetsOnCard(2);
 
     // History: add a set and an exercise to it.
     await goTab(t, 'History');
@@ -420,7 +433,7 @@ void main() {
     await tap(find.widgetWithText(ListTile, 'Pull-ups'));
     await tap(find.byTooltip('Back'));
     await goTab(t, 'Today');
-    expect(find.text('4 sets'), findsOneWidget);
+    expectSetsOnCard(4);
 
     // Clean up.
     await goTab(t, 'History');

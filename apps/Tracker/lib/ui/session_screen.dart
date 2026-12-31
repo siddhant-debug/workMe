@@ -34,6 +34,38 @@ double sessionKg(WorkoutDetail session) =>
     toCompareSession(session).exercises
         .fold(0.0, (sum, e) => sum + volumeKg(e.sets));
 
+/// The last session of the same plan before [session], and how much more or
+/// less [session] moved. Both are null when there is none to compare with.
+({WorkoutDetail? last, int? percent}) changeOnLast(
+  WorkoutDetail session,
+  List<WorkoutDetail> all,
+) {
+  // A deleted plan leaves no id and no name, so its sessions cannot be told
+  // from those of any other deleted plan.
+  final planId = session.workout.planId;
+  final now = toCompareSession(session);
+  final before = planId == null
+      ? null
+      : previousSession(now, [
+          for (final w in all)
+            if (w.workout.planId == planId) toCompareSession(w),
+        ]);
+  final last = all.where((w) => w.workout.id == before?.id).firstOrNull;
+  return (
+    last: last,
+    percent: last == null || !canCompare(now)
+        ? null
+        : volumeChange(sessionKg(last), sessionKg(session)).percent,
+  );
+}
+
+/// [changeOnLast] in words.
+String onLastTime(int? percent) => percent == null
+    ? ''
+    : percent == 0
+    ? 'Same as last time'
+    : '${fmtSigned(percent)}% on last time';
+
 /// Opens the sets of [session] for changing.
 Future<void> editSession(
   BuildContext context,
@@ -76,6 +108,7 @@ Future<bool> deleteSession(
   final db = await ref.read(databaseProvider.future);
   await db.deleteWorkout(session.workout.id);
   ref.invalidate(historyProvider);
+  ref.invalidate(todayStatsProvider);
   return true;
 }
 
@@ -152,19 +185,7 @@ class SessionScreen extends ConsumerWidget {
     final name = session.planName ?? 'Workout';
     final now = toCompareSession(session);
     final everything = [for (final w in all) toCompareSession(w)];
-    // A deleted plan leaves no id and no name, so its sessions cannot be told
-    // from those of any other deleted plan.
-    final planId = session.workout.planId;
-    final before = planId == null
-        ? null
-        : previousSession(now, [
-            for (final w in all)
-              if (w.workout.planId == planId) toCompareSession(w),
-          ]);
-    final last = all.where((w) => w.workout.id == before?.id).firstOrNull;
-    final percent = last == null || !canCompare(now)
-        ? null
-        : volumeChange(sessionKg(last), sessionKg(session)).percent;
+    final (:last, :percent) = changeOnLast(session, all);
     final sets = now.exercises.fold(0, (n, e) => n + e.sets.length);
     final exercises = now.exercises.length;
     final minutes = minutesOf(session);
@@ -191,14 +212,7 @@ class SessionScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                HeroCaption(
-                  name,
-                  percent == null
-                      ? ''
-                      : percent == 0
-                      ? 'Same as last time'
-                      : '${fmtSigned(percent)}% on last time',
-                ),
+                HeroCaption(name, onLastTime(percent)),
                 Display(
                   '${fmtThousands(sessionKg(session))} kg',
                   62,

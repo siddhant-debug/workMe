@@ -28,76 +28,38 @@ void main() {
 
   group('recentWeeks', () {
     test('no sessions: five empty weeks', () {
-      expect(recentWeeks(const [], wednesday, goal: 2), [
-        false,
-        false,
-        false,
-        false,
-        false,
-      ]);
+      expect(recentWeeks(const [], wednesday), [0, 0, 0, 0, 0]);
     });
 
     test('oldest first, this week last', () {
       final dates = [
-        ...days(at(11, 16), 2), // reached
-        ...days(at(11, 23), 1), // short
-        ...days(at(12, 7), 3), // passed
+        ...days(at(11, 16), 2),
+        ...days(at(11, 23), 1),
+        ...days(at(12, 7), 3),
       ];
-      expect(recentWeeks(dates, wednesday, goal: 2), [
-        true,
-        false,
-        false,
-        true,
-        false,
-      ]);
-    });
-
-    test('this week before and after the goal', () {
-      expect(recentWeeks(days(at(12, 14), 1), wednesday, goal: 2).last, false);
-      expect(recentWeeks(days(at(12, 14), 2), wednesday, goal: 2).last, true);
+      expect(recentWeeks(dates, wednesday), [2, 1, 0, 3, 0]);
     });
 
     test('a week runs from Monday to Sunday', () {
       // Sunday 6 Dec and Monday 7 Dec are in different weeks.
       final dates = [at(12, 6, 23), at(12, 7, 0)];
-      expect(recentWeeks(dates, wednesday, goal: 2), everyElement(false));
-      expect(recentWeeks(dates, wednesday, goal: 1), [
-        false,
-        false,
-        true,
-        true,
-        false,
-      ]);
+      expect(recentWeeks(dates, wednesday), [0, 0, 1, 1, 0]);
     });
 
     test('two sessions on one day both count, as in the streak', () {
       final dates = [at(12, 14, 8), at(12, 14, 20)];
-      expect(recentWeeks(dates, wednesday, goal: 2).last, true);
+      expect(recentWeeks(dates, wednesday).last, 2);
       expect(weekStreak(dates, wednesday, goal: 2), 1);
     });
 
     test('weeks before the five are left out', () {
-      expect(
-        recentWeeks(days(at(11, 9), 5), wednesday, goal: 2),
-        everyElement(false),
-      );
-    });
-
-    test('the goal defaults to 5', () {
-      final dates = [...days(at(12, 7), 5), ...days(at(12, 14), 4)];
-      expect(recentWeeks(dates, wednesday), [false, false, false, true, false]);
+      expect(recentWeeks(days(at(11, 9), 5), wednesday), everyElement(0));
     });
 
     test('across a year boundary', () {
       // Wednesday 6 Jan 2027. The week of 28 Dec ends on 3 Jan.
       final dates = [at(12, 31), DateTime(2027, 1, 1, 9), ...days(at(12, 14), 2)];
-      expect(recentWeeks(dates, DateTime(2027, 1, 6, 18), goal: 2), [
-        false,
-        true,
-        false,
-        true,
-        false,
-      ]);
+      expect(recentWeeks(dates, DateTime(2027, 1, 6, 18)), [0, 2, 0, 2, 0]);
     });
   });
 
@@ -182,31 +144,20 @@ void main() {
       );
     }
 
-    /// The text [label] is under link [i].
-    void expectUnder(WidgetTester t, int i, String label) {
-      final words = find.descendant(of: chain, matching: find.text(label));
-      expect(words, findsOneWidget, reason: label);
-      expect(
-        t.getCenter(words).dx,
-        moreOrLessEquals(t.getCenter(link(i)).dx, epsilon: 6),
-        reason: label,
-      );
-      expect(
-        t.getCenter(words).dy,
-        greaterThan(t.getCenter(link(i)).dy),
-        reason: label,
-      );
-    }
-
-    const labels = ['16 Nov', '23 Nov', '30 Nov', '7 Dec', 'now'];
-
     testWidgets('five links, oldest first, each with its Monday', (t) async {
       await t.runAsync(() => sessions([at(11, 2)]));
       await pump(t);
       expect(chain, findsOneWidget);
+      const mondays = ['16 Nov', '23 Nov', '30 Nov', '7 Dec'];
       for (var i = 0; i < 5; i++) {
         expect(find.descendant(of: chain, matching: link(i)), findsOneWidget);
-        expectUnder(t, i, labels[i]);
+        expectLink(
+          t,
+          i,
+          i < 4
+              ? 'Week of ${mondays[i]}, goal not reached'
+              : 'This week, goal not reached yet',
+        );
         if (i > 0) {
           expect(
             t.getCenter(link(i)).dx,
@@ -226,10 +177,7 @@ void main() {
       expect(panel.top - row.bottom, lessThan(40));
       expect(panel.bottom, lessThan(t.getRect(key('today-title')).top));
       // Nothing comes between, not even the backup note.
-      expect(
-        t.getRect(key('backup-note')).top,
-        greaterThanOrEqualTo(panel.bottom),
-      );
+      expect(t.getRect(key('backup-note')).bottom, lessThanOrEqualTo(row.top));
     });
 
     testWidgets('filled and empty weeks', (t) async {
@@ -351,10 +299,8 @@ void main() {
         () => sessions([at(12, 31), DateTime(2027, 1, 1, 9)]),
       );
       await pump(t);
-      const mondays = ['7 Dec', '14 Dec', '21 Dec', '28 Dec', 'now'];
-      for (var i = 0; i < 5; i++) {
-        expectUnder(t, i, mondays[i]);
-      }
+      expectLink(t, 0, 'Week of 7 Dec, goal not reached');
+      expectLink(t, 1, 'Week of 14 Dec, goal not reached');
       expectLink(t, 2, 'Week of 21 Dec, goal not reached');
       expectLink(t, 3, 'Week of 28 Dec, goal reached');
       expectLink(t, 4, 'This week, goal not reached yet');
@@ -371,7 +317,7 @@ void main() {
         await sessions([...days(at(12, 7), 2), at(12, 15)]);
       });
       await pump(t);
-      expect(t.widget<Text>(key('today-title')).data, 'Rest');
+      expect(t.widget<Text>(key('today-title')).data, 'Rest day');
       expect(chain, findsOneWidget);
       expectLink(t, 3, 'Week of 7 Dec, goal reached');
       expectLink(t, 4, 'This week, goal not reached yet');
@@ -413,7 +359,8 @@ void main() {
       addTearDown(c.dispose);
       c.listen(todayStatsProvider, (_, _) {});
       final stats = await c.read(todayStatsProvider.future);
-      expect(stats.recentWeeks, [true, false, false, false, false]);
+      expect(stats.recentWeeks, [2, 0, 0, 0, 1]);
+      expect(stats.goal, 2);
     });
 
     for (final size in phones) {
@@ -444,19 +391,11 @@ void main() {
             for (var i = 0; i < 5; i++) {
               expectInside(t, link(i), size);
             }
-            Rect? before;
-            for (final label in labels) {
-              final words = find.descendant(
-                of: chain,
-                matching: find.text(label),
+            for (var i = 1; i < 5; i++) {
+              expect(
+                t.getRect(link(i)).left,
+                greaterThanOrEqualTo(t.getRect(link(i - 1)).right),
               );
-              expect(words, findsOneWidget);
-              expectInside(t, words, size);
-              final rect = t.getRect(words);
-              if (before != null) {
-                expect(rect.left, greaterThanOrEqualTo(before.right));
-              }
-              before = rect;
             }
             for (final s
                 in streak

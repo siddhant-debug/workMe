@@ -8,6 +8,7 @@ import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/today_view.dart';
+import 'package:tracker/ui/widgets/sheen.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
 import 'support/app_font.dart';
@@ -80,9 +81,14 @@ void main() {
   String textOf(WidgetTester t, String key) =>
       t.widget<Text>(find.byKey(Key(key))).data!;
 
+  Finder inCard(String text) => find.descendant(
+    of: find.byKey(const Key('today-card')),
+    matching: find.text(text),
+  );
+
   for (final (sessions, headline) in [
-    (4, 'of 5'),
-    (5, 'of 5'),
+    (4, '4 of 5'),
+    (5, '5 of 5'),
     (6, '6'),
   ]) {
     testWidgets('$sessions sessions this week reads "$headline"', (t) async {
@@ -94,17 +100,12 @@ void main() {
       });
       await pump(t);
       expect(textOf(t, 'week-headline'), headline);
-      final words = find.text('workouts\nthis week');
+      final words = find.text('workouts this week');
       expect(words, findsOneWidget);
       double top(Finder f) => t.getTopLeft(f).dy;
       expect(
         top(words),
         greaterThan(top(find.byKey(const Key('week-headline')))),
-      );
-      // The week's figures are beside the count, not below the words.
-      expect(
-        t.getRect(find.textContaining('kg moved')).left,
-        greaterThan(t.getRect(words).right),
       );
     });
   }
@@ -120,10 +121,16 @@ void main() {
         }
       });
       await pump(t);
-      Color? fill(int n) {
-        final box = t.widget<Container>(find.byKey(Key('week-block-$n')));
-        return (box.decoration! as BoxDecoration).color;
-      }
+      Color fill(int n) => t
+          .widget<Sheen>(
+            find
+                .ancestor(
+                  of: find.byKey(Key('week-block-$n')),
+                  matching: find.byType(Sheen),
+                )
+                .first,
+          )
+          .color;
 
       for (var n = 1; n <= 5; n++) {
         expect(fill(n), n <= filled ? Tokens.accent : Tokens.control);
@@ -136,25 +143,27 @@ void main() {
     });
   }
 
-  testWidgets('the week\'s figures sit to the right of the count', (t) async {
+  testWidgets('the blocks sit to the right of the count', (t) async {
     await t.runAsync(() async {
       final push = await plan('Push');
       await session(push, DateTime(2026, 12, 14, 9));
     });
     await pump(t);
     final count = t.getRect(find.byKey(const Key('week-headline')));
-    final words = t.getRect(find.text('workouts\nthis week'));
-    final stackBottom = t.getRect(find.byKey(const Key('week-block-1'))).bottom;
-    for (final label in ['kg moved', 'sets reached 8 reps']) {
-      final figure = t.getRect(find.text(label));
-      expect(figure.left, greaterThan(words.right), reason: label);
-      // Beside the blocks and the count, not on a line of their own.
-      expect(figure.bottom, greaterThan(count.top), reason: label);
-      expect(figure.top, lessThan(stackBottom), reason: label);
+    final words = t.getRect(find.text('workouts this week'));
+    for (var n = 1; n <= 5; n++) {
+      final block = t.getRect(find.byKey(Key('week-block-$n')));
+      expect(block.left, greaterThan(words.right), reason: '$n');
+      expect(block.left, greaterThan(count.right), reason: '$n');
     }
+    // Beside the count, not on a line of their own.
+    final top = t.getRect(find.byKey(const Key('week-block-5'))).top;
+    final bottom = t.getRect(find.byKey(const Key('week-block-1'))).bottom;
+    expect(bottom, greaterThan(count.top));
+    expect(top, lessThan(words.bottom));
   });
 
-  testWidgets('a rest day past the goal still says "6 this week"', (t) async {
+  testWidgets('a rest day past the goal still says "6"', (t) async {
     await t.runAsync(() async {
       final upper = await plan('Upper');
       final lower = await plan('Lower');
@@ -164,10 +173,9 @@ void main() {
       }
     });
     await pump(t);
-    expect(textOf(t, 'today-title'), 'Rest');
-    expect(textOf(t, 'week-headline'), 'Nothing to beat today');
-    expect(find.text('6 this week'), findsOneWidget);
-    expect(find.text('workouts this week'), findsNothing);
+    expect(textOf(t, 'today-title'), 'Rest day');
+    expect(textOf(t, 'week-headline'), '6');
+    expect(find.text('workouts this week'), findsOneWidget);
   });
 
   testWidgets('without a split there is no day number or split line', (t) async {
@@ -175,17 +183,12 @@ void main() {
     await pump(t);
     expect(find.textContaining('Day '), findsNothing);
     expect(find.byKey(const Key('split-day-0-current')), findsNothing);
-    expect(find.text('1 exercise'), findsOneWidget);
+    expect(inCard('1 exercise'), findsOneWidget);
     // The one exercise was never done.
-    expect(find.text('brand\nnew'), findsOneWidget);
-    expect(find.text('to\nbeat'), findsNothing);
-    expect(find.text('to\nmatch'), findsNothing);
-    expect(find.text('New'), findsOneWidget);
-    expect(find.text('set a baseline'), findsOneWidget);
-    expect(find.text('No previous session'), findsOneWidget);
+    expect(inCard('New'), findsOneWidget);
   });
 
-  testWidgets('a nine day split shows the day and every name', (t) async {
+  testWidgets('a nine day split suggests its first plan', (t) async {
     await t.runAsync(() async {
       final ids = [for (var i = 0; i < 7; i++) await plan('Plan $i')];
       await db.saveSplit(
@@ -195,54 +198,37 @@ void main() {
       await trainedBefore();
     });
     await pump(t);
-    expect(find.text('Today\'s workout'), findsOneWidget);
-    expect(find.byKey(const Key('split-day-0-current')), findsOneWidget);
-    expect(find.byKey(const Key('split-day-8')), findsOneWidget);
+    expect(textOf(t, 'today-title'), 'Plan 0');
+    expect(inCard('Today'), findsOneWidget);
   });
 
-  testWidgets('without a split every plan can be picked', (t) async {
-    late int pull;
+  testWidgets('without a split the plan trained longest ago is suggested', (
+    t,
+  ) async {
+    late int push;
     await t.runAsync(() async {
-      await plan('Push');
-      pull = await plan('Pull');
+      push = await plan('Push');
+      final pull = await plan('Pull');
       await session(pull, DateTime(2026, 12, 14, 9));
     });
     await pump(t);
     expect(textOf(t, 'today-title'), 'Push');
-    await t.tap(find.byKey(const Key('split-day-1')));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await t.pumpAndSettle();
-    expect(textOf(t, 'today-title'), 'Pull');
-    expect(find.text('Your pick'), findsOneWidget);
-    // Its own targets, and Start opens it.
-    expect(find.text('Last 40×10'), findsOneWidget);
     await t.tap(find.byKey(const Key('start-workout')));
     await t.pumpAndSettle();
-    expect(t.widget<WorkoutScreen>(find.byType(WorkoutScreen)).planId, pull);
+    expect(t.widget<WorkoutScreen>(find.byType(WorkoutScreen)).planId, push);
   });
 
-  testWidgets('a rest day cannot be picked, tapping today ends the pick', (
-    t,
-  ) async {
+  testWidgets('a split goes on after the days trained this week', (t) async {
     await t.runAsync(() async {
-      final upper = await plan('Upper');
-      final lower = await plan('Lower');
-      await db.saveSplit(name: 'UL', days: [upper, null, lower]);
-      await trainedBefore();
+      final push = await plan('Push');
+      final pull = await plan('Pull');
+      final legs = await plan('Legs');
+      await db.saveSplit(name: 'PPL', days: [push, pull, legs]);
+      await session(push, DateTime(2026, 12, 14, 9));
+      await session(pull, DateTime(2026, 12, 15, 9));
     });
     await pump(t);
-    await t.tap(find.byKey(const Key('split-day-1')), warnIfMissed: false);
-    await t.pumpAndSettle();
-    expect(textOf(t, 'today-title'), 'Upper');
-    await t.tap(find.byKey(const Key('split-day-2')));
-    await t.pumpAndSettle();
-    expect(textOf(t, 'today-title'), 'Lower');
-    await t.tap(find.byKey(const Key('split-day-0')));
-    await t.pumpAndSettle();
-    expect(textOf(t, 'today-title'), 'Upper');
-    expect(find.text('Your pick'), findsNothing);
+    expect(textOf(t, 'today-title'), 'Legs');
   });
 
   testWidgets('a rest day says when the next plan is', (t) async {
@@ -253,15 +239,10 @@ void main() {
       await session(upper, DateTime(2026, 12, 17, 9));
     });
     await pump(t);
-    expect(textOf(t, 'today-title'), 'Rest');
-    expect(textOf(t, 'week-headline'), 'Nothing to beat today');
-    expect(find.text('Rest day'), findsOneWidget);
-    expect(find.text('1 of 5 this week'), findsOneWidget);
-    expect(find.text('workouts this week'), findsNothing);
-    expect(find.text('Next: Lower'), findsOneWidget);
-    expect(find.text('1 exercise'), findsOneWidget);
-    expect(find.text('In 2 days'), findsOneWidget);
-    expect(find.byKey(const Key('rest-marker')), findsOneWidget);
+    expect(textOf(t, 'today-title'), 'Rest day');
+    expect(textOf(t, 'week-headline'), '1 of 5');
+    expect(inCard('Lower is in 2 days, with 1 exercise.'), findsOneWidget);
+    expect(inCard('Train it today'), findsOneWidget);
   });
 
   /// Finished in the morning of today.
@@ -272,86 +253,7 @@ void main() {
     await db.finishWorkout(w, at.add(const Duration(hours: 1)));
   }
 
-  /// Whether the chip of day [i] has a tick.
-  bool ticked(int i) => find
-      .descendant(
-        of: find.byWidgetPredicate((w) {
-          final key = w.key;
-          return key == Key('split-day-$i') ||
-              key == Key('split-day-$i-current');
-        }),
-        matching: find.byIcon(Icons.check),
-      )
-      .evaluate()
-      .isNotEmpty;
-
-  testWidgets('every day done this week is ticked', (t) async {
-    await t.runAsync(() async {
-      final push = await plan('Push');
-      final pull = await plan('Pull');
-      final legs = await plan('Legs');
-      await db.saveSplit(name: 'PPL', days: [push, pull, legs]);
-      await session(push, DateTime(2026, 12, 14, 9));
-      await session(pull, DateTime(2026, 12, 15, 9));
-    });
-    await pump(t);
-    expect([for (var i = 0; i < 3; i++) ticked(i)], [true, true, false]);
-    expect(find.byKey(const Key('split-day-2-current')), findsOneWidget);
-  });
-
-  testWidgets('today\'s unfinished workout gets no tick', (t) async {
-    await t.runAsync(() async {
-      final push = await plan('Push');
-      final pull = await plan('Pull');
-      await db.saveSplit(name: 'PP', days: [push, pull]);
-      await session(push, DateTime(2026, 12, 17, 9));
-      await session(pull, DateTime(2026, 12, 18, 9));
-    });
-    await pump(t);
-    expect([ticked(0), ticked(1)], [true, false]);
-  });
-
-  testWidgets('with no split, the plans trained this week are ticked', (
-    t,
-  ) async {
-    await t.runAsync(() async {
-      final push = await plan('Push');
-      final pull = await plan('Pull');
-      await plan('Legs');
-      await session(push, DateTime(2026, 12, 13, 9));
-      await session(pull, DateTime(2026, 12, 15, 9));
-    });
-    await pump(t);
-    expect([for (var i = 0; i < 3; i++) ticked(i)], [false, true, false]);
-  });
-
-  testWidgets('the chips open with today\'s at the left', (t) async {
-    await t.runAsync(() async {
-      final ids = [
-        for (final name in [
-          'Upper body strength',
-          'Lower body and core',
-          'Arms and shoulders',
-          'Back and biceps',
-          'Legs and glutes',
-        ])
-          await plan(name),
-      ];
-      await db.saveSplit(name: 'Five', days: ids);
-      await session(ids[0], DateTime(2026, 12, 14, 9));
-      await session(ids[1], DateTime(2026, 12, 15, 9));
-    });
-    await pump(t, size: Size(phones.first.width, 2400));
-    final chip = find.descendant(
-      of: find.byKey(const Key('split-day-2-current')),
-      matching: find.byType(InkWell),
-    );
-    expect(t.getRect(chip).left, closeTo(Tokens.side, 0.5));
-  });
-
-  testWidgets('after today\'s workout Today shows it, then the next one', (
-    t,
-  ) async {
+  testWidgets('after today\'s workout Today shows it', (t) async {
     await t.runAsync(() async {
       final push = await plan('Push');
       final pull = await plan('Pull');
@@ -360,43 +262,18 @@ void main() {
     });
     await pump(t);
     expect(textOf(t, 'today-title'), 'Push');
-    expect(find.text('Done today'), findsOneWidget);
-    expect(find.text('1 set'), findsOneWidget);
-    expect(find.text('400 kg moved'), findsOneWidget);
-    expect(find.byKey(const Key('split-day-0-current')), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(2)); // week row and day
-    expect(find.text('Next: Pull'), findsOneWidget);
-    expect(find.text('Tomorrow'), findsOneWidget);
-    expect(find.text('What to beat'), findsOneWidget);
+    expect(inCard('Done today'), findsOneWidget);
+    expect(inCard('1'), findsOneWidget);
+    expect(inCard('set'), findsOneWidget);
+    expect(inCard('400 kg'), findsOneWidget);
+    expect(inCard('moved'), findsOneWidget);
     // It is over: nothing asks to go on with it or to start it again.
     expect(find.byKey(const Key('continue-workout')), findsNothing);
     expect(find.byKey(const Key('start-workout')), findsNothing);
     expect(find.byKey(const Key('reopen-workout')), findsOneWidget);
-    // A second workout is one tap away.
-    await t.tap(find.byKey(const Key('split-day-1')));
-    await t.pumpAndSettle();
-    expect(textOf(t, 'today-title'), 'Pull');
-    expect(find.byKey(const Key('start-workout')), findsOneWidget);
   });
 
-  testWidgets('trained today with rest next, the next plan is in 2 days', (
-    t,
-  ) async {
-    await t.runAsync(() async {
-      final upper = await plan('Upper');
-      final lower = await plan('Lower');
-      await db.saveSplit(name: 'UL', days: [upper, null, lower]);
-      await doneToday(upper);
-    });
-    await pump(t);
-    expect(textOf(t, 'today-title'), 'Upper');
-    expect(textOf(t, 'week-headline'), 'of 5');
-    expect(find.text('Next: Lower'), findsOneWidget);
-    expect(find.text('In 2 days'), findsOneWidget);
-    expect(find.byKey(const Key('rest-marker')), findsNothing);
-  });
-
-  testWidgets('a workout outside the split is shown without a day', (t) async {
+  testWidgets('a workout outside the split is shown', (t) async {
     await t.runAsync(() async {
       final upper = await plan('Upper');
       final arms = await plan('Arms');
@@ -405,9 +282,7 @@ void main() {
     });
     await pump(t);
     expect(textOf(t, 'today-title'), 'Arms');
-    expect(find.byKey(const Key('split-day-0')), findsOneWidget);
-    expect(find.text('Next: Upper'), findsOneWidget);
-    expect(find.text('Tomorrow'), findsNothing);
+    expect(inCard('Done today'), findsOneWidget);
   });
 
   testWidgets('a workout that was cut short can be continued', (t) async {
@@ -464,7 +339,7 @@ void main() {
     expect(find.text('Could not load: boom'), findsOneWidget);
   });
 
-  testWidgets('a rest day at the goal says "5 for 5 this week"', (t) async {
+  testWidgets('a rest day at the goal says "5 of 5"', (t) async {
     await t.runAsync(() async {
       final upper = await plan('Upper');
       final lower = await plan('Lower');
@@ -474,8 +349,8 @@ void main() {
       }
     });
     await pump(t);
-    expect(find.text('5 for 5 this week'), findsOneWidget);
-    expect(find.text('workouts this week'), findsNothing);
+    expect(textOf(t, 'today-title'), 'Rest day');
+    expect(textOf(t, 'week-headline'), '5 of 5');
   });
 
   for (final size in phones) {
@@ -492,13 +367,15 @@ void main() {
         });
         await pump(t, size: size, text: text);
         expect(t.takeException(), isNull);
-        expectInside(t, find.text('workouts\nthis week'), size);
-        for (final words in [
-          '1,199,400',
-          'kg moved',
-          '100%',
-          'sets reached 8 reps',
-        ]) {
+        expect(textOf(t, 'week-headline'), '12');
+        expectInside(t, find.text('workouts this week'), size);
+        // The big total is in the weeks pop-up.
+        await t.ensureVisible(find.byKey(const Key('week-chain')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('week-chain')));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        for (final words in ['1,199,400 kg', 'moved in total']) {
           expect(find.text(words), findsOneWidget);
           expectInside(t, find.text(words), size);
         }
@@ -558,7 +435,7 @@ void main() {
           expect(t.takeException(), isNull);
           // Scroll to the end, so every part is laid out.
           for (var i = 0; i < 6; i++) {
-            await t.drag(find.byType(ListView), const Offset(0, -500));
+            await t.drag(find.byType(Scrollable).first, const Offset(0, -500));
             await t.pumpAndSettle();
           }
           expect(t.takeException(), isNull);

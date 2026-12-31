@@ -52,20 +52,6 @@ SplitNext? nextInSplit(
   );
 }
 
-/// The places of [days] trained since Monday, so a plan listed twice ticks the
-/// place the split had got to. A list of plans with no split works the same.
-Set<int> doneThisWeek(
-  List<int?> days,
-  List<PlanSession> history,
-  DateTime today,
-) {
-  final monday = weekStart(today);
-  return {
-    for (final (i, date) in _walk(days, history, today))
-      if (!date.isBefore(monday)) i,
-  };
-}
-
 /// The place of [days] each session of [history] lands on, with its date.
 Iterable<(int, DateTime)> _walk(
   List<int?> days,
@@ -86,17 +72,6 @@ Iterable<(int, DateTime)> _walk(
       }
     }
   }
-}
-
-/// How many days before [upNext] the plan day before it is, going around the
-/// split. The whole length when [upNext] is the only plan day.
-int daysSincePlan(List<int?> days, int upNext) {
-  final n = days.length;
-  var k = 1;
-  while (k < n && days[(upNext - k) % n] == null) {
-    k++;
-  }
-  return k;
 }
 
 int _dayNumber(DateTime d) =>

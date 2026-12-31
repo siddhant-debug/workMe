@@ -324,17 +324,9 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 typedef TodayRow = ({
   String name,
   bool bodyweight,
-  List<SetLog> last,
   Target? target,
 });
 typedef TodayPlan = ({DayPlan plan, List<TodayRow> rows});
-
-/// The active split as Today shows it. [current] and [upNext] are positions in
-/// [TodayStats.days].
-typedef TodaySplit = ({String name, int current, int upNext, bool rest});
-
-/// One day that can be picked on Today.
-typedef TodayDay = ({int planId, String name});
 
 /// The latest session of today. [finished] is false when it was cut short,
 /// for example because the app was closed.
@@ -367,21 +359,26 @@ final splitsProvider = FutureProvider.autoDispose<List<SplitSummary>>((
 });
 
 typedef TodayStats = ({
-  TodaySplit? split, // null when no split is active or it has no plan day
-  List<TodayDay?> days, // the split's days, null for rest; else every plan
+  int? restDays, // on a rest day of the split, days until [next]; else null
   TodaySession? session, // null when nothing was logged today
-  Set<int> done, // places of [days] trained this week
   Set<DateTime> trainedDays, // every day with a workout, at midnight
   int sessionsThisWeek,
-  double volume, // kg lifted this week
-  double? shareAtLeast8, // null when no sets this week
+  double totalKg, // kg lifted in all sessions
   int streak,
   int streakDays, // days trained since the streak began
-  List<bool> recentWeeks, // goal reached, oldest first, this week last
+  List<int> recentWeeks, // sessions, oldest first, this week last
   TodayPlan? next, // null when there are no plans
   int goal, // workouts a week
-  int repsLow,
 });
+
+/// How many days from [current] to the next day of the split with a plan.
+int _daysAhead(List<int?> days, int current) {
+  final n = days.length;
+  for (var k = 1; k < n; k++) {
+    if (days[(current + k) % n] != null) return k;
+  }
+  return n;
+}
 
 /// The plan with its targets, from the last session of each exercise.
 Future<TodayPlan> _withTargets(
@@ -396,69 +393,37 @@ Future<TodayPlan> _withTargets(
     rows.add((
       name: e.name,
       bodyweight: e.equipment == 'Bodyweight',
-      last: last,
       target: prefs.target(last, stepForEquipment(e.equipment)),
     ));
   }
   return (plan: plan, rows: rows);
 }
 
-/// The plan picked on Today instead of the suggested one. Re-reads when
-/// Today's numbers do. Null when the plan is gone.
-final pickedPlanProvider = FutureProvider.autoDispose.family<TodayPlan?, int>((
-  ref,
-  planId,
-) async {
-  final saved = ref.watch(prefsProvider.future);
-  await ref.watch(todayStatsProvider.future);
-  final db = await ref.watch(databaseProvider.future);
-  final now = ref.watch(clockProvider)();
-  final prefs = await saved;
-  for (final p in await db.allDayPlans()) {
-    if (p.id == planId) return _withTargets(db, p, now, prefs);
-  }
-  return null;
-});
-
 final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
   final saved = ref.watch(prefsProvider.future);
   final db = await ref.watch(databaseProvider.future);
   final prefs = await saved;
-  final repsLow = prefs.repsLow;
   final goal = prefs.weeklyGoal;
   final now = ref.watch(clockProvider)();
   final start = weekStart(now);
   final dates = await db.workoutStartDates();
   final thisWeek = dates.where((d) => !d.isBefore(start)).toList();
-  final sets = await db.setsSince(start);
+  final sets = await db.setsSince(DateTime.fromMillisecondsSinceEpoch(0));
 
   // The active split decides. With none, suggest the plan trained longest
   // ago, a plan never trained first.
   TodayPlan? next;
-  TodaySplit? split;
+  int? restDays;
   final plans = await db.allDayPlans();
-  final history = await db.planSessions();
-  var choices = <TodayDay?>[
-    for (final p in plans) (planId: p.id, name: p.name),
-  ];
   if (plans.isNotEmpty) {
     DayPlan? fromSplit;
     final active = await db.activeSplit();
     if (active != null) {
       final days = await db.daysOfSplit(active.id);
-      final at = nextInSplit(days, history, now);
+      final at = nextInSplit(days, await db.planSessions(), now);
       if (at != null) {
         fromSplit = plans.firstWhere((p) => p.id == days[at.upNext]);
-        final names = {for (final p in plans) p.id: p.name};
-        choices = [
-          for (final d in days) d == null ? null : (planId: d, name: names[d]!),
-        ];
-        split = (
-          name: active.name,
-          current: at.current,
-          upNext: at.upNext,
-          rest: at.rest,
-        );
+        if (at.rest) restDays = _daysAhead(days, at.current);
       }
     }
     final trained = await db.lastTrainedByPlan();
@@ -489,39 +454,17 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     );
   }
 
-  // A workout of today gets its tick only once it is finished.
-  final today = DateTime(now.year, now.month, now.day);
-  final open = {
-    for (final w in await db.select(db.workouts).get())
-      if (w.endedAt == null && !w.startedAt.isBefore(today))
-        (w.planId, w.startedAt),
-  };
-  final done = doneThisWeek(
-    [for (final d in choices) d?.planId],
-    [
-      for (final s in history)
-        if (!open.contains((s.planId, s.date))) s,
-    ],
-    now,
-  );
-
   return (
-    split: split,
-    days: choices,
+    restDays: restDays,
     session: session,
-    done: done,
     trainedDays: {for (final d in dates) DateTime(d.year, d.month, d.day)},
     sessionsThisWeek: thisWeek.length,
-    volume: volumeKg(sets),
-    shareAtLeast8: sets.isEmpty
-        ? null
-        : shareOfSetsAtLeast8(sets, reps: repsLow),
+    totalKg: volumeKg(sets),
     streak: weekStreak(dates, now, goal: goal),
     streakDays: streakDays(dates, now, goal: goal),
-    recentWeeks: recentWeeks(dates, now, goal: goal),
+    recentWeeks: recentWeeks(dates, now),
     next: next,
     goal: goal,
-    repsLow: repsLow,
   );
 });
 

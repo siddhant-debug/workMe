@@ -83,7 +83,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('swiping right shows earlier weeks and their done days', (
+  testWidgets('only this week\'s days are ticked, and a swipe changes nothing', (
     t,
   ) async {
     await t.runAsync(
@@ -96,24 +96,9 @@ void main() {
     );
     await pump(t);
     expect(ticked(t), [15]);
-    expect(find.text('7 – 13 Dec'), findsNothing);
-
     await swipe(t, 250);
-    expect(ticked(t), [7, 9]);
-    expect(find.text('7 – 13 Dec'), findsOneWidget);
-
-    await swipe(t, 250);
-    expect(ticked(t), [1]);
-    expect(find.text('30 Nov – 6 Dec'), findsOneWidget);
-
-    // No week before the first workout.
-    await swipe(t, 250);
-    expect(ticked(t), [1]);
-
-    await swipe(t, -250);
-    await swipe(t, -250);
     expect(ticked(t), [15]);
-    expect(find.textContaining('Dec –'), findsNothing);
+    expect(find.text('7 – 13 Dec'), findsNothing);
   });
 
   testWidgets('with nothing before this week the row does not move', (t) async {
@@ -126,22 +111,11 @@ void main() {
     expect(ticked(t), [15]);
   });
 
-  testWidgets('the row does not move the page when the week changes', (
-    t,
-  ) async {
+  testWidgets('the row keeps the page margin', (t) async {
     await t.runAsync(() => sessions([DateTime(2026, 12, 7, 9)]));
     await pump(t);
-    final title = find.byKey(const Key('today-title'));
-    final before = t.getTopLeft(title).dy;
-    await swipe(t, 250);
-    expect(t.getTopLeft(title).dy, before);
-  });
-
-  testWidgets('the row reaches both screen edges', (t) async {
-    await t.runAsync(() => sessions([DateTime(2026, 12, 7, 9)]));
-    await pump(t);
-    expect(t.getRect(row).left, 0);
-    expect(t.getRect(row).right, 390);
+    expect(t.getRect(row).left, Tokens.side);
+    expect(t.getRect(row).right, 390 - Tokens.side);
   });
 
   for (final size in phones) {
@@ -153,8 +127,11 @@ void main() {
         await pump(t, size: size, text: text);
         await t.ensureVisible(row);
         await t.pumpAndSettle();
-        await swipe(t, size.width * 0.7);
-        expect(find.textContaining('Dec'), findsWidgets);
+        for (final letter in ['M', 'T', 'W', 'F', 'S']) {
+          final days = find.descendant(of: row, matching: find.text(letter));
+          expect(days, findsWidgets);
+          expectInside(t, days, size);
+        }
         expect(t.takeException(), isNull);
       });
     }
