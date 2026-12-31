@@ -1,11 +1,9 @@
 // Everything the comparison of two workouts decides. No Flutter and no
 // database here: the screen only draws what these functions return.
 
-import '../data/similar_exercises.dart';
 import 'format.dart';
 import 'stats.dart';
 import 'suggestion.dart';
-import 'volume_change.dart';
 
 typedef CompareExercise = ({
   int id,
@@ -56,11 +54,6 @@ typedef WorkoutComparison = ({
   List<CompareExercise> onlyNewer,
 });
 
-enum PickGroup { same, similar, other }
-
-/// [group] is null when nothing is chosen on the other side yet.
-typedef PickOption = ({PickGroup? group, CompareExercise exercise});
-
 /// Shown when the two sides have no change that means anything.
 const noChange = '–';
 
@@ -94,28 +87,6 @@ WorkoutComparison compareWorkouts(CompareSession a, CompareSession b) {
       for (final e in newer.exercises)
         if (!olderIds.contains(e.id)) e,
     ],
-  );
-}
-
-/// The volume change of the exercises in both workouts, and the rest of the
-/// total change. [otherKg] is null when neither workout has other exercises.
-({int shared, double sharedKg, double? otherKg}) volumeSplit(
-  WorkoutComparison c,
-) {
-  final shared = volumeChange(
-    volumeKg([for (final e in c.same) ...e.older.sets]),
-    volumeKg([for (final e in c.same) ...e.newer.sets]),
-  ).kg;
-  final total = volumeChange(
-    volumeKg(_allSets(c.older)),
-    volumeKg(_allSets(c.newer)),
-  ).kg;
-  return (
-    shared: c.same.length,
-    sharedKg: shared,
-    otherKg: c.onlyOlder.isEmpty && c.onlyNewer.isEmpty
-        ? null
-        : roundKg(total - shared),
   );
 }
 
@@ -271,29 +242,6 @@ Change setChange(SetLog before, SetLog after) {
     direction: _direction(kg != 0 ? kg : reps),
     text: fmtChange(kg: kg, reps: reps),
   );
-}
-
-/// What the picker for one side offers when [chosen] is picked on the other:
-/// the same exercise first, then similar ones, then the rest.
-List<PickOption> pickOptions(
-  CompareExercise? chosen,
-  List<CompareExercise> from,
-) {
-  if (chosen == null) {
-    return [for (final e in from) (group: null, exercise: e)];
-  }
-  PickGroup groupOf(CompareExercise e) {
-    if (e.id == chosen.id) return PickGroup.same;
-    return areSimilar(e.name, chosen.name)
-        ? PickGroup.similar
-        : PickGroup.other;
-  }
-
-  return [
-    for (final g in PickGroup.values)
-      for (final e in from)
-        if (groupOf(e) == g) (group: g, exercise: e),
-  ];
 }
 
 /// "Mon 21 Dec", with the year when it is not this one, and the time when

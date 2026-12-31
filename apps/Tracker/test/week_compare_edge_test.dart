@@ -169,7 +169,7 @@ void main() {
     await pumpHistory(t);
     await compare(t, lastWeek, thisWeek);
     expect(inside('compare-plan-Workout', 'Workout'), findsOneWidget);
-    expect(inside('compare-plan-Workout', '300 kg → 150 kg'), findsOneWidget);
+    expect(inside('compare-plan-Workout', '300 → 150 kg'), findsOneWidget);
     expect(inside('compare-plan-Workout', '−150 kg'), findsOneWidget);
     expect(find.textContaining('Old '), findsNothing);
     expect(t.takeException(), isNull);
@@ -186,15 +186,8 @@ void main() {
     });
     await pumpHistory(t);
     await compare(t, lastWeek, thisWeek);
-    expect(
-      find.text(
-        'No exercises in both weeks, so totals only show how much you did.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Same exercises'), findsNothing);
-    expect(inside('only-older', 'Incline dumbbell press'), findsOneWidget);
-    expect(inside('only-newer', 'Face pull'), findsOneWidget);
+    expect(inside('compare-plan-Legs', 'only this week'), findsOneWidget);
+    expect(inside('compare-to-come-Push Day', '100 kg'), findsOneWidget);
     // More kg, but not a gain over anything.
     final change = t.widget<Text>(key('compare-change'));
     expect(change.style!.color, Tokens.onHero);
@@ -214,15 +207,12 @@ void main() {
     expect(t.widget<Text>(key('compare-change')).data, '0 kg');
     expect(inside('compare-older', '0 kg'), findsOneWidget);
     expect(inside('compare-newer', '0 kg'), findsOneWidget);
-    expect(inside('compare-total', '14 → 19'), findsOneWidget);
-    expect(inside('compare-total', 'Volume'), findsNothing);
-    expect(inside('compare-plan-Home', '0 kg → 0 kg'), findsOneWidget);
-    expect(inside('compare-plan-Home', 'same'), findsOneWidget);
     expect(
-      find.textContaining('1 exercise in both weeks: 0 kg.'),
+      inside('compare-total', '1 session in both weeks'),
       findsOneWidget,
     );
-    expect(key('compare-exercise-${id('Pull-ups')}'), findsOneWidget);
+    expect(inside('compare-plan-Home', '0 → 0 kg'), findsOneWidget);
+    expect(inside('compare-plan-Home', 'same'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -266,7 +256,10 @@ void main() {
     // The week before this one, though it starts in the other year.
     expect(inside('compare-newer', 'Last week'), findsOneWidget);
     expect(inside('compare-newer', '400 kg'), findsOneWidget);
-    expect(inside('compare-total', '1 → 2'), findsNWidgets(2));
+    expect(
+      inside('compare-total', '2 sessions, 1 in the week of 21 Dec 2026'),
+      findsOneWidget,
+    );
     await tap(t, 'compare-back');
 
     await compare(t, 'pick-week-2027-01-04', 'pick-week-2026-12-21');
@@ -285,10 +278,12 @@ void main() {
     });
     await pumpHistory(t);
     await compare(t, 'pick-week-2025-12-08', 'pick-week-2026-12-07');
-    expect(find.text('Only in the week of 8 Dec 2025'), findsOneWidget);
-    expect(find.text('Only in the week of 7 Dec'), findsOneWidget);
     expect(
       inside('compare-plan-Push Day', 'only in the week of 8 Dec 2025'),
+      findsOneWidget,
+    );
+    expect(
+      inside('compare-plan-Legs', 'only in the week of 7 Dec'),
       findsOneWidget,
     );
   });
@@ -325,10 +320,8 @@ void main() {
         key('compare-newer'),
         key('compare-plan-$long'),
         key('compare-plan-$unbroken'),
-        key('compare-plan-Only 14'),
-        key('compare-exercise-${id('Incline dumbbell press')}'),
-        key('only-older'),
-        key('only-newer'),
+        key('compare-plan-Only 21'),
+        key('compare-to-come-Only 14'),
       ]) {
         await t.scrollUntilVisible(target, 100, scrollable: page);
         await t.pumpAndSettle();

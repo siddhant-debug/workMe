@@ -142,7 +142,6 @@ void main() {
       expect(c.older.start, DateTime(2026, 12, 14));
       expect(c.same.single.newer.sets.length, 2);
       expect(c.onlyOlder.map((e) => e.id), [2]);
-      expect(volumeSplit(c), (shared: 1, sharedKg: 550.0, otherKg: -200.0));
     });
   });
 

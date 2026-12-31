@@ -208,25 +208,26 @@ void main() {
     await t.runAsync(threeSessions);
     await pumpHistory(t);
     await open(t, push24, push21);
-    expect(inside('compare-older', 'Push Day'), findsOneWidget);
+    // One plan for both: named once, in the heading.
+    expect(inside('compare-total', 'Push Day, total volume'), findsOneWidget);
     expect(inside('compare-older', 'Mon 21 Dec'), findsOneWidget);
     expect(inside('compare-newer', 'Thu 24 Dec'), findsOneWidget);
 
-    expect(inside('compare-total', '5 → 6'), findsOneWidget);
+    // 5 sets and 44 reps became 6 sets and 60.
+    expect(inside('compare-total', '1 set and 16 reps more'), findsOneWidget);
     // Incline went 335 to 545 kg. The workouts went 535 to 1,035 kg.
-    Finder total(String text) => find.descendant(
-      of: key('compare-total'),
-      matching: find.textContaining(text),
-    );
-    expect(total('1 exercise in both workouts: +210 kg.'), findsOneWidget);
-    expect(total('Other exercises: +290 kg.'), findsOneWidget);
+    expect(inside('compare-older', '535 kg'), findsOneWidget);
+    expect(inside('compare-newer', '1,035 kg'), findsOneWidget);
+    expect(inside('compare-total', '+500 kg'), findsOneWidget);
     expect(find.textContaining('is the same'), findsNothing);
     final card = 'compare-exercise-${id('Incline dumbbell press')}';
-    expect(inside(card, '335 → 545 kg'), findsOneWidget);
-    final gain = t.widget<Text>(inside(card, '+210 kg (+63%)'));
+    expect(inside(card, 'Volume 335 → 545 kg (+63%)'), findsOneWidget);
+    // The badge: the best set went up.
+    final gain = t.widget<Text>(inside(card, '+3 reps').first);
     expect(gain.style!.color, Tokens.accent);
-    expect(inside('only-older', 'Cable crossover'), findsOneWidget);
-    expect(inside('only-newer', 'Face pull'), findsOneWidget);
+    // Exercises done in only one of the two are not listed.
+    expect(find.text('Cable crossover'), findsNothing);
+    expect(find.text('Face pull'), findsNothing);
 
     // Back in History, picking is over.
     await tap(t, 'compare-back');
@@ -244,53 +245,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('Other exercises'), findsNothing);
-    expect(find.text('Same exercises'), findsNothing);
-  });
-
-  testWidgets('picking an exercise fills in the same one', (t) async {
-    await t.runAsync(threeSessions);
-    await pumpHistory(t);
-    await open(t, push21, push24);
-    expect(find.text('Pick one exercise from each workout.'), findsOneWidget);
-    await tap(t, 'pick-older');
-    await tap(t, 'pick-item-${id('Incline dumbbell press')}');
-    expect(inside('pick-newer', 'Incline dumbbell press'), findsOneWidget);
-    expect(inside('compare-pick', '+3 reps'), findsWidgets);
-  });
-
-  testWidgets('any exercise can be picked, similar ones come first', (t) async {
-    await t.runAsync(threeSessions);
-    await pumpHistory(t);
-    await open(t, push21, push24);
-    await tap(t, 'pick-older');
-    await tap(t, 'pick-item-${id('Cable crossover')}');
-    expect(inside('pick-newer', 'Choose'), findsOneWidget);
-
-    await tap(t, 'pick-newer');
-    expect(find.text('Same'), findsNothing);
-    double y(Finder f) => t.getTopLeft(f).dy;
-    final pec = key('pick-item-${id('Pec deck fly')}');
-    final face = key('pick-item-${id('Face pull')}');
-    expect(y(find.text('Similar')), lessThan(y(pec)));
-    expect(y(pec), lessThan(y(find.text('Others'))));
-    expect(y(find.text('Others')), lessThan(y(face)));
-
-    await tap(t, 'pick-item-${id('Face pull')}');
-    expect(
-      inside(
-        'compare-pick',
-        "Different exercises: weights aren't directly comparable.",
-      ),
-      findsOneWidget,
-    );
-    final reps = t.widget<Text>(inside('compare-pick', '+2').first);
-    expect(reps.style!.color, Tokens.muted);
-
-    // Changing one side leaves the other alone, even with a same exercise.
-    await tap(t, 'pick-older');
-    await tap(t, 'pick-item-${id('Incline dumbbell press')}');
-    expect(inside('pick-newer', 'Face pull'), findsOneWidget);
   });
 
   testWidgets('unfinished, deleted plan, same day', (t) async {
@@ -342,15 +296,18 @@ void main() {
       }
       expect(find.text('Compare'), findsOneWidget);
       final list = find.byType(Scrollable).first;
-      await t.scrollUntilVisible(key('only-newer'), 200, scrollable: list);
-      await t.scrollUntilVisible(key('pick-older'), 200, scrollable: list);
-      await tap(t, 'pick-older');
-      await tap(t, 'pick-item-${id('Incline dumbbell press')}');
+      await t.scrollUntilVisible(
+        key('compare-exercise-${id('Incline dumbbell press')}'),
+        200,
+        scrollable: list,
+      );
+      await t.drag(list, const Offset(0, -20000));
+      await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     });
   }
 
-  testWidgets('ticks and pickers are readable by a screen reader', (t) async {
+  testWidgets('ticks are readable by a screen reader', (t) async {
     final handle = t.ensureSemantics();
     await t.runAsync(threeSessions);
     await pumpHistory(t);
@@ -363,11 +320,6 @@ void main() {
     expect(
       t.getSemantics(key('pick-session-$push21')),
       isSemantics(hasCheckedState: true, isChecked: true),
-    );
-    await tap(t, 'pick-session-$push24');
-    expect(
-      find.bySemanticsLabel('Exercise from Mon 21 Dec: none chosen'),
-      findsOneWidget,
     );
     handle.dispose();
   });

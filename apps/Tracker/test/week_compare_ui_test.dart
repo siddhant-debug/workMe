@@ -146,32 +146,28 @@ void main() {
     expect(inside('compare-newer', '390 kg'), findsOneWidget);
     expect(find.textContaining('not finished'), findsNothing);
 
-    for (final label in ['Sessions', 'Sets', 'Reps']) {
-      expect(inside('compare-total', label), findsOneWidget);
-    }
-    expect(inside('compare-total', '2 → 2'), findsNWidgets(2));
+    expect(inside('compare-total', 'Monday to Sunday'), findsOneWidget);
     expect(
-      find.textContaining('1 exercise in both weeks: +50 kg.'),
+      inside('compare-total', '2 sessions in both weeks'),
       findsOneWidget,
     );
-    expect(find.textContaining('Other exercises: −360 kg.'), findsOneWidget);
 
     expect(find.text('By plan'), findsOneWidget);
-    expect(inside('compare-plan-Push Day', '100 kg → 150 kg'), findsOneWidget);
+    expect(inside('compare-plan-Push Day', '100 → 150 kg'), findsOneWidget);
     expect(inside('compare-plan-Push Day', '+50 kg'), findsOneWidget);
     expect(inside('compare-plan-Legs', '– → 240 kg'), findsOneWidget);
     expect(inside('compare-plan-Legs', 'only this week'), findsOneWidget);
-    expect(inside('compare-plan-Pull day', '600 kg → –'), findsOneWidget);
-    expect(inside('compare-plan-Pull day', 'only last week'), findsOneWidget);
+    // Last week's plan that is not done yet.
+    expect(key('compare-plan-Pull day'), findsNothing);
+    expect(find.text('Still to come'), findsOneWidget);
+    expect(inside('compare-to-come-Pull day', 'Last week'), findsOneWidget);
+    expect(inside('compare-to-come-Pull day', '600 kg'), findsOneWidget);
 
-    final card = 'compare-exercise-${id('Incline dumbbell press')}';
-    expect(inside(card, '100 → 150 kg'), findsOneWidget);
-    expect(inside('only-older', 'Only last week'), findsOneWidget);
-    expect(inside('only-older', 'Smith machine row'), findsOneWidget);
-    expect(inside('only-newer', 'Only this week'), findsOneWidget);
-    expect(inside('only-newer', 'Face pull'), findsOneWidget);
-    // Only workouts get the free choice of two exercises.
-    expect(key('compare-pick'), findsNothing);
+    // Weeks list no exercises.
+    expect(
+      key('compare-exercise-${id('Incline dumbbell press')}'),
+      findsNothing,
+    );
 
     await tap(t, 'compare-back');
     expect(key('compare-start'), findsOneWidget);
@@ -193,7 +189,6 @@ void main() {
     expect(inside('compare-newer', 'This week'), findsOneWidget);
     expect(inside('compare-older', 'workout not finished'), findsOneWidget);
     expect(inside('compare-newer', 'workout not finished'), findsNothing);
-    expect(inside('only-newer', 'Only this week'), findsOneWidget);
     expect(inside('compare-plan-Legs', 'only this week'), findsOneWidget);
   });
 
@@ -207,7 +202,10 @@ void main() {
     await tap(t, 'compare-start');
     await tap(t, lastWeek);
     await tap(t, thisWeek);
-    expect(inside('compare-total', '2 → 3'), findsOneWidget);
+    expect(
+      inside('compare-total', '3 sessions, 2 last week'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an open workout without sets leaves no note', (t) async {
@@ -385,7 +383,11 @@ void main() {
         200,
         scrollable: list,
       );
-      await t.scrollUntilVisible(key('only-newer'), 200, scrollable: list);
+      await t.scrollUntilVisible(
+        key('compare-to-come-Pull day'),
+        200,
+        scrollable: list,
+      );
       expect(t.takeException(), isNull);
     });
   }

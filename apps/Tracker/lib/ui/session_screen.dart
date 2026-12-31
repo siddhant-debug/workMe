@@ -226,6 +226,7 @@ class SessionScreen extends ConsumerWidget {
                         builder: (_) => CompareScreen(
                           first: last,
                           second: session,
+                          sessions: all,
                           now: ref.read(clockProvider)(),
                         ),
                       ),

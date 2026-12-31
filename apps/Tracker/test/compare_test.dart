@@ -280,29 +280,6 @@ void main() {
     });
   });
 
-  group('picker', () {
-    final smithRow = ex(36, 'Smith machine row', [(60, 10)]);
-    final pulldown = ex(33, 'Lat pulldown', [(35, 12)]);
-    final bentRow = ex(34, 'Barbell bent-over row', [(25, 11)]);
-    final hammer = ex(51, 'Hammer curl', [(12.5, 10)]);
-
-    test('nothing chosen: workout order, no groups', () {
-      final o = pickOptions(null, [pulldown, bentRow, hammer]);
-      expect(o.map((x) => x.exercise), [pulldown, bentRow, hammer]);
-      expect(o.every((x) => x.group == null), isTrue);
-    });
-
-    test('same first, then similar, then others; none left out', () {
-      final o = pickOptions(smithRow, [pulldown, bentRow, hammer, smithRow]);
-      expect(o, [
-        (group: PickGroup.same, exercise: smithRow),
-        (group: PickGroup.similar, exercise: bentRow),
-        (group: PickGroup.other, exercise: pulldown),
-        (group: PickGroup.other, exercise: hammer),
-      ]);
-    });
-  });
-
   group('dates', () {
     final now = DateTime(2026, 12, 27);
     test('plain this year, with the year otherwise', () {

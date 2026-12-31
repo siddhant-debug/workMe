@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../db/database.dart';
 import '../logic/compare.dart';
+import '../logic/compare_view.dart';
 import '../logic/format.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
@@ -12,6 +13,7 @@ import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/section_head.dart';
+import 'widgets/sheen.dart';
 
 /// A session as the comparison logic takes it.
 CompareSession toCompareSession(WorkoutDetail w) => (
@@ -45,22 +47,22 @@ String weekName(DateTime week, DateTime now) {
   return 'Week of ${week.day} ${months[week.month - 1]}$year';
 }
 
-/// What was done in the week called [name] and not in the other one.
-String _onlyIn(String name) => name.startsWith('Week of')
-    ? 'only in the w${name.substring(1)}'
-    : 'only ${name.toLowerCase()}';
+/// The week called [name] as it reads inside a sentence.
+String _inSentence(String name) => name.startsWith('Week of')
+    ? 'in the w${name.substring(1)}'
+    : name.toLowerCase();
 
-/// Two workouts side by side, and any exercise of one against any exercise of
-/// the other. Or two weeks: the same, plus the kg of each plan. Nothing here
-/// is saved.
+/// Two workouts side by side, or two weeks. A switch at the top goes from one
+/// kind to the other: what was picked, or this week against last week, or the
+/// latest workout against the one before it on its plan. Nothing is saved.
 class CompareScreen extends StatefulWidget {
   const CompareScreen({
     super.key,
     required WorkoutDetail this.first,
     required WorkoutDetail this.second,
     required this.now,
-  }) : sessions = const [],
-       firstWeek = null,
+    this.sessions = const [],
+  }) : firstWeek = null,
        secondWeek = null;
 
   /// The weeks starting on [firstWeek] and [secondWeek], out of [sessions].
@@ -75,6 +77,9 @@ class CompareScreen extends StatefulWidget {
 
   final WorkoutDetail? first;
   final WorkoutDetail? second;
+
+  /// Every session, which the weeks and the other side of the switch are
+  /// taken from.
   final List<WorkoutDetail> sessions;
   final DateTime? firstWeek;
   final DateTime? secondWeek;
@@ -85,286 +90,342 @@ class CompareScreen extends StatefulWidget {
 }
 
 class _CompareScreenState extends State<CompareScreen> {
-  bool get _weeks => widget.firstWeek != null;
+  late bool _weeks = widget.firstWeek != null;
+
   late final List<CompareSession> _all = [
     for (final w in widget.sessions) toCompareSession(w),
   ];
-  late final WorkoutComparison _c = _weeks
-      ? compareWorkouts(
-          weekSession(_all, widget.firstWeek!),
-          weekSession(_all, widget.secondWeek!),
+
+  /// Null when there are no two weeks to show.
+  late final ({DateTime older, DateTime newer})? _weekPair =
+      widget.firstWeek != null
+      ? (older: widget.firstWeek!, newer: widget.secondWeek!)
+      : defaultWeeks(_all, widget.now);
+
+  /// Null when there are no two workouts to show.
+  late final ({CompareSession older, CompareSession newer})? _sessionPair =
+      widget.first != null
+      ? (
+          older: toCompareSession(widget.first!),
+          newer: toCompareSession(widget.second!),
         )
-      : compareWorkouts(
-          toCompareSession(widget.first!),
-          toCompareSession(widget.second!),
-        );
-
-  /// What each side is called: its date, or its week.
-  late final String _olderDate = _weeks
-      ? weekName(_c.older.start, widget.now)
-      : sessionDate(_c.older, _c.newer, widget.now);
-  late final String _newerDate = _weeks
-      ? weekName(_c.newer.start, widget.now)
-      : sessionDate(_c.newer, _c.older, widget.now);
-
-  Iterable<CompareSession> _inWeek(CompareSession side) =>
-      _all.where((s) => weekStart(s.start) == side.start);
-
-  /// The note under a side that still has a workout open. A week is not
-  /// unfinished itself, and an open workout without sets is in no figure.
-  String? _openNote(CompareSession side) {
-    if (!_weeks) return side.finished ? null : 'not finished';
-    return _inWeek(side).any((s) => !s.finished && canCompare(s))
-        ? 'workout not finished'
-        : null;
-  }
-
-  /// "Only last week", or "Only on" a date.
-  String _onlyTitle(String side) =>
-      _weeks ? 'O${_onlyIn(side).substring(1)}' : 'Only on $side';
-
-  CompareExercise? _older;
-  CompareExercise? _newer;
-
-  /// The same exercise in [from], to fill in the side that is still empty.
-  CompareExercise? _match(CompareExercise e, List<CompareExercise> from) {
-    for (final o in from) {
-      if (o.id == e.id) return o;
-    }
-    return null;
-  }
-
-  Future<void> _pick({required bool older}) async {
-    final picked = await showModalBottomSheet<CompareExercise>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Tokens.bg,
-      builder: (_) => _PickSheet(
-        title: 'Exercise from ${older ? _olderDate : _newerDate}',
-        options: pickOptions(
-          older ? _newer : _older,
-          older ? _c.older.exercises : _c.newer.exercises,
-        ),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      if (older) {
-        _older = picked;
-        _newer ??= _match(picked, _c.newer.exercises);
-      } else {
-        _newer = picked;
-        _older ??= _match(picked, _c.older.exercises);
-      }
-    });
-  }
-
-  /// How much of the total change comes from the exercises in both workouts.
-  String _splitText() {
-    final split = volumeSplit(_c);
-    final both = _weeks ? 'both weeks' : 'both workouts';
-    if (split.shared == 0) {
-      return 'No exercises in $both, so totals only show how much you did.';
-    }
-    final noun = split.shared == 1 ? 'exercise' : 'exercises';
-    final other = split.otherKg;
-    return [
-      '${split.shared} $noun in $both: ${fmtSigned(split.sharedKg)} kg.',
-      if (other != null) 'Other exercises: ${fmtSigned(other)} kg.',
-    ].join('\n');
-  }
-
-  /// Each plan's kg in both weeks.
-  Widget _plans() => Column(
-    key: const Key('compare-plans'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SectionHead('By plan'),
-      for (final p in planTotals(_all, _c.older.start, _c.newer.start))
-        _PlanLine(
-          p,
-          key: Key('compare-plan-${p.name}'),
-          onlyOlder: _onlyIn(_olderDate),
-          onlyNewer: _onlyIn(_newerDate),
-        ),
-    ],
-  );
-
-  /// The change in volume, large, over both sessions.
-  Widget _hero() {
-    final olderKg = _volumeOf(_c.older);
-    final newerKg = _volumeOf(_c.newer);
-    final change = volumeChange(olderKg, newerKg);
-    final bars = volumeBars(olderKg, newerKg);
-    final percent = change.percent;
-    final kg = '${fmtSigned(change.kg)} kg';
-    // With nothing in common the total is no gain and no loss.
-    final color = _c.same.isEmpty || change.kg == 0
-        ? Tokens.onHero
-        : change.kg > 0
-        ? Tokens.heroAccent
-        : Tokens.onCard(Tokens.down);
-    return Column(
-      key: const Key('compare-total'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HeroCaption('Total volume', percent == null ? '' : kg),
-        Display(
-          percent == null ? kg : '${fmtSigned(percent)}%',
-          110,
-          color: color,
-          textKey: const Key('compare-change'),
-        ),
-        const SizedBox(height: 14),
-        _SessionBar(
-          key: const Key('compare-older'),
-          title: _weeks ? _olderDate : _c.older.name,
-          date: _weeks ? null : _olderDate,
-          unfinished: _openNote(_c.older),
-          kg: olderKg,
-          share: bars.older,
-        ),
-        const SizedBox(height: 14),
-        _SessionBar(
-          key: const Key('compare-newer'),
-          title: _weeks ? _newerDate : _c.newer.name,
-          date: _weeks ? null : _newerDate,
-          unfinished: _openNote(_c.newer),
-          kg: newerKg,
-          share: bars.newer,
-        ),
-        const SizedBox(height: 10),
-        if (_weeks)
-          _Line.row(
-            // Every workout, as the week cards count them.
-            countRow(
-              'Sessions',
-              _inWeek(_c.older).length,
-              _inWeek(_c.newer).length,
-            ),
-            onHero: true,
-          ),
-        // The volume is in the bars.
-        for (final r in _c.totals)
-          if (r.label != 'Volume') _Line.row(r, onHero: true),
-        const SizedBox(height: 10),
-        Text(
-          _splitText(),
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: Tokens.onHero,
-          ),
-        ),
-      ],
-    );
-  }
+      : latestPair([
+          for (final w in widget.sessions)
+            (planId: w.workout.planId, session: toCompareSession(w)),
+        ]);
 
   @override
-  Widget build(BuildContext context) {
-    final older = _older;
-    final newer = _newer;
-    return Scaffold(
-      body: PanelPage(
-        bottomInset: 40,
-        top: const Row(
-          children: [
-            RoundBackButton(key: Key('compare-back')),
-            SizedBox(width: 12),
-            Expanded(child: Display('Compare', 34)),
-          ],
-        ),
-        hero: _hero(),
-        sheet: [
-          // Straight on the page, with a line between each two.
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _divided([
-              if (_weeks) _plans(),
-              for (final (i, e) in _c.same.indexed)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (i == 0) const SectionHead('Same exercises'),
-                    _ExerciseBlock(
-                      e,
-                      key: Key('compare-exercise-${e.newer.id}'),
-                      olderDate: _olderDate,
-                      newerDate: _newerDate,
-                    ),
-                  ],
-                ),
-              if (_c.onlyOlder.isNotEmpty)
-                _OnlyBlock(
-                  key: const Key('only-older'),
-                  title: _onlyTitle(_olderDate),
-                  exercises: _c.onlyOlder,
-                ),
-              if (_c.onlyNewer.isNotEmpty)
-                _OnlyBlock(
-                  key: const Key('only-newer'),
-                  title: _onlyTitle(_newerDate),
-                  exercises: _c.onlyNewer,
-                ),
-              if (!_weeks)
-                Column(
-                  key: const Key('compare-pick'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SectionHead('Exercise vs exercise'),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _PickButton(
-                            key: const Key('pick-older'),
-                            date: _olderDate,
-                            chosen: older,
-                            onTap: () => _pick(older: true),
-                          ),
-                        ),
-                        const _Arrow(),
-                        Expanded(
-                          child: _PickButton(
-                            key: const Key('pick-newer'),
-                            date: _newerDate,
-                            chosen: newer,
-                            onTap: () => _pick(older: false),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (older == null || newer == null)
-                      const _Note('Pick one exercise from each workout.')
-                    else
-                      _ExerciseLines(
-                        compareExercises(older, newer),
-                        olderDate: _olderDate,
-                        newerDate: _newerDate,
-                      ),
-                  ],
-                ),
-            ]),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.only(top: 12, bottom: 40),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(Tokens.side, 0, Tokens.side, 18),
+            child: Row(
+              children: [
+                RoundBackButton(key: Key('compare-back')),
+                SizedBox(width: 14),
+                Expanded(child: Display('Compare', 32)),
+              ],
+            ),
           ),
+          if (_weekPair != null && _sessionPair != null) _switch(),
+          ...(_weeks ? _weekContent() : _workoutContent()),
+        ],
+      ),
+    ),
+  );
+
+  Widget _switch() {
+    Widget side(String text, Key key, {required bool weeks}) {
+      final selected = _weeks == weeks;
+      final color = selected ? Tokens.text : Tokens.control;
+      return Expanded(
+        child: Semantics(
+          selected: selected,
+          child: TextButton(
+            key: key,
+            onPressed: () => setState(() => _weeks = weeks),
+            style: Sheen.onButton(
+              TextButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: selected ? Tokens.bg : Tokens.text,
+                minimumSize: const Size.fromHeight(44),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              color,
+              Tokens.pill,
+            ),
+            child: Text(text),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      key: const Key('compare-switch'),
+      padding: const EdgeInsets.fromLTRB(Tokens.side, 0, Tokens.side, 16),
+      child: Row(
+        children: [
+          side('Weeks', const Key('compare-weeks'), weeks: true),
+          const SizedBox(width: 8),
+          side('Workouts', const Key('compare-workouts'), weeks: false),
         ],
       ),
     );
   }
 
-  /// [sections] with a line between each two.
-  List<Widget> _divided(List<Widget> sections) => [
-    for (final (i, section) in sections.indexed) ...[
-      if (i > 0)
-        Divider(
-          height: 40,
-          thickness: 2,
-          color: Tokens.muted.withValues(alpha: 0.3),
+  /// The change in volume, large, over a bar for each side.
+  Widget _card({
+    required String heading,
+    required double olderKg,
+    required double newerKg,
+    required _SessionBar Function(Key, double kg, double share, Color) older,
+    required _SessionBar Function(Key, double kg, double share, Color) newer,
+    required List<String> lines,
+    required bool neutral,
+  }) {
+    final change = volumeChange(olderKg, newerKg);
+    final bars = volumeBars(olderKg, newerKg);
+    final percent = change.percent;
+    final kg = '${fmtSigned(change.kg)} kg';
+    // The colour goes with the figure shown: the percent where there is one.
+    final shown = percent ?? change.kg;
+    return Sheen(
+      color: Tokens.hero,
+      radius: Tokens.panelRadius,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Tokens.side, 22, Tokens.side, 22),
+        child: OnHero(
+          child: Builder(
+            builder: (_) => Column(
+              key: const Key('compare-total'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                HeroCaption(heading, percent == null ? '' : kg),
+                Display(
+                  percent == null ? kg : '${fmtSigned(percent)}%',
+                  84,
+                  // With nothing in common the total is no gain and no loss.
+                  color: neutral || shown == 0
+                      ? Tokens.onHero
+                      : shown > 0
+                      ? Tokens.heroAccent
+                      : Tokens.onCard(Tokens.down),
+                  textKey: const Key('compare-change'),
+                ),
+                const SizedBox(height: 10),
+                older(
+                  const Key('compare-older'),
+                  olderKg,
+                  bars.older,
+                  Color.lerp(Tokens.hero, Tokens.onHero, 0.35)!,
+                ),
+                const SizedBox(height: 12),
+                newer(
+                  const Key('compare-newer'),
+                  newerKg,
+                  bars.newer,
+                  Tokens.heroAccent,
+                ),
+                for (final (i, line) in lines.indexed) ...[
+                  SizedBox(height: i == 0 ? 14 : 6),
+                  Text(
+                    line,
+                    key: i == 0 ? const Key('compare-line') : null,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Tokens.onHero,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
-      section,
-    ],
-  ];
+      ),
+    );
+  }
+
+  List<Widget> _workoutContent() {
+    final pair = _sessionPair!;
+    final c = compareWorkouts(pair.older, pair.newer);
+    final now = widget.now;
+    final olderDate = sessionDate(c.older, c.newer, now);
+    final newerDate = sessionDate(c.newer, c.older, now);
+    // A deleted plan leaves no id, so two of them are not known to be one.
+    final plans = {
+      for (final w in [...widget.sessions, ?widget.first, ?widget.second])
+        w.workout.id: w.workout.planId,
+    };
+    final plan = plans[c.newer.id];
+    final samePlan = plan != null && plans[c.older.id] == plan;
+    _SessionBar Function(Key, double, double, Color) bar(
+      CompareSession s,
+      String date,
+    ) =>
+        (key, kg, share, color) => _SessionBar(
+          key: key,
+          // One plan is in the heading, so its date is enough.
+          title: samePlan ? date : s.name,
+          date: samePlan ? null : date,
+          unfinished: s.finished ? null : 'not finished',
+          kg: kg,
+          share: share,
+          color: color,
+        );
+    return [
+      _card(
+        heading: samePlan ? '${c.newer.name}, total volume' : 'Total volume',
+        olderKg: _volumeOf(c.older),
+        newerKg: _volumeOf(c.newer),
+        older: bar(c.older, olderDate),
+        newer: bar(c.newer, newerDate),
+        lines: [
+          setsRepsLine(c.older, c.newer),
+          if (c.same.isEmpty)
+            'No exercises in both workouts, so totals only show how much you '
+                'did.',
+        ],
+        neutral: c.same.isEmpty,
+      ),
+      const SizedBox(height: 8),
+      for (final (i, e) in c.same.indexed)
+        _ExerciseBlock(
+          e,
+          key: Key('compare-exercise-${e.newer.id}'),
+          olderDate: olderDate,
+          newerDate: newerDate,
+          first: i == 0,
+        ),
+    ];
+  }
+
+  List<Widget> _weekContent() {
+    final pair = _weekPair!;
+    final now = widget.now;
+    final w = weekSides(
+      _all,
+      pair.older,
+      pair.newer,
+      now,
+      noPlan: {
+        for (final s in widget.sessions)
+          if (s.workout.planId == null) s.workout.id,
+      },
+    );
+    final older = weekSession(
+      w.sessions,
+      pair.older.isAfter(pair.newer) ? pair.newer : pair.older,
+    );
+    final newer = weekSession(
+      w.sessions,
+      pair.older.isAfter(pair.newer) ? pair.older : pair.newer,
+    );
+    final c = compareWorkouts(older, newer);
+    final olderName = weekName(c.older.start, now);
+    final newerName = weekName(c.newer.start, now);
+    Iterable<CompareSession> inWeek(CompareSession side) =>
+        w.sessions.where((s) => weekStart(s.start) == side.start);
+    _SessionBar Function(Key, double, double, Color) bar(
+      CompareSession side,
+      String name,
+    ) =>
+        (key, kg, share, color) => _SessionBar(
+          key: key,
+          title: name,
+          date: null,
+          // A week is not unfinished itself, and an open workout without sets
+          // is in no figure.
+          unfinished: inWeek(side).any((s) => !s.finished && canCompare(s))
+              ? 'workout not finished'
+              : null,
+          kg: kg,
+          share: share,
+          color: color,
+        );
+    return [
+      _card(
+        heading: w.sameDays ? weekdayRange(now.weekday) : 'Whole weeks',
+        olderKg: _volumeOf(c.older),
+        newerKg: _volumeOf(c.newer),
+        older: bar(c.older, olderName),
+        newer: bar(c.newer, newerName),
+        lines: [
+          // Every workout, as History counts them.
+          sessionsLine(
+            inWeek(c.newer).length,
+            inWeek(c.older).length,
+            _inSentence(olderName),
+          ),
+        ],
+        neutral: c.same.isEmpty,
+      ),
+      const SizedBox(height: 20),
+      Padding(
+        key: const Key('compare-plans'),
+        padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionHead('By plan'),
+            for (final (i, p) in w.plans.indexed)
+              _planRow(p, olderName, newerName, first: i == 0),
+            if (w.toCome.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              const SectionHead('Still to come'),
+              for (final (i, p) in w.toCome.indexed)
+                _PlanRow(
+                  key: Key('compare-to-come-${p.name}'),
+                  name: p.name,
+                  detail: olderName,
+                  value: '${fmtAmount(p.kg)} kg',
+                  color: Tokens.text,
+                  first: i == 0,
+                ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _planRow(
+    WeekPlan p,
+    String olderName,
+    String newerName, {
+    required bool first,
+  }) {
+    final older = p.olderKg;
+    final newer = p.newerKg;
+    String kg(double? v) => v == null ? noChange : fmtAmount(v);
+    final diff = older == null || newer == null ? null : roundKg(newer - older);
+    return _PlanRow(
+      key: Key('compare-plan-${p.name}'),
+      name: p.name,
+      detail: '${kg(older)} → ${kg(newer)} kg',
+      value: diff != null
+          ? fmtChange(kg: diff)
+          : p.later
+          ? 'later ${_inSentence(olderName)}'
+          : newer == null
+          ? 'only ${_inSentence(olderName)}'
+          : 'only ${_inSentence(newerName)}',
+      small: diff == null,
+      color: diff == null || diff == 0
+          ? Tokens.muted
+          : diff > 0
+          ? Tokens.accent
+          : Tokens.down,
+      first: first,
+    );
+  }
 }
 
 Color _colorOf(Direction d) => switch (d) {
@@ -373,32 +434,7 @@ Color _colorOf(Direction d) => switch (d) {
   Direction.same || Direction.neutral => Tokens.muted,
 };
 
-class _Arrow extends StatelessWidget {
-  const _Arrow();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 8),
-    child: Text('→', style: TextStyle(color: Tokens.muted, fontSize: 18)),
-  );
-}
-
-class _Note extends StatelessWidget {
-  const _Note(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(
-      color: Tokens.muted,
-      fontSize: 14,
-      fontWeight: FontWeight.w500,
-    ),
-  );
-}
-
-/// One side in the hero: name, date, volume and a bar for the volume.
+/// One side in the card: name or date, volume and a bar for the volume.
 class _SessionBar extends StatelessWidget {
   const _SessionBar({
     super.key,
@@ -407,11 +443,12 @@ class _SessionBar extends StatelessWidget {
     required this.unfinished,
     required this.kg,
     required this.share,
+    required this.color,
   });
 
   final String title;
 
-  /// Null when the title is the date, as with a week.
+  /// Null when the title says it, as with a week.
   final String? date;
 
   /// Null when nothing is left open.
@@ -420,9 +457,10 @@ class _SessionBar extends StatelessWidget {
 
   /// The length of the bar, 1 being the whole width.
   final double share;
+  final Color color;
 
-  static TextStyle get _small => TextStyle(
-    fontSize: 14,
+  static TextStyle get _style => TextStyle(
+    fontSize: 15,
     fontWeight: FontWeight.w600,
     color: Tokens.onHero,
   );
@@ -441,38 +479,24 @@ class _SessionBar extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Tokens.heroAccent,
-                  ),
-                ),
-                if (date != null) Text(date!, style: _small),
-                if (unfinished != null) Text(unfinished!, style: _small),
+                Text(title, style: _style),
+                if (date != null) Text(date!, style: _style),
+                if (unfinished != null) Text(unfinished!, style: _style),
               ],
             ),
-            Text(
-              '${fmtAmount(kg)} kg',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Tokens.heroAccent,
-              ),
-            ),
+            Text('${fmtAmount(kg)} kg', style: _style),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Align(
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
             widthFactor: share,
             child: Container(
-              height: 12,
+              height: 14,
               decoration: BoxDecoration(
-                color: Tokens.heroAccent,
-                borderRadius: BorderRadius.circular(6),
+                color: color,
+                borderRadius: BorderRadius.circular(7),
               ),
             ),
           ),
@@ -490,41 +514,79 @@ class _ExerciseBlock extends StatelessWidget {
     super.key,
     required this.olderDate,
     required this.newerDate,
+    required this.first,
   });
 
   final ExerciseComparison comparison;
   final String olderDate;
   final String newerDate;
+  final bool first;
 
-  CompareRow? _row(String label) =>
-      comparison.rows.where((r) => r.label == label).firstOrNull;
+  /// "Volume 1,680 → 2,175 kg (+29%)". Without weights there is no volume, so
+  /// the reps are the total.
+  String? _total() {
+    final rows = comparison.rows;
+    final volume = rows.where((r) => r.label == 'Volume').firstOrNull;
+    if (volume != null) {
+      final percent = volumeChange(
+        volumeKg(comparison.older.sets),
+        volumeKg(comparison.newer.sets),
+      ).percent;
+      final share = percent == null || percent == 0
+          ? ''
+          : ' (${fmtSigned(percent)}%)';
+      return 'Volume ${volume.before} → ${volume.after}$share';
+    }
+    final reps = rows.where((r) => r.label == 'Reps').firstOrNull;
+    return reps == null ? null : 'Reps ${reps.before} → ${reps.after}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final best = _row('Best set');
-    // Without weights there is no volume, so the reps are the total.
-    final total = _row('Volume') ?? _row('Reps');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // A long name or large text moves the badge below.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 6,
-          children: [
-            Text(
-              comparison.newer.name,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            ),
-            if (best != null) _Badge(best.change),
-          ],
+    final best = comparison.rows.where((r) => r.label == 'Best set').firstOrNull;
+    final total = _total();
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: Tokens.side),
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: BoxDecoration(
+        border: Border(
+          top: first
+              ? BorderSide.none
+              : BorderSide(color: Tokens.line, width: 1.5),
         ),
-        const SizedBox(height: 12),
-        _SetTable(comparison.sets, olderDate: olderDate, newerDate: newerDate),
-        if (total != null) _Line.row(total),
-      ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A long name or large text moves the badge below.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Text(
+                comparison.newer.name,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (best != null) _Badge(best.change),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _SetTable(
+            comparison.sets,
+            olderDate: olderDate,
+            newerDate: newerDate,
+          ),
+          if (total != null) ...[
+            const SizedBox(height: 8),
+            Text(total, style: TextStyle(fontSize: 15, color: Tokens.muted)),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -665,301 +727,71 @@ class _SetTable extends StatelessWidget {
   }
 }
 
-/// An exercise name over its lines.
-class _Block extends StatelessWidget {
-  const _Block({required this.title, required this.children});
+/// A plan in the week view: its name over [detail], with [value] on the right.
+class _PlanRow extends StatelessWidget {
+  const _PlanRow({
+    super.key,
+    required this.name,
+    required this.detail,
+    required this.value,
+    required this.color,
+    required this.first,
+    this.small = false,
+  });
 
-  final String title;
-  final List<Widget> children;
+  final String name;
+  final String detail;
+  final String value;
+  final Color color;
+  final bool first;
 
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8, bottom: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-        ...children,
-      ],
-    ),
-  );
-}
-
-/// "Reps   24 → 38   +14". Every part wraps, so nothing is cut off.
-class _Line extends StatelessWidget {
-  _Line.row(CompareRow r, {this.onHero = false})
-    : label = r.label,
-      before = r.before,
-      after = r.after,
-      change = r.change;
-
-  final String label;
-  final String before;
-  final String after;
-  final Change change;
-
-  /// On the hero card, which has its own two colours.
-  final bool onHero;
+  /// Words rather than a number on the right.
+  final bool small;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: BoxDecoration(
+        border: Border(
+          top: first
+              ? BorderSide.none
+              : BorderSide(color: Tokens.line, width: 1.5),
+        ),
+      ),
+      // Large text moves the value below.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
         children: [
-          Expanded(
-            flex: 4,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: onHero ? Tokens.heroAccent : Tokens.muted,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 6,
-            child: Text(
-              '$before → $after',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 5,
-            child: Text(
-              change.text,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: onHero ? Tokens.onHero : _colorOf(change.direction),
-                fontWeight: FontWeight.w600,
+              const SizedBox(height: 2),
+              Text(
+                detail,
+                style: TextStyle(fontSize: 14, color: Tokens.muted),
               ),
+            ],
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: small ? 14 : 20,
+              fontWeight: FontWeight.w700,
+              color: color,
             ),
           ),
         ],
       ),
     ),
-  );
-}
-
-/// Any two picked exercises: the totals, then the sets.
-class _ExerciseLines extends StatelessWidget {
-  const _ExerciseLines(
-    this.comparison, {
-    required this.olderDate,
-    required this.newerDate,
-  });
-
-  final ExerciseComparison comparison;
-  final String olderDate;
-  final String newerDate;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (!comparison.sameExercise)
-        const _Note("Different exercises: weights aren't directly comparable."),
-      for (final r in comparison.rows) _Line.row(r),
-      const SizedBox(height: 10),
-      _SetTable(comparison.sets, olderDate: olderDate, newerDate: newerDate),
-    ],
-  );
-}
-
-/// A plan's kg in two weeks: "100 kg → 150 kg   +50 kg", or which week it
-/// was done in.
-class _PlanLine extends StatelessWidget {
-  const _PlanLine(
-    this.plan, {
-    super.key,
-    required this.onlyOlder,
-    required this.onlyNewer,
-  });
-
-  final PlanTotal plan;
-
-  /// Shown when the plan was done in that week alone.
-  final String onlyOlder;
-  final String onlyNewer;
-
-  @override
-  Widget build(BuildContext context) {
-    final older = plan.olderKg;
-    final newer = plan.newerKg;
-    String kg(double? v) => v == null ? noChange : '${fmtAmount(v)} kg';
-    final diff = older == null || newer == null ? null : roundKg(newer - older);
-    final colour = diff == null || diff == 0
-        ? Tokens.muted
-        : diff > 0
-        ? Tokens.accent
-        : Tokens.down;
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              plan.name,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            // Large text moves the change below.
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              children: [
-                Text(
-                  '${kg(older)} → ${kg(newer)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  diff != null
-                      ? fmtChange(kg: diff)
-                      : newer == null
-                      ? onlyOlder
-                      : onlyNewer,
-                  style: TextStyle(color: colour, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OnlyBlock extends StatelessWidget {
-  const _OnlyBlock({super.key, required this.title, required this.exercises});
-
-  final String title;
-  final List<CompareExercise> exercises;
-
-  @override
-  Widget build(BuildContext context) => _Block(
-    title: title,
-    children: [
-      for (final e in exercises)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: Text(e.name)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  fmtSets(e.sets, bodyweight: e.bodyweight),
-                  textAlign: TextAlign.right,
-                  style: TextStyle(color: Tokens.soft),
-                ),
-              ),
-            ],
-          ),
-        ),
-    ],
-  );
-}
-
-class _PickButton extends StatelessWidget {
-  const _PickButton({
-    super.key,
-    required this.date,
-    required this.chosen,
-    required this.onTap,
-  });
-
-  final String date;
-  final CompareExercise? chosen;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = chosen?.name;
-    return Semantics(
-      button: true,
-      label: 'Exercise from $date: ${name ?? 'none chosen'}',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Tokens.control,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: chosen == null ? Tokens.line : Tokens.accent,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Note(date),
-              const SizedBox(height: 2),
-              Text(
-                name ?? 'Choose',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: chosen == null ? Tokens.accent : Tokens.text,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PickSheet extends StatelessWidget {
-  const _PickSheet({required this.title, required this.options});
-
-  final String title;
-  final List<PickOption> options;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    shrinkWrap: true,
-    padding: const EdgeInsets.fromLTRB(
-      Tokens.side,
-      20,
-      Tokens.side,
-      40,
-    ),
-    children: [
-      Text(
-        title,
-        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-      ),
-      for (final (i, o) in options.indexed) ...[
-        if (o.group != null && (i == 0 || options[i - 1].group != o.group))
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: _Note(switch (o.group!) {
-              PickGroup.same => 'Same',
-              PickGroup.similar => 'Similar',
-              PickGroup.other => 'Others',
-            }),
-          ),
-        ListTile(
-          key: Key('pick-item-${o.exercise.id}'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(o.exercise.name),
-          subtitle: Text(
-            fmtSets(o.exercise.sets, bodyweight: o.exercise.bodyweight),
-            style: TextStyle(color: Tokens.muted),
-          ),
-          onTap: () => Navigator.of(context).pop(o.exercise),
-        ),
-      ],
-    ],
   );
 }

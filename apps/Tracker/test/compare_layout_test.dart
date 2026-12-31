@@ -107,64 +107,12 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('Other exercises'), findsNothing);
-  });
-
-  testWidgets('only shared exercises: one sentence, no rest', (t) async {
-    await pump(t, session(21, both, kg: 100), session(24, both, kg: 150));
-    expect(
-      find.textContaining('1 exercise in both workouts: +4,200 kg.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Other exercises'), findsNothing);
-  });
-
-  testWidgets('several shared exercises and the rest', (t) async {
-    // Each exercise is 7 sets of 10. Shared: two, each +2.5 kg a rep. Other:
-    // one on each side, the newer 2.5 kg heavier.
-    await pump(
-      t,
-      session(21, [(1, 'Bench'), (2, 'Fly'), (3, 'Press')], kg: 100, reps: 10),
-      session(24, [(1, 'Bench'), (2, 'Fly'), (4, 'Squat')], kg: 102.5, reps: 10),
-    );
-    expect(
-      find.textContaining('2 exercises in both workouts: +350 kg.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Other exercises: +175 kg.'), findsOneWidget);
-  });
-
-  testWidgets('a loss and no change are written plainly', (t) async {
-    await pump(
-      t,
-      session(21, [(1, 'Bench'), (2, 'Fly')], kg: 100, reps: 10),
-      session(24, [(1, 'Bench')], kg: 100, reps: 10),
-    );
-    expect(
-      find.textContaining('1 exercise in both workouts: 0 kg.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Other exercises: −7,000 kg.'), findsOneWidget);
   });
 
   testWidgets('an older volume of 0 shows the kg change', (t) async {
     await pump(t, session(21, both, kg: 0), session(24, both, kg: 100));
     expect(change(t).data, '+8,400 kg');
     expect(change(t).style!.color, Tokens.accent);
-  });
-
-  testWidgets('same exercises, then only on, then exercise vs exercise', (
-    t,
-  ) async {
-    await pump(
-      t,
-      session(21, [(1, 'Bench'), (2, 'Fly')]),
-      session(24, [(1, 'Bench'), (3, 'Squat')]),
-    );
-    double y(String k) => t.getTopLeft(find.byKey(Key(k))).dy;
-    expect(y('compare-exercise-1'), lessThan(y('only-older')));
-    expect(y('only-older'), lessThan(y('only-newer')));
-    expect(y('only-newer'), lessThan(y('compare-pick')));
   });
 
   testWidgets('each exercise shows both sessions in dated columns', (t) async {
@@ -207,15 +155,12 @@ void main() {
       expectInside(t, find.byKey(const Key('compare-change')), size);
       expectTapTarget(t, find.byKey(const Key('compare-back')));
       final list = find.byType(Scrollable).first;
-      // The two sentences under the totals.
-      for (final line in [
-        find.textContaining('1 exercise in both workouts: −1,610 kg.'),
-        find.textContaining('Other exercises: −1,610 kg.'),
-      ]) {
-        await t.scrollUntilVisible(line, 100, scrollable: list);
-        expectInside(t, line, size);
-        expect(t.takeException(), isNull);
-      }
+      // The sentence under the totals.
+      final line = find.byKey(const Key('compare-line'));
+      await t.scrollUntilVisible(line, 100, scrollable: list);
+      expect(t.widget<Text>(line).data, '28 reps fewer');
+      expectInside(t, line, size);
+      expect(t.takeException(), isNull);
       await t.scrollUntilVisible(
         find.byKey(const Key('compare-exercise-1')),
         200,
@@ -232,15 +177,6 @@ void main() {
           expect(t.getSize(lines.at(i)).height, lessThan(32));
         }
       }
-      final pick = find.byKey(const Key('pick-older'));
-      await t.scrollUntilVisible(pick, 200, scrollable: list);
-      await Scrollable.ensureVisible(t.element(pick), alignment: 0.5);
-      await t.pumpAndSettle();
-      expectTapTarget(t, pick);
-      await t.tap(pick);
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('pick-item-1')));
-      await t.pumpAndSettle();
       await t.drag(list, const Offset(0, -20000));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);

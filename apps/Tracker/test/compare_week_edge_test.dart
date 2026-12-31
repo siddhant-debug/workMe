@@ -127,7 +127,6 @@ void main() {
       expect(c.older.exercises, isEmpty);
       expect(c.same, isEmpty);
       expect(c.onlyNewer.map((e) => e.id), [1]);
-      expect(volumeSplit(c), (shared: 0, sharedKg: 0.0, otherKg: 10.0));
       expect(c.totals.first.change.text, '+1');
     });
   });

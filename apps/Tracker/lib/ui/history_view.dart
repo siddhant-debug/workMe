@@ -77,6 +77,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         builder: (_) => CompareScreen(
           first: first,
           second: second,
+          sessions: ref.read(historyProvider).value ?? const [],
           now: ref.read(clockProvider)(),
         ),
       ),
