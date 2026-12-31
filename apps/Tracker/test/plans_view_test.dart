@@ -51,6 +51,8 @@ void main() {
       ),
     );
     await settle(t);
+    await t.tap(find.byKey(const Key('workout-tab-plans')));
+    await settle(t);
   }
 
   Future<void> openMenu(WidgetTester t, String plan, String item) async {
@@ -60,15 +62,12 @@ void main() {
     await settle(t);
   }
 
-  testWidgets('a plan card lists its exercises and when it was trained', (
+  testWidgets('a plan row counts its exercises and says when it was trained', (
     t,
   ) async {
     await pumpPlans(t);
-    expect(find.text('2 exercises'), findsOneWidget);
-    expect(find.text('1 exercise'), findsOneWidget);
-    expect(find.text('${ex[0].name}, ${ex[1].name}'), findsOneWidget);
-    expect(find.text(ex[2].name), findsOneWidget);
-    expect(find.text('Never trained'), findsNWidgets(2));
+    expect(find.text('2 exercises · never trained'), findsOneWidget);
+    expect(find.text('1 exercise · never trained'), findsOneWidget);
   });
 
   testWidgets('shows how long ago each plan was trained', (t) async {
@@ -77,25 +76,9 @@ void main() {
       await db.startWorkout(pullId, DateTime(2026, 12, 16, 7));
     });
     await pumpPlans(t);
-    expect(find.text('Trained 3 days ago'), findsOneWidget);
-    expect(find.text('Trained today'), findsOneWidget);
-  });
-
-  testWidgets('a long plan shows two exercises until it is opened', (t) async {
-    await t.runAsync(() => db.createPlan('Big', [for (final e in ex) e.id]));
-    await pumpPlans(t);
-    // Push has the same first two.
-    expect(find.text('${ex[0].name}, ${ex[1].name}'), findsNWidgets(2));
-    expect(find.text(ex[5].name), findsNothing);
-    // Plans are listed by the order they were made, so Big is the last one.
-    await t.tap(find.text('Show exercises').last);
-    await t.pump();
-    for (final e in ex) {
-      expect(find.byTooltip('Muscles for ${e.name}'), findsOneWidget);
-    }
-    await t.tap(find.text('Hide exercises'));
-    await t.pump();
-    expect(find.text(ex[5].name), findsNothing);
+    // 13 Dec was the Sunday before.
+    expect(find.text('2 exercises · Sunday'), findsOneWidget);
+    expect(find.text('1 exercise · today'), findsOneWidget);
   });
 
   testWidgets('Start opens that plan\'s workout', (t) async {

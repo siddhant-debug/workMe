@@ -2,6 +2,7 @@
 // side of its switch opens on. No Flutter and no database here.
 
 import 'compare.dart';
+import 'format.dart';
 import 'stats.dart';
 
 String _count(int n, String noun) => n == 1 ? '1 $noun' : '$n ${noun}s';
@@ -73,19 +74,10 @@ String sessionsLine(int newer, int older, String olderName) => newer == older
     ? '${_count(newer, 'session')} in both weeks'
     : '${_count(newer, 'session')}, $older $olderName';
 
-const _days = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
 /// The days from Monday to [weekday], 1 being Monday.
-String weekdayRange(int weekday) =>
-    weekday == 1 ? _days.first : 'Monday to ${_days[weekday - 1]}';
+String weekdayRange(int weekday) => weekday == 1
+    ? 'Monday'
+    : 'Monday to ${weekdayName(DateTime(2024, 1, weekday))}'; // 1 Jan 2024: a Monday
 
 /// A plan in the week view. [later] is set when it was done in the older week
 /// only after the days that are compared.

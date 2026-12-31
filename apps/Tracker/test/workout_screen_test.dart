@@ -542,6 +542,7 @@ void main() {
 
   testWidgets('tapping a plan on the Workout tab opens it', (t) async {
     await pumpScreen(t, home: const Scaffold(body: PlansView()));
+    await tapAndSettle(t, find.byKey(const Key('workout-tab-plans')));
     await tapAndSettle(t, find.text('Push'));
     expect(find.text(picked[0].name), findsOneWidget);
     expect(find.text('Exercise 1 of 2'), findsOneWidget);

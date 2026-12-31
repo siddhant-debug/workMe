@@ -9,6 +9,7 @@ import '../logic/plan_tabs.dart';
 import '../logic/split.dart';
 import '../logic/stats.dart';
 import '../logic/suggestion.dart';
+import '../logic/week_plan.dart';
 
 // No silent retries: a file that will not open is shown at once, with a way
 // out.
@@ -371,15 +372,6 @@ typedef TodayStats = ({
   int goal, // workouts a week
 });
 
-/// How many days from [current] to the next day of the split with a plan.
-int _daysAhead(List<int?> days, int current) {
-  final n = days.length;
-  for (var k = 1; k < n; k++) {
-    if (days[(current + k) % n] != null) return k;
-  }
-  return n;
-}
-
 /// The plan with its targets, from the last session of each exercise.
 Future<TodayPlan> _withTargets(
   AppDatabase db,
@@ -420,10 +412,28 @@ final todayStatsProvider = FutureProvider.autoDispose<TodayStats>((ref) async {
     final active = await db.activeSplit();
     if (active != null) {
       final days = await db.daysOfSplit(active.id);
-      final at = nextInSplit(days, await db.planSessions(), now);
+      final history = await db.planSessions();
+      final at = nextInSplit(days, history, now);
       if (at != null) {
-        fromSplit = plans.firstWhere((p) => p.id == days[at.upNext]);
-        if (at.rest) restDays = _daysAhead(days, at.current);
+        var planId = days[at.upNext];
+        if (at.rest) {
+          // The Workout tab's week, so the two agree over a new Monday.
+          final ahead = weekPlan(
+            days,
+            history: history,
+            trained: {
+              for (final d in dates) DateTime(d.year, d.month, d.day),
+            },
+            today: now,
+          ).next!;
+          planId = ahead.planId;
+          restDays = DateTime.utc(
+            ahead.date.year,
+            ahead.date.month,
+            ahead.date.day,
+          ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+        }
+        fromSplit = plans.firstWhere((p) => p.id == planId);
       }
     }
     final trained = await db.lastTrainedByPlan();

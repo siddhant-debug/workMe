@@ -47,15 +47,23 @@ Future<void> goTab(WidgetTester t, String name) async {
   await t.pumpAndSettle(const Duration(milliseconds: 500));
 }
 
-/// Opens the plan builder from the plus menu of the Workout tab.
-Future<void> newPlan(WidgetTester t) async {
+/// Opens the Plans list of the Workout tab. With no plans there is no switch,
+/// only the New plan card.
+Future<void> showPlans(WidgetTester t) async {
+  // Back to the top, where the switch is.
   await t.scrollUntilVisible(
-    find.byTooltip('Add'),
+    find.byTooltip('Muscle guide'),
     -200,
     scrollable: find.byType(Scrollable).first,
   );
-  await tapOn(t, find.byTooltip('Add'));
-  await tapOn(t, find.text('New plan'));
+  final plans = find.byKey(const Key('workout-tab-plans'));
+  if (plans.evaluate().isNotEmpty) await tapOn(t, plans);
+}
+
+/// Opens the plan builder from the Workout tab.
+Future<void> newPlan(WidgetTester t) async {
+  await showPlans(t);
+  await tapOn(t, find.byKey(const Key('new-plan')));
 }
 
 /// Confirms finishing and closes the "Workout finished" screen, which opens
@@ -97,6 +105,7 @@ void main() {
     await t.enterText(find.byKey(const Key('planName')), plan);
     await tap(find.text('Barbell bench press'));
     await tap(find.text('Save plan'));
+    await showPlans(t);
     expect(find.text(plan), findsWidgets);
 
     // Start it and log sets.
@@ -174,6 +183,7 @@ void main() {
     await t.pumpAndSettle();
     await tap(find.text('Pull-ups'));
     await tap(find.text('Save plan'));
+    await showPlans(t);
     expect(find.text(plan), findsWidgets);
 
     // Rename it from the options menu.
@@ -217,6 +227,7 @@ void main() {
 
     // Delete the plan.
     await goTab(t, 'Workout');
+    await showPlans(t);
     await tap(find.byTooltip('Options for $renamed'));
     await tap(find.text('Delete').last);
     await tap(find.text('Delete plan'));
@@ -291,6 +302,7 @@ void main() {
     await tap(find.text('Save plan'));
 
     // The first exercise of the workout is now our own one. Swap it.
+    await showPlans(t);
     await tap(find.byTooltip('Start $plan'));
     expect(find.text(own), findsOneWidget);
     expect(find.text('Exercise 1 of 2'), findsOneWidget);
@@ -316,6 +328,7 @@ void main() {
     await tap(find.text('Delete session').last);
     await tap(find.text('Delete session').last);
     await goTab(t, 'Workout');
+    await showPlans(t);
     await tap(find.byTooltip('Options for $plan'));
     await tap(find.text('Delete').last);
     await tap(find.text('Delete plan'));
@@ -345,6 +358,7 @@ void main() {
     await t.enterText(find.byKey(const Key('planName')), plan);
     await tap(find.text('Barbell bench press'));
     await tap(find.text('Save plan'));
+    await showPlans(t);
     expect(find.text(plan), findsWidgets);
 
     // Back up: a real file with the plan in it.
@@ -372,6 +386,7 @@ void main() {
     );
     await tap(find.byTooltip('Back'));
     await goTab(t, 'Workout');
+    await showPlans(t);
     expect(find.byTooltip('Options for $plan'), findsOneWidget);
 
     // Clean up.
@@ -398,6 +413,7 @@ void main() {
     await tap(find.text('Save plan'));
 
     // Log one set, then stop. Keep going first, then finish.
+    await showPlans(t);
     await tap(find.byTooltip('Start $plan'));
     final logButton = find.textContaining(RegExp('^Log '));
     await tap(logButton);
@@ -441,6 +457,7 @@ void main() {
     await tap(find.text('Delete session').last);
     await tap(find.text('Delete session').last);
     await goTab(t, 'Workout');
+    await showPlans(t);
     await tap(find.byTooltip('Options for $plan'));
     await tap(find.text('Delete').last);
     await tap(find.text('Delete plan'));

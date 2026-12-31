@@ -20,6 +20,12 @@ void main() {
       await t.pumpAndSettle(const Duration(milliseconds: 500));
     }
 
+    /// With no plans there is no switch, only the New plan card.
+    Future<void> showPlans() async {
+      final plans = find.byKey(const Key('workout-tab-plans'));
+      if (plans.evaluate().isNotEmpty) await tap(plans);
+    }
+
     const days = {
       'PERSIST Push': 'Barbell bench press',
       'PERSIST Pull': 'Lat pulldown',
@@ -28,8 +34,8 @@ void main() {
 
     for (final e in days.entries) {
       await tap(find.text('Workout').last);
-      await tap(find.byTooltip('Add'));
-      await tap(find.text('New plan'));
+      await showPlans();
+      await tap(find.byKey(const Key('new-plan')));
       await t.enterText(find.byKey(const Key('planName')), e.key);
       await t.dragUntilVisible(
         find.text(e.value).hitTestable(),
@@ -38,6 +44,7 @@ void main() {
       );
       await tap(find.text(e.value));
       await tap(find.text('Save plan'));
+      await showPlans();
 
       debugPrint('LISTVIEWS ${find.byType(ListView).evaluate().length} '
           'START ${find.byTooltip('Start ${e.key}').evaluate().length} '

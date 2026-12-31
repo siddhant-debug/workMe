@@ -85,6 +85,19 @@ const months = [
   'Dec',
 ];
 
+const _weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/// "Friday".
+String weekdayName(DateTime d) => _weekdays[d.weekday - 1];
+
 /// "Wed 16 Dec".
 String fmtDayDate(DateTime d) =>
     '${_days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';

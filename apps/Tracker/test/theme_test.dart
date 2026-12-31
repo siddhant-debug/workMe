@@ -264,6 +264,35 @@ void main() {
     }
   }
 
+  /// Every text and icon of [screen], cards or not, against what is right
+  /// behind it.
+  void expectReadableWords(WidgetTester t, Finder screen) {
+    final words = find.descendant(of: screen, matching: find.byType(RichText));
+    expect(words, findsWidgets);
+    for (final e in words.evaluate()) {
+      final span = (e.widget as RichText).text;
+      var behind = Tokens.bg;
+      e.visitAncestorElements((a) {
+        final fill = switch (a.widget) {
+          Material(:final color) => color,
+          DecoratedBox(decoration: final BoxDecoration d) => d.color,
+          ColoredBox(:final color) => color,
+          _ => null,
+        };
+        if (fill != null && fill.a == 1) {
+          behind = fill;
+          return false;
+        }
+        return true;
+      });
+      expect(
+        Tokens.contrast(span.style!.color!, behind),
+        greaterThanOrEqualTo(3),
+        reason: '"${span.toPlainText()}" in ${Tokens.palette.id}',
+      );
+    }
+  }
+
   for (final id in _ids) {
     group('cards in $id', () {
       setUp(() => Tokens.use(id));
@@ -291,34 +320,8 @@ void main() {
         await t.runAsync(() => db.deletePlan(push));
         await pumpScreen(t, TodayView(onStart: () {}));
         // No hero card here: the words and buttons on the page itself.
-        final words = find.descendant(
-          of: find.byType(TodayView),
-          matching: find.byType(RichText),
-        );
         expect(find.byKey(const Key('today-no-plan')), findsOneWidget);
-        expect(words, findsWidgets);
-        for (final e in words.evaluate()) {
-          final span = (e.widget as RichText).text;
-          var behind = Tokens.bg;
-          e.visitAncestorElements((a) {
-            final fill = switch (a.widget) {
-              Material(:final color) => color,
-              DecoratedBox(decoration: final BoxDecoration d) => d.color,
-              ColoredBox(:final color) => color,
-              _ => null,
-            };
-            if (fill != null && fill.a == 1) {
-              behind = fill;
-              return false;
-            }
-            return true;
-          });
-          expect(
-            Tokens.contrast(span.style!.color!, behind),
-            greaterThanOrEqualTo(3),
-            reason: '"${span.toPlainText()}" in $id',
-          );
-        }
+        expectReadableWords(t, find.byType(TodayView));
       });
 
       testWidgets('Workout tab, following a split', (t) async {
@@ -327,6 +330,12 @@ void main() {
           await db.setActiveSplit(split);
         });
         await pumpScreen(t, const PlansView());
+        // The next workout's card, then the followed split's.
+        expect(find.byKey(const Key('next-card')), findsOneWidget);
+        expectReadableCards(t);
+        await t.tap(find.byKey(const Key('workout-tab-splits')));
+        await settle(t);
+        expect(find.byKey(const Key('followed-split')), findsOneWidget);
         expectReadableCards(t);
 
         // The dialog opened from the card keeps its own colours.
@@ -358,7 +367,9 @@ void main() {
 
       testWidgets('Workout tab, pick a split', (t) async {
         await pumpScreen(t, const PlansView());
-        expectReadableCards(t);
+        // No hero card here: the words and buttons on the page itself.
+        expect(find.text('Pick a split'), findsOneWidget);
+        expectReadableWords(t, find.byType(PlansView));
       });
 
       testWidgets('workout screen', (t) async {

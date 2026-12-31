@@ -25,15 +25,6 @@ import 'widgets/square_button.dart';
 import 'workout_screen.dart';
 
 const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const _weekdays = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
 const _months = [
   'January',
   'February',
@@ -618,7 +609,7 @@ const _hiStyle = TextStyle(
 
 /// "Tuesday, 29 December".
 String _date(DateTime d) =>
-    '${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+    '${weekdayName(d)}, ${d.day} ${_months[d.month - 1]}';
 
 String _exercises(int n) => '$n ${n == 1 ? 'exercise' : 'exercises'}';
 

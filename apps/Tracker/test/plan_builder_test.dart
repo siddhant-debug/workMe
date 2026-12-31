@@ -188,10 +188,14 @@ void main() {
   group('PlansView', () {
     testWidgets('empty state offers a New plan button', (t) async {
       await pumpApp(t, const Scaffold(body: PlansView()));
-      expect(find.text('No plans yet'), findsOneWidget);
-      await t.tap(find.byTooltip('Add'));
-      await t.pumpAndSettle();
+      expect(
+        find.text('Build one from the exercise catalogue.'),
+        findsOneWidget,
+      );
       expect(find.text('New plan'), findsOneWidget);
+      await t.tap(find.byKey(const Key('new-plan')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('planName')), findsOneWidget);
     });
 
     testWidgets('lists each plan with its exercise count', (t) async {
@@ -202,10 +206,12 @@ void main() {
         await db.createPlan('Pull A', [all[40].id]);
       });
       await pumpApp(t, const Scaffold(body: PlansView()));
+      await t.tap(find.byKey(const Key('workout-tab-plans')));
+      await t.pumpAndSettle();
       expect(find.text('Push A'), findsOneWidget);
-      expect(find.text('3 exercises'), findsOneWidget);
+      expect(find.text('3 exercises · never trained'), findsOneWidget);
       expect(find.text('Pull A'), findsOneWidget);
-      expect(find.text('1 exercise'), findsOneWidget);
+      expect(find.text('1 exercise · never trained'), findsOneWidget);
     });
   });
 }

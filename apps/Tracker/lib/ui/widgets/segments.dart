@@ -31,11 +31,16 @@ class Segments<T> extends StatelessWidget {
         for (final (i, v) in values.indexed) ...[
           if (i > 0) const SizedBox(width: 6),
           Expanded(
-            child: GestureDetector(
+            child: Semantics(
               key: keyOf?.call(v),
-              onTap: () => onSelect(v),
-              behavior: HitTestBehavior.opaque,
-              child: _pill(v),
+              container: true,
+              button: true,
+              selected: v == selected,
+              child: GestureDetector(
+                onTap: () => onSelect(v),
+                behavior: HitTestBehavior.opaque,
+                child: _pill(v),
+              ),
             ),
           ),
         ],

@@ -22,16 +22,6 @@ import 'widgets/sheen.dart';
 import 'widgets/swipe_tabs.dart';
 import 'widgets/week_bars.dart';
 
-const _fullDays = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
 /// How many exercises a row names before "N more".
 const _named = 2;
 
@@ -217,7 +207,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final week = weekTotal(sessions, now);
     final days = weekByDay(sessions, now);
     final ahead = days.ahead.round();
-    final day = _fullDays[now.weekday - 1];
+    final day = weekdayName(now);
     return Sheen(
       key: const Key('week-card'),
       color: Tokens.hero,

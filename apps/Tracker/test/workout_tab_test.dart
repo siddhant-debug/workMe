@@ -69,6 +69,15 @@ void main() {
     await settle(t);
   }
 
+  Future<void> tab(WidgetTester t, String name) =>
+      tap(t, find.byKey(Key('workout-tab-$name')));
+
+  /// [matching] on the card of the followed split.
+  Finder inFollowed(Finder matching) => find.descendant(
+    of: find.byKey(const Key('followed-split')),
+    matching: matching,
+  );
+
   Future<int> plan(String name) => db.createPlan(name, [ex[0].id, ex[1].id]);
 
   /// 'Alpha' is followed, 'Beta' is not.
@@ -88,24 +97,37 @@ void main() {
     ) async {
       await twoSplits(t);
       await pump(t);
+      expect(find.text('Pick a split'), findsNothing);
+      await tab(t, 'splits');
       expect(find.text('Following'), findsOneWidget);
       expect(find.text('Follow'), findsOneWidget);
+      expect(inFollowed(find.text('Alpha')), findsOneWidget);
+      expect(inFollowed(find.text('Follow')), findsNothing);
       expect(find.text('Pick a split'), findsNothing);
     });
 
     testWidgets('Follow moves a split into the hero', (t) async {
+      final semantics = t.ensureSemantics();
       await twoSplits(t);
       await pump(t);
+      await tab(t, 'splits');
       await tap(t, find.text('Follow'));
       expect(await followed(t), 'Beta');
-      // Alpha is now the row that can be followed.
-      expect(find.text('Push → Rest'), findsOneWidget);
+      expect(inFollowed(find.text('Beta')), findsOneWidget);
+      // Alpha is now the one that can be followed, with its days.
+      expect(inFollowed(find.text('Alpha')), findsNothing);
+      expect(find.text('Alpha'), findsOneWidget);
+      expect(find.text('Follow'), findsOneWidget);
+      expect(find.bySemanticsLabel('Day 2, Rest'), findsOneWidget);
+      expect(inFollowed(find.bySemanticsLabel('Day 2, Rest')), findsNothing);
+      semantics.dispose();
     });
 
     for (final name in ['Alpha', 'Beta']) {
       testWidgets('$name can be edited from its menu', (t) async {
         await twoSplits(t);
         await pump(t);
+        await tab(t, 'splits');
         await tap(t, find.byTooltip('Options for $name'));
         await tap(t, find.text('Edit'));
         expect(
@@ -120,6 +142,7 @@ void main() {
       testWidgets('$name can be deleted from its menu', (t) async {
         await twoSplits(t);
         await pump(t);
+        await tab(t, 'splits');
         await tap(t, find.byTooltip('Options for $name'));
         await tap(t, find.text('Delete'));
         expect(find.text('Delete $name?'), findsOneWidget);
@@ -136,38 +159,47 @@ void main() {
       expect(find.text('Pick a split'), findsOneWidget);
       expect(find.text('Following'), findsNothing);
       expect(find.text('Follow'), findsNothing);
+      await tab(t, 'splits');
+      expect(find.text('Following'), findsNothing);
+      expect(find.text('Follow'), findsNothing);
     });
   });
 
-  group('plus menu', () {
+  group('new cards', () {
     testWidgets('New plan and New split open the builders', (t) async {
       await t.runAsync(() => plan('Push'));
       await pump(t);
-      await tap(t, find.byTooltip('Add'));
-      await tap(t, find.text('New plan'));
+      await tab(t, 'plans');
+      await tap(t, find.byKey(const Key('new-plan')));
       expect(find.byKey(const Key('planName')), findsOneWidget);
       t.state<NavigatorState>(find.byType(Navigator)).pop();
       await t.pumpAndSettle();
       await settle(t);
-      await tap(t, find.byTooltip('Add'));
-      await tap(t, find.text('New split'));
+      await tab(t, 'splits');
+      await tap(t, find.byKey(const Key('new-split')));
       expect(find.byKey(const Key('splitName')), findsOneWidget);
     });
 
     testWidgets('with no plans it offers only a new plan', (t) async {
       await pump(t);
-      expect(find.text('No plans yet'), findsOneWidget);
+      expect(
+        find.text('Build one from the exercise catalogue.'),
+        findsOneWidget,
+      );
       expect(find.text('Pick a split'), findsNothing);
-      await tap(t, find.byTooltip('Add'));
-      expect(find.text('New plan'), findsOneWidget);
+      expect(find.byKey(const Key('new-plan')), findsOneWidget);
+      expect(find.byKey(const Key('new-split')), findsNothing);
       expect(find.text('New split'), findsNothing);
+      await tap(t, find.byKey(const Key('new-plan')));
+      expect(find.byKey(const Key('planName')), findsOneWidget);
     });
   });
 
   testWidgets('tapping the empty part of a plan row starts it', (t) async {
     await t.runAsync(() => plan('Push'));
     await pump(t);
-    final count = t.getRect(find.text('2 exercises'));
+    await tab(t, 'plans');
+    final count = t.getRect(find.text('2 exercises · never trained'));
     await t.tapAt(Offset(count.right + 8, count.center.dy));
     await t.pumpAndSettle();
     await settle(t);
@@ -191,8 +223,13 @@ void main() {
             });
             await pump(t, size: size, text: text);
             expect(t.takeException(), isNull);
-            expectInside(t, find.byTooltip('Add'), size);
+            expectInside(t, find.byTooltip('Muscle guide'), size);
+            expectTapTarget(t, find.byTooltip('Muscle guide'));
+            await tab(t, 'splits');
+            expect(t.takeException(), isNull);
+            expectInside(t, find.byKey(const Key('new-split')), size);
             expectInside(t, find.byTooltip('Options for $longName').first, size);
+            await tab(t, 'plans');
 
             final list = find.byType(Scrollable).first;
             await t.scrollUntilVisible(
@@ -202,21 +239,6 @@ void main() {
             );
             expectInside(t, find.byTooltip('Start $longName'), size);
             expectTapTarget(t, find.byTooltip('Start $longName'));
-            await t.scrollUntilVisible(
-              find.text('Show exercises'),
-              150,
-              scrollable: list,
-            );
-            await t.ensureVisible(find.text('Show exercises'));
-            await t.pumpAndSettle();
-            await t.tap(find.text('Show exercises'));
-            await t.pumpAndSettle();
-            expect(find.text('Hide exercises'), findsOneWidget);
-            await t.scrollUntilVisible(
-              find.text('Muscle guide'),
-              150,
-              scrollable: list,
-            );
             expect(t.takeException(), isNull);
           },
         );
