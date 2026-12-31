@@ -41,48 +41,6 @@ class OnHero extends StatelessWidget {
   }
 }
 
-/// A hero-coloured card across the whole sheet, like the hero: rounded on top,
-/// with the sheet's rounded edge over its bottom.
-class FullBleed extends StatelessWidget {
-  const FullBleed({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 18),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: Tokens.hero,
-        borderRadius: PanelPage._round,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Tokens.side,
-              22,
-              Tokens.side,
-              20,
-            ),
-            child: OnHero(child: child),
-          ),
-          SizedBox(
-            height: Tokens.panelRadius,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Tokens.bg,
-                borderRadius: PanelPage._round,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 /// Takes the page's whole width and keeps the margin itself, so it can be
 /// touched in the margin too.
 abstract interface class SpansPage implements Widget {}
@@ -214,7 +172,7 @@ class PanelPage extends StatelessWidget {
           ],
         ),
         for (final w in sheet)
-          if (w is FullBleed || w is SpansPage)
+          if (w is SpansPage)
             w
           else
             Padding(

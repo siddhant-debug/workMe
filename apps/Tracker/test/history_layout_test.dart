@@ -106,9 +106,9 @@ void main() {
     expect(key('week-total'), findsNothing);
     expect(find.text('0 sessions'), findsNothing);
     expect(find.textContaining('0% of last week'), findsNothing);
-    // Last week's card stays, with its kg.
+    // Last week's box stays, with its kg.
     expect(find.text('Last week'), findsOneWidget);
-    expect(find.text('8,610'), findsOneWidget);
+    expect(find.text('8,610 kg · 1 session'), findsOneWidget);
   });
 
   testWidgets('an unfinished session counts and shows only its date', (
@@ -118,28 +118,24 @@ void main() {
       () => session(DateTime(2026, 12, 16, 9), exercises: 1, finish: false),
     );
     await pumpHistory(t);
-    expect(total(t), '8,610');
+    expect(total(t), '8,610 kg');
     expect(find.text('1 session'), findsOneWidget);
-    expect(find.text('Wed 16 Dec'), findsOneWidget);
+    expect(find.text('8,610 kg · Wed 16 Dec'), findsOneWidget);
   });
 
-  testWidgets('more than two exercises collapse, one tap opens them', (
-    t,
-  ) async {
+  testWidgets('the session page lists every set of every exercise', (t) async {
     late int w;
     await t.runAsync(() async {
       w = await session(DateTime(2026, 12, 16, 9));
     });
     await pumpHistory(t, size: const Size(1200, 8000));
-    expect(find.text('102.5×12'), findsNWidgets(14));
-    expect(find.text('3 more exercises'), findsOneWidget);
-    await t.tap(key('more-exercises-$w'));
+    expect(find.text('102.5×12'), findsNothing);
+    await t.tap(key('session-row-$w'));
     await t.pumpAndSettle();
     expect(find.text('102.5×12'), findsNWidgets(35));
-    expect(find.text('3 more exercises'), findsNothing);
   });
 
-  testWidgets('picking shows every exercise, the bar stays on top', (t) async {
+  testWidgets('while picking, the bar stays on top', (t) async {
     await t.runAsync(() async {
       await session(DateTime(2026, 12, 15, 9));
       await session(DateTime(2026, 12, 16, 9));
@@ -147,8 +143,6 @@ void main() {
     await pumpHistory(t, size: const Size(390, 8000));
     await t.tap(key('compare-start'));
     await t.pumpAndSettle();
-    expect(find.text('102.5×12'), findsNWidgets(70));
-    expect(find.text('3 more exercises'), findsNothing);
     expect(key('compare-start'), findsNothing);
     // Below the status bar.
     expect(
@@ -174,26 +168,40 @@ void main() {
       late int older;
       late int newer;
       await t.runAsync(() async {
-        older = await session(DateTime(2026, 12, 8, 9));
+        older = await session(DateTime(2026, 12, 7, 9));
         newer = await session(DateTime(2026, 12, 16, 9));
         // A second plan, so the tabs show.
         final other = await db.createPlan('Arms', [ids.first]);
         final w = await db.startWorkout(other, DateTime(2026, 11, 2, 9));
         await db.logSet(w, ids.first, 20, 10, DateTime(2026, 11, 2, 9));
-        // Three in this week, so its rows scroll.
+        // Three bars in the week card.
         await session(DateTime(2026, 12, 15, 9), exercises: 1);
         await session(DateTime(2026, 12, 14, 9), exercises: 1);
       });
       await pumpHistory(t, size: size, text: text);
       expectInside(t, key('week-total'), size);
-      expectInside(t, key('week-row-$newer'), size);
-      expect(key('week-rows-scroll'), findsOneWidget);
+      expectInside(t, key('week-ahead'), size);
       expectTapTarget(t, key('compare-start'));
-      await reach(t, key('more-exercises-$newer'));
-      expectTapTarget(t, key('more-exercises-$newer'));
-      await t.tap(key('more-exercises-$newer'));
+      final menu = find.descendant(
+        of: key('session-row-$newer'),
+        // The button's whole tap area, not the smaller circle drawn in it.
+        matching: find.byType(IconButton),
+      );
+      await reach(t, key('session-row-$newer'));
+      expectInside(t, key('session-row-$newer'), size);
+      expectTapTarget(t, menu);
+      // Its page, and back.
+      await t.tapAt(
+        t.getTopLeft(key('session-row-$newer')) + const Offset(40, 24),
+      );
       await t.pumpAndSettle();
-      await reach(t, key('more-exercises-$older'));
+      expectInside(t, key('session-total'), size);
+      expectInside(t, key('session-compare'), size);
+      expectTapTarget(t, find.byTooltip('Back'));
+      expect(t.takeException(), isNull);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await reach(t, key('session-row-$older'));
       await t.drag(find.byType(Scrollable).first, const Offset(0, 20000));
       await t.pumpAndSettle();
       await t.tap(key('compare-start'));

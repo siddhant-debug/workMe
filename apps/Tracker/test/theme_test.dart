@@ -409,6 +409,12 @@ void main() {
         });
         await pumpScreen(t, const HistoryView());
         expectReadableCards(t);
+
+        // The newest session, which has one before it to compare with.
+        await t.tap(find.textContaining('15 Dec'));
+        await settle(t);
+        expect(find.byKey(const Key('session-compare')), findsOneWidget);
+        expectReadableCards(t);
       });
 
       for (final (name, first, second) in [

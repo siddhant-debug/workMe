@@ -13,8 +13,11 @@ class PlanTabsRow extends StatelessWidget implements SpansPage {
     required this.selected,
     required this.onSelect,
     this.allLabel = 'All',
+    this.glossy = false,
   });
 
+  /// The glassy look on each pill.
+  final bool glossy;
   final String allLabel;
   final List<PlanTab> tabs;
   final int? selected;
@@ -27,6 +30,7 @@ class PlanTabsRow extends StatelessWidget implements SpansPage {
   Widget build(BuildContext context) => DayPicker(
     [allLabel, for (final t in tabs) t.name],
     keyPrefix: 'plan-tab',
+    glossy: glossy,
     selected: 1 + tabs.indexWhere((t) => t.planId == selected),
     onSelect: (i) => onSelect(i == 0 ? null : tabs[i - 1].planId),
   );

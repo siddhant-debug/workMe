@@ -5,35 +5,35 @@ import '../db/database.dart';
 import '../logic/compare.dart';
 import '../logic/format.dart';
 import '../logic/plan_tabs.dart';
+import '../logic/session_change.dart';
 import '../logic/stats.dart';
-import '../logic/suggestion.dart';
-import '../logic/volume_change.dart';
 import '../logic/week_total.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'compare_screen.dart';
-import 'edit_session_screen.dart';
 import 'first_workout_button.dart';
+import 'session_screen.dart';
 import 'widgets/display.dart';
 import 'widgets/empty_page.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/plan_tabs_row.dart';
-import 'widgets/set_tokens.dart';
+import 'widgets/sheen.dart';
 import 'widgets/swipe_tabs.dart';
+import 'widgets/week_bars.dart';
 
-List<SetLog> _logs(LoggedExercise e) => [
-  for (final s in e.sets) SetLog(s.weightKg, s.reps),
+const _fullDays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ];
 
-List<SetLog> _allLogs(WorkoutDetail w) => [
-  for (final e in w.exercises) ..._logs(e),
-];
-
-double _volume(WorkoutDetail w) => volumeKg(_allLogs(w));
-
-/// How many exercises a session shows before "more exercises".
-const _shownExercises = 2;
+/// How many exercises a row names before "N more".
+const _named = 2;
 
 class HistoryView extends ConsumerStatefulWidget {
   const HistoryView({super.key});
@@ -51,9 +51,6 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   /// The Monday of the ticked week. Weeks are picked instead of sessions, so
   /// [_picked] is empty while this is set.
   DateTime? _pickedWeek;
-
-  /// The sessions opened to show every exercise.
-  final Set<int> _expanded = {};
 
   bool _isPicked(WorkoutDetail w) =>
       _picked?.any((p) => p.workout.id == w.workout.id) ?? false;
@@ -128,6 +125,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   Widget _pickableWeek(
     DateTime week,
     List<WorkoutDetail> all,
+    Color tickColor,
     Widget Function(Widget tick) card,
   ) {
     final hasSets = all.any(
@@ -143,45 +141,11 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         hasSets
             ? Icon(
                 picked ? Icons.check_circle : Icons.circle_outlined,
-                color: Tokens.heroAccent.withValues(alpha: enabled ? 1 : 0.35),
+                color: tickColor.withValues(alpha: enabled ? 1 : 0.35),
               )
-            : Text('No sets', style: TextStyle(color: Tokens.onHero)),
+            : Text('No sets', style: TextStyle(color: tickColor)),
       ),
     );
-  }
-
-  Future<void> _edit(WorkoutDetail w) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => EditSessionScreen(session: w)),
-    );
-    ref.invalidate(historyProvider);
-    ref.invalidate(todayStatsProvider);
-  }
-
-  Future<void> _delete(WorkoutDetail w) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Delete this session?'),
-        content: const Text(
-          'Its sets are removed from your history and progress.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('Delete session'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final db = await ref.read(databaseProvider.future);
-    await db.deleteWorkout(w.workout.id);
-    ref.invalidate(historyProvider);
   }
 
   /// The title, the Compare button when [canPick], and the plan tabs.
@@ -189,96 +153,136 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     required bool canPick,
     List<PlanTab> tabs = const [],
     int? selected,
-  }) => PageColumn(
-    children: [
-      // The button drops below the title when both do not fit on one line.
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          const Display('History', 44),
-          if (canPick)
-            TextButton.icon(
-              key: const Key('compare-start'),
-              onPressed: () => setState(() {
-                _picked = const [];
-                _pickedWeek = null;
-              }),
-              style: TextButton.styleFrom(
-                backgroundColor: Tokens.control,
-                foregroundColor: Tokens.text,
-                minimumSize: const Size(44, 44),
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 12, bottom: 18),
+    child: PageColumn(
+      children: [
+        // The button drops below the title when both do not fit on one line.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            const Display('History', 40),
+            if (canPick)
+              TextButton(
+                key: const Key('compare-start'),
+                onPressed: () => setState(() {
+                  _picked = const [];
+                  _pickedWeek = null;
+                }),
+                style: Sheen.onButton(
+                  TextButton.styleFrom(
+                    backgroundColor: Tokens.control,
+                    foregroundColor: Tokens.text,
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    shape: const StadiumBorder(),
+                  ),
+                  Tokens.control,
+                  Tokens.pill,
+                ),
+                child: const Text('Compare'),
               ),
-              icon: const Icon(Icons.compare_arrows, size: 20),
-              label: const Text('Compare'),
-            ),
-        ],
-      ),
-      if (PlanTabsRow.shows(tabs)) ...[
-        const SizedBox(height: 12),
-        PlanTabsRow(
-          tabs,
-          selected: selected,
-          allLabel: 'Weekly',
-          onSelect: _select,
+          ],
         ),
+        if (PlanTabsRow.shows(tabs)) ...[
+          const SizedBox(height: 16),
+          PlanTabsRow(
+            tabs,
+            selected: selected,
+            allLabel: 'Weekly',
+            glossy: true,
+            onSelect: _select,
+          ),
+        ],
       ],
-    ],
+    ),
   );
 
-  /// The kg moved this week by the sessions the filter keeps. [rows] lists
-  /// this week's workouts under it.
-  Widget _hero(
-    List<WorkoutDetail> shown,
-    DateTime now, {
-    bool rows = false,
-    Widget? tick,
-  }) {
+  /// The kg moved this week by the sessions the filter keeps, a day at a time
+  /// against last week.
+  Widget _weekCard(List<WorkoutDetail> shown, DateTime now, [Widget? tick]) {
     final sessions = [
-      for (final w in shown) (start: w.workout.startedAt, sets: _allLogs(w)),
+      for (final w in shown)
+        (
+          start: w.workout.startedAt,
+          sets: [
+            for (final e in toCompareSession(w).exercises) ...e.sets,
+          ],
+        ),
     ];
     final week = weekTotal(sessions, now);
-    final last = weekTotal(
-      sessions,
-      DateTime(now.year, now.month, now.day - 7),
-    ).volumeKg;
-    return _WeekTotal(
-      caption: 'Kg moved this week',
-      sessions: week.sessions,
-      volumeKg: week.volumeKg,
-      previousKg: last,
-      numberKey: const Key('week-total'),
-      tick: tick,
-      workouts: [
-        if (rows)
-          for (final w in shown)
-            if (weekStart(w.workout.startedAt) == weekStart(now)) w,
-      ],
-      note: Text(
-        '${last > 0 ? (week.volumeKg / last * 100).round() : 0}% of last '
-        'week\'s ${fmtThousands(last)} kg',
-        key: const Key('week-ratio'),
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: Tokens.onHero,
+    final days = weekByDay(sessions, now);
+    final ahead = days.ahead.round();
+    final day = _fullDays[now.weekday - 1];
+    return Sheen(
+      key: const Key('week-card'),
+      color: Tokens.hero,
+      radius: Tokens.panelRadius,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Tokens.side, 22, Tokens.side, 22),
+        child: OnHero(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: HeroCaption(
+                      'This week so far',
+                      week.sessions == 1
+                          ? '1 session'
+                          : '${week.sessions} sessions',
+                    ),
+                  ),
+                  if (tick != null) ...[const SizedBox(width: 12), tick],
+                ],
+              ),
+              Display(
+                '${fmtThousands(week.volumeKg)} kg',
+                58,
+                color: Tokens.heroAccent,
+                textKey: const Key('week-total'),
+              ),
+              if (days.hasLast) ...[
+                const SizedBox(height: 4),
+                Text(
+                  ahead == 0
+                      ? 'Level with last $day'
+                      : '${fmtThousands(ahead.abs().toDouble())} kg '
+                            '${ahead > 0 ? 'ahead of' : 'behind'} last $day',
+                  key: const Key('week-ahead'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              WeekBars(days.days, hasLast: days.hasLast),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// The page without sessions: its header and whatever [below] says.
+  Widget _bare(List<Widget> below) => SafeArea(
+    bottom: false,
+    child: ListView(children: [_top(canPick: false), ...below]),
+  );
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(historyProvider);
     final now = ref.watch(clockProvider)();
     return async.when(
-      loading: () => PanelPage(top: _top(canPick: false), sheet: const []),
-      error: (e, _) => PanelPage(
-        top: _top(canPick: false),
-        sheet: [_Empty('Could not load history: $e')],
-      ),
+      loading: () => _bare(const []),
+      error: (e, _) => _bare([_Empty('Could not load history: $e')]),
       data: (all) {
         if (all.isEmpty) {
           return const EmptyPage(
@@ -320,6 +324,39 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           for (final w in all)
             if (_hasSets(w)) weekStart(w.workout.startedAt),
         }.take(2).toList();
+        final items = [
+          _top(
+            canPick: canPick && picked == null,
+            tabs: tabs,
+            selected: tab?.planId,
+          ),
+          if (shown.isEmpty)
+            const _Empty('No sessions here')
+          else ...[
+            if (!empty)
+              picked != null && tab == null
+                  // This week has no box below, so the card is ticked.
+                  ? _pickableWeek(
+                      weekStart(now),
+                      all,
+                      Tokens.heroAccent,
+                      (tick) => _weekCard(shown, now, tick),
+                    )
+                  : _weekCard(shown, now)
+            else
+              Padding(
+                key: const Key('week-none'),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Text(
+                  'No sessions this week',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Tokens.muted),
+                ),
+              ),
+            const SizedBox(height: 12),
+            ..._weeks(shown, now, weekly: tab == null),
+          ],
+        ];
         // Above the list, so it stays in view while scrolling.
         final page = Column(
           children: [
@@ -339,41 +376,16 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 onCancel: _stopPicking,
               ),
             Expanded(
-              child: PanelPage(
+              child: SafeArea(
                 // The pick bar covers the status bar while it shows.
-                padStatusBar: picked == null,
-                top: _top(
-                  canPick: canPick && picked == null,
-                  tabs: tabs,
-                  selected: tab?.planId,
+                top: picked == null,
+                bottom: false,
+                child: ListView.builder(
+                  // Clears the floating tab bar.
+                  padding: const EdgeInsets.only(bottom: 120),
+                  itemCount: items.length,
+                  itemBuilder: (_, i) => items[i],
                 ),
-                hero: empty
-                    ? null
-                    : picked != null && tab == null
-                    // This week has no card below, so the hero is ticked.
-                    ? _pickableWeek(
-                        weekStart(now),
-                        all,
-                        (tick) => _hero(shown, now, rows: true, tick: tick),
-                      )
-                    : _hero(shown, now, rows: tab == null),
-                sheet: [
-                  if (shown.isEmpty)
-                    const _Empty('No sessions here')
-                  else ...[
-                    if (empty)
-                      Padding(
-                        key: const Key('week-none'),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: Text(
-                          'No sessions this week',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Tokens.muted),
-                        ),
-                      ),
-                    ..._weeks(shown, now, rows: tab == null),
-                  ],
-                ],
               ),
             ),
           ],
@@ -388,89 +400,53 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     );
   }
 
-  /// A past week's card: the hero's, against the week before it.
-  Widget _pastWeek(
-    String label,
-    int sessions,
-    double volumeKg,
-    double previousKg,
-    List<WorkoutDetail> workouts, {
-    Widget? tick,
-  }) {
-    final p = volumeChange(previousKg, volumeKg).percent;
-    return _WeekTotal(
-      tick: tick,
-      caption: label,
-      sessions: sessions,
-      volumeKg: volumeKg,
-      previousKg: previousKg,
-      workouts: workouts,
-      note: p == null
-          ? null
-          : Text(
-              p == 0
-                  ? 'Same as the week before'
-                  : '${fmtSigned(p)}% on the week before',
-              // Large and bold, so the loss colour reads on the card.
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: p > 0
-                    ? Tokens.heroAccent
-                    : p < 0
-                    ? Tokens.onCard(Tokens.down)
-                    : Tokens.onHero,
-              ),
-            ),
-    );
-  }
-
-  /// [rows] lists each past week's workouts on its card.
+  /// The sessions, each week before this one under a box with its total.
+  /// [weekly] lets those boxes be ticked while picking.
   List<Widget> _weeks(
     List<WorkoutDetail> sessions,
     DateTime now, {
-    required bool rows,
+    required bool weekly,
   }) {
     final weeks = <DateTime, List<WorkoutDetail>>{};
     for (final w in sessions) {
       weeks.putIfAbsent(weekStart(w.workout.startedAt), () => []).add(w);
     }
     final thisWeek = weekStart(now);
-    final volumes = {
-      for (final e in weeks.entries)
-        e.key: e.value.fold(0.0, (s, w) => s + _volume(w)),
-    };
-    Widget card(DateTime week, List<WorkoutDetail> inWeek, [Widget? tick]) =>
-        _pastWeek(
+    Widget box(DateTime week, List<WorkoutDetail> inWeek, [Widget? tick]) =>
+        _WeekBox(
           weekName(week, now),
-          inWeek.length,
-          volumes[week]!,
-          volumes[DateTime(week.year, week.month, week.day - 7)] ?? 0,
-          rows ? inWeek : const [],
+          sessions: inWeek.length,
+          kg: inWeek.fold(0.0, (s, w) => s + sessionKg(w)),
           tick: tick,
         );
     return [
       for (final e in weeks.entries) ...[
-        // This week's total is the hero, so it has no card.
+        // This week's total is the card above, so it has no box.
         if (e.key != thisWeek)
-          FullBleed(
-            child: _picked != null && rows
-                ? _pickableWeek(
-                    e.key,
-                    sessions,
-                    (tick) => card(e.key, e.value, tick),
-                  )
-                : card(e.key, e.value),
-          ),
+          _picked != null && weekly
+              ? _pickableWeek(
+                  e.key,
+                  sessions,
+                  Tokens.accent,
+                  (tick) => box(e.key, e.value, tick),
+                )
+              : box(e.key, e.value),
         for (final (i, w) in e.value.indexed)
           _picked == null
               ? _SessionRow(
+                  key: Key('session-row-${w.workout.id}'),
                   session: w,
                   first: i == 0,
-                  expanded: _expanded.contains(w.workout.id),
-                  onExpand: () => setState(() => _expanded.add(w.workout.id)),
-                  onDelete: () => _delete(w),
-                  onEdit: () => _edit(w),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SessionScreen(sessionId: w.workout.id),
+                    ),
+                  ),
+                  trailing: SessionMenu(
+                    name: w.planName ?? 'Workout',
+                    onEdit: () => editSession(context, ref, w),
+                    onDelete: () => deleteSession(context, ref, w),
+                  ),
                 )
               : _Pickable(
                   key: Key('pick-session-${w.workout.id}'),
@@ -481,23 +457,25 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   child: _SessionRow(
                     session: w,
                     first: i == 0,
-                    expanded: true,
-                    trailing: _hasSets(w)
-                        ? Icon(
-                            _isPicked(w)
-                                ? Icons.check_circle
-                                : Icons.circle_outlined,
-                            color: _isPicked(w)
-                                ? Tokens.accent
-                                // Faded while a week is picked.
-                                : Tokens.muted.withValues(
-                                    alpha: _pickedWeek == null ? 1 : 0.35,
-                                  ),
-                          )
-                        : Text(
-                            'No sets',
-                            style: TextStyle(color: Tokens.muted),
-                          ),
+                    trailing: Padding(
+                      padding: const EdgeInsets.only(left: 12, top: 4),
+                      child: _hasSets(w)
+                          ? Icon(
+                              _isPicked(w)
+                                  ? Icons.check_circle
+                                  : Icons.circle_outlined,
+                              color: _isPicked(w)
+                                  ? Tokens.accent
+                                  // Faded while a week is picked.
+                                  : Tokens.muted.withValues(
+                                      alpha: _pickedWeek == null ? 1 : 0.35,
+                                    ),
+                            )
+                          : Text(
+                              'No sets',
+                              style: TextStyle(color: Tokens.muted),
+                            ),
+                    ),
                   ),
                 ),
       ],
@@ -545,176 +523,60 @@ class _GhostRow extends StatelessWidget {
   );
 }
 
-/// What a week card holds: its name, sessions and kg moved, then a bar of the
-/// kg towards [previousKg] with [note] under it, then a row per workout.
-class _WeekTotal extends StatelessWidget {
-  const _WeekTotal({
-    required this.caption,
+/// A past week: its name, kg moved and number of sessions.
+class _WeekBox extends StatelessWidget {
+  const _WeekBox(
+    this.name, {
     required this.sessions,
-    required this.volumeKg,
-    required this.previousKg,
-    this.note,
-    this.numberKey,
-    this.workouts = const [],
+    required this.kg,
     this.tick,
   });
 
-  final String caption;
+  final String name;
   final int sessions;
-  final double volumeKg;
-
-  /// Zero leaves out the bar and the note.
-  final double previousKg;
-  final Widget? note;
-  final Key? numberKey;
-
-  /// Newest first. Empty leaves out the rows.
-  final List<WorkoutDetail> workouts;
+  final double kg;
 
   /// The mark shown while weeks are being picked.
   final Widget? tick;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: HeroCaption(
-              caption,
-              sessions == 1 ? '1 session' : '$sessions sessions',
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Tokens.side, 14, Tokens.side, 6),
+    child: Sheen(
+      color: Tokens.control,
+      radius: 20,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: Row(
+          children: [
+            Expanded(
+              // The total drops below the name when both do not fit.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${fmtThousands(kg)} kg · '
+                    '${sessions == 1 ? '1 session' : '$sessions sessions'}',
+                    style: const TextStyle(fontSize: 15),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (tick != null) ...[const SizedBox(width: 12), tick!],
-        ],
-      ),
-      Display(
-        fmtThousands(volumeKg),
-        98,
-        color: Tokens.heroAccent,
-        textKey: numberKey,
-      ),
-      if (previousKg > 0) ...[
-        const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: (volumeKg / previousKg).clamp(0.0, 1.0),
-            minHeight: 12,
-            color: Tokens.heroAccent,
-            backgroundColor: Tokens.heroAccent.withValues(alpha: 0.2),
-          ),
+            if (tick != null) ...[const SizedBox(width: 12), tick!],
+          ],
         ),
-        const SizedBox(height: 8),
-        ?note,
-      ],
-      if (workouts.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        _WeekRows(workouts),
-      ],
-    ],
+      ),
+    ),
   );
-}
-
-/// A week's workouts. More than [_shown] scroll inside a box, so the card
-/// stays short.
-class _WeekRows extends StatefulWidget {
-  const _WeekRows(this.workouts);
-
-  final List<WorkoutDetail> workouts;
-
-  @override
-  State<_WeekRows> createState() => _WeekRowsState();
-}
-
-class _WeekRowsState extends State<_WeekRows> {
-  static const _shown = 2;
-  final _controller = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    // Two lines of text and the space around them.
-    final height = 16 + (scaler.scale(16) + scaler.scale(14)) * 1.3;
-    const top = TextStyle(fontSize: 16, height: 1.3);
-    const under = TextStyle(fontSize: 14, height: 1.3);
-    final rows = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final w in widget.workouts)
-          SizedBox(
-            key: Key('week-row-${w.workout.id}'),
-            height: height,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // One line, so every row is as tall as the box counts on. The
-                // entry below has the whole name.
-                Text(
-                  w.planName ?? 'Workout',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: top.copyWith(fontWeight: FontWeight.w700),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      fmtDayDate(w.workout.startedAt).split(' ').first,
-                      style: under,
-                    ),
-                    const SizedBox(width: 8),
-                    // Very large text shrinks the kg, so it stays on the line.
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '${fmtThousands(_volume(w))} kg',
-                          style: under.copyWith(
-                            color: Tokens.heroAccent,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-    if (widget.workouts.length <= _shown) return rows;
-    return SizedBox(
-      key: const Key('week-rows-scroll'),
-      // Half of the next row shows, so it reads as a list to scroll.
-      height: height * (_shown + 0.5),
-      child: RawScrollbar(
-        controller: _controller,
-        thumbVisibility: true,
-        // The safe areas are the screen's, not this box's.
-        padding: EdgeInsets.zero,
-        thumbColor: Tokens.heroAccent,
-        thickness: 3,
-        radius: const Radius.circular(2),
-        child: SingleChildScrollView(
-          controller: _controller,
-          // Keeps the figures clear of the scrollbar.
-          padding: const EdgeInsets.only(right: 10),
-          child: rows,
-        ),
-      ),
-    );
-  }
 }
 
 /// [prompt] with a way out, and a shortcut to the latest two.
@@ -821,16 +683,14 @@ class _Empty extends StatelessWidget {
   );
 }
 
-/// One session: name, volume, date, and every exercise with its sets.
+/// One session: name, then kg, date and length, then the first exercises.
 class _SessionRow extends StatelessWidget {
   const _SessionRow({
+    super.key,
     required this.session,
     required this.first,
-    required this.expanded,
-    this.onExpand,
-    this.onDelete,
-    this.onEdit,
-    this.trailing,
+    required this.trailing,
+    this.onTap,
   });
 
   final WorkoutDetail session;
@@ -838,34 +698,22 @@ class _SessionRow extends StatelessWidget {
   /// The first session of a week has no line above it.
   final bool first;
 
-  /// Every exercise shows, not only the first two.
-  final bool expanded;
-  final VoidCallback? onExpand;
-  final VoidCallback? onDelete;
-  final VoidCallback? onEdit;
+  /// The menu, or the tick while sessions are being picked.
+  final Widget trailing;
 
-  /// Shown in place of the menu while sessions are being picked.
-  final Widget? trailing;
+  /// Null while picking, when the tick takes the taps.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final w = session.workout;
-    final name = session.planName ?? 'Workout';
-    final end = w.endedAt;
-    final minutes = end == null
-        ? null
-        : sessionMinutes(w.startedAt, end, [
-            for (final e in session.exercises)
-              for (final s in e.sets) s.createdAt,
-          ]);
-    final when = minutes == null
-        ? fmtDayDate(w.startedAt)
-        : '${fmtDayDate(w.startedAt)} · $minutes min';
-    final all = session.exercises;
-    final shown = expanded ? all.length : _shownExercises;
-    final hidden = all.length - shown;
-    return Container(
-      padding: const EdgeInsets.only(top: 12, bottom: 12),
+    final minutes = minutesOf(session);
+    final date = fmtDayDate(session.workout.startedAt);
+    final names = [for (final e in session.exercises) e.exercise.name];
+    final more = names.length - _named;
+    final muted = TextStyle(color: Tokens.muted, fontSize: 15);
+    final row = Container(
+      margin: const EdgeInsets.symmetric(horizontal: Tokens.side),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         border: Border(
           top: first
@@ -873,111 +721,59 @@ class _SessionRow extends StatelessWidget {
               : BorderSide(color: Tokens.line, width: 1.5),
         ),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // A long name or large text moves the volume below.
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      children: [
-                        Text(
-                          name,
-                          style: const TextStyle(
-                            fontSize: 27,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.95,
-                          ),
-                        ),
-                        Text(
-                          '${fmtThousands(_volume(session))} kg',
-                          style: TextStyle(
-                            color: Tokens.accent,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      when,
-                      style: TextStyle(
-                        color: Tokens.muted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 12, top: 6),
-                  child: trailing,
-                )
-              else
-                PopupMenuButton<String>(
-                  tooltip: 'Options for $name session',
-                  icon: Icon(Icons.more_horiz, color: Tokens.muted),
-                  padding: EdgeInsets.zero,
-                  onSelected: (v) => switch (v) {
-                    'edit' => onEdit?.call(),
-                    _ => onDelete?.call(),
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit session')),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete session'),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          for (final e in all.take(shown))
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The name wraps; it is never cut off.
-                  Text(
-                    e.exercise.name,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  session.planName ?? 'Workout',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
                   ),
-                  SetTokens(
-                    _logs(e),
-                    bodyweight: e.exercise.equipment == 'Bodyweight',
+                ),
+                const SizedBox(height: 2),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${fmtThousands(sessionKg(session))} kg',
+                        style: TextStyle(
+                          color: Tokens.accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      TextSpan(
+                        text: minutes == null
+                            ? ' · $date'
+                            : ' · $date · $minutes min',
+                      ),
+                    ],
+                  ),
+                  style: muted,
+                ),
+                if (names.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      ...names.take(_named),
+                      if (more > 0) '$more more',
+                    ].join(', '),
+                    style: muted.copyWith(fontSize: 14),
                   ),
                 ],
-              ),
+              ],
             ),
-          if (hidden > 0)
-            TextButton(
-              key: Key('more-exercises-${w.id}'),
-              onPressed: onExpand,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(44, 44),
-                alignment: Alignment.centerLeft,
-              ),
-              child: Text(
-                hidden == 1 ? '1 more exercise' : '$hidden more exercises',
-              ),
-            ),
+          ),
+          trailing,
         ],
       ),
     );
+    if (onTap == null) return row;
+    return InkWell(onTap: onTap, child: row);
   }
 }

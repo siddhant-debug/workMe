@@ -306,7 +306,7 @@ void main() {
         );
       });
       await pump(t, const HistoryView());
-      expect(t.widget<Text>(key('week-total')).data, '600');
+      expect(t.widget<Text>(key('week-total')).data, '600 kg');
       await tap(t, 'plan-tab-2');
       expect(key('plan-tab-2-current'), findsOneWidget);
       expect(key('week-none'), findsOneWidget);

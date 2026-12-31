@@ -50,11 +50,10 @@ void main() {
   }
 
   late int push21;
-  late int push14;
 
   /// Last week: Push 100 kg, Pull 600 kg. This week: Push 150 kg, Legs 240 kg.
   Future<void> twoWeeks() async {
-    push14 = await session(DateTime(2026, 12, 14, 12), 'Push Day', {
+    await session(DateTime(2026, 12, 14, 12), 'Push Day', {
       'Incline dumbbell press': [(10, 10)],
     });
     await session(DateTime(2026, 12, 15, 12), 'Pull day', {
@@ -247,13 +246,13 @@ void main() {
     expect(find.byIcon(Icons.check_circle), findsNothing);
   });
 
-  testWidgets('a row on the week card ticks the week', (t) async {
+  testWidgets('a tap anywhere on the week card ticks the week', (t) async {
     await t.runAsync(twoWeeks);
     await pumpHistory(t);
     await tap(t, 'compare-start');
-    await t.tap(key('week-row-$push14'));
+    await t.tap(key('week-total'));
     await t.pumpAndSettle();
-    expect(icon(lastWeek, Icons.check_circle), findsOneWidget);
+    expect(icon(thisWeek, Icons.check_circle), findsOneWidget);
   });
 
   testWidgets('after a week, sessions cannot be ticked', (t) async {

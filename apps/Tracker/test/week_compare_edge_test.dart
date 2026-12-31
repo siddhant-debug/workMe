@@ -51,7 +51,7 @@ void main() {
     (await db.allDayPlans()).firstWhere((p) => p.name == name).id,
   );
 
-  /// Three workouts in each of the two weeks, so both cards scroll.
+  /// Three workouts in each of the two weeks.
   Future<Map<int, int>> threeADay() async {
     final ids = <int, int>{};
     for (final day in [14, 15, 16, 21, 22, 23]) {
@@ -102,17 +102,6 @@ void main() {
   Finder key(String k) => find.byKey(Key(k));
   Finder inside(String k, String text) =>
       find.descendant(of: key(k), matching: find.text(text));
-  Finder icon(String k, IconData data) =>
-      find.descendant(of: key(k), matching: find.byIcon(data));
-  Finder boxIn(String week) =>
-      find.descendant(of: key(week), matching: key('week-rows-scroll'));
-  double offsetIn(WidgetTester t, String week) => t
-      .state<ScrollableState>(
-        find.descendant(of: boxIn(week), matching: find.byType(Scrollable)),
-      )
-      .position
-      .pixels;
-
   Future<void> tap(WidgetTester t, String k) async {
     await t.ensureVisible(key(k));
     await t.pumpAndSettle();
@@ -127,50 +116,23 @@ void main() {
     expect(key('compare-total'), findsOneWidget);
   }
 
-  for (final week in [thisWeek, lastWeek]) {
-    testWidgets('the rows of $week scroll while picking', (t) async {
-      late Map<int, int> ids;
-      await t.runAsync(() async => ids = await threeADay());
-      // Tall enough for both cards, and short enough for the page to move.
-      await pumpHistory(t, size: const Size(390, 1100));
-      await tap(t, 'compare-start');
-      await t.ensureVisible(boxIn(week));
-      await t.pumpAndSettle();
-      final first = week == thisWeek ? 21 : 14;
-      final top = t.getTopLeft(boxIn(week)).dy;
-
-      await t.drag(boxIn(week), const Offset(0, -200));
-      await t.pumpAndSettle();
-      expect(offsetIn(t, week), greaterThan(0));
-      expect(t.getTopLeft(boxIn(week)).dy, top);
-      // A drag is not a tick.
-      expect(find.text('Pick two'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle), findsNothing);
-
-      // The oldest row is now in view, and tapping it ticks its week.
-      await t.tap(key('week-row-${ids[first]}'));
-      await t.pumpAndSettle();
-      expect(icon(week, Icons.check_circle), findsOneWidget);
-      expect(find.text('1 of 2 picked'), findsOneWidget);
-      // The box stays where it was scrolled to.
-      expect(offsetIn(t, week), greaterThan(0));
-
-      await t.tap(key('week-row-${ids[first]}'));
-      await t.pumpAndSettle();
-      expect(find.text('Pick two'), findsOneWidget);
-    });
-  }
-
-  testWidgets('a tickable card with three workouts reads all of them', (
-    t,
-  ) async {
+  testWidgets('a tickable week reads its numbers', (t) async {
     final handle = t.ensureSemantics();
     await t.runAsync(threeADay);
     await pumpHistory(t);
     await tap(t, 'compare-start');
-    for (final (week, days) in [
-      (thisWeek, [21, 22, 23]),
-      (lastWeek, [14, 15, 16]),
+    for (final (week, words) in [
+      (
+        thisWeek,
+        [
+          'This week so far',
+          '3 sessions',
+          '660 kg',
+          '210 kg ahead of last Sunday',
+          'Mon 210 kg, last week 140 kg',
+        ],
+      ),
+      (lastWeek, ['Last week', '450 kg · 3 sessions']),
     ]) {
       final node = t.getSemantics(key(week));
       expect(
@@ -183,11 +145,9 @@ void main() {
       );
       // What is read out: the card's own words and those merged into it.
       final label = node.getSemanticsData().label;
-      for (final day in days) {
-        expect(label, contains('Plan $day'));
-        expect(label, contains('${day * 10} kg'));
+      for (final word in words) {
+        expect(label, contains(word));
       }
-      expect(label, contains('3 sessions'));
     }
     handle.dispose();
   });

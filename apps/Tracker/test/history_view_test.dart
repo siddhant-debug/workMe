@@ -70,6 +70,14 @@ void main() {
     await settle(t);
   }
 
+  Future<void> open(WidgetTester t, int id) async {
+    await t.tap(find.byKey(Key('session-row-$id')));
+    await settle(t);
+  }
+
+  String textOf(WidgetTester t, String key) =>
+      t.widget<Text>(find.byKey(Key(key))).data!;
+
   testWidgets('empty state', (t) async {
     await pumpHistory(t);
     expect(find.byKey(const Key('history-empty')), findsOneWidget);
@@ -85,42 +93,55 @@ void main() {
     });
     await pumpHistory(t);
     // This week's total is the hero number.
-    expect(t.widget<Text>(find.byKey(const Key('week-total'))).data, '1,200');
-    expect(find.text('150% of last week\'s 800 kg'), findsOneWidget);
-    expect(find.text('Last week'), findsOneWidget);
-    // Each past week is a card: its kg large, then its sessions.
-    expect(find.text('800'), findsOneWidget);
-    // Its row in the card and its entry below.
-    expect(find.text('800 kg'), findsNWidgets(2));
-    expect(find.text('+100% on the week before'), findsOneWidget);
-    // Nothing before it to compare with.
+    expect(textOf(t, 'week-total'), '1,200 kg');
+    // Each past week is one line above its sessions.
+    expect(find.text('Last week'), findsNWidgets(2)); // the box and the legend
+    expect(find.text('800 kg · 1 session'), findsOneWidget);
     expect(find.text('Week of 30 Nov'), findsOneWidget);
-    expect(find.textContaining('on the week before'), findsOneWidget);
+    expect(find.text('400 kg · 1 session'), findsOneWidget);
   });
 
-  testWidgets('no ratio without a last week, a loss is coral', (t) async {
+  testWidgets('behind and level with last week', (t) async {
     await t.runAsync(() async {
       await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
-      await session(DateTime(2026, 12, 1, 9), pushPlan, push, [10]);
-      await session(DateTime(2026, 11, 24, 9), pushPlan, push, [10, 10]);
+      await session(DateTime(2026, 12, 9, 9), pushPlan, push, [10, 10]);
     });
     await pumpHistory(t);
-    expect(find.byKey(const Key('week-ratio')), findsNothing);
-    final loss = t.widget<Text>(find.text('−50% on the week before'));
+    expect(textOf(t, 'week-ahead'), '400 kg behind last Wednesday');
+
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(
+      () => session(DateTime(2026, 12, 15, 9), pushPlan, push, [10]),
+    );
+    await pumpHistory(t);
+    expect(textOf(t, 'week-ahead'), 'Level with last Wednesday');
+  });
+
+  testWidgets('a loss on the session page is coral', (t) async {
+    late int id;
+    await t.runAsync(() async {
+      await session(DateTime(2026, 12, 9, 9), pushPlan, push, [10, 10]);
+      id = await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
+    });
+    await pumpHistory(t);
+    await open(t, id);
+    final loss = t.widget<Text>(find.byKey(Key('session-change-${push.id}')));
+    expect(loss.data, '−50%');
     expect(loss.style!.color, Tokens.down);
   });
 
-  testWidgets('a session card shows plan, volume, date, length and sets', (
-    t,
-  ) async {
+  testWidgets('a session row shows plan, volume, date and length, its page '
+      'the sets', (t) async {
+    late int id;
     await t.runAsync(() async {
-      await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10, 9, 8]);
+      id = await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10, 9, 8]);
     });
     await pumpHistory(t);
-    // The week card's row and the entry.
-    expect(find.text('Push day'), findsNWidgets(2));
-    expect(find.text('1,080 kg'), findsNWidgets(2));
-    expect(find.text('Wed 16 Dec · 60 min'), findsOneWidget);
+    expect(find.text('Push day'), findsOneWidget);
+    expect(find.text('1,080 kg · Wed 16 Dec · 60 min'), findsOneWidget);
+    expect(find.text(push.name), findsOneWidget);
+    expect(find.text('40×10'), findsNothing);
+    await open(t, id);
     expect(find.text(push.name), findsOneWidget);
     expect(find.text('40×10'), findsOneWidget);
     expect(find.text('40×9'), findsOneWidget);
@@ -133,7 +154,7 @@ void main() {
       await db.logSet(w, push.id, 40, 10, DateTime(2026, 12, 16, 9));
     });
     await pumpHistory(t);
-    expect(find.text('Wed 16 Dec'), findsOneWidget);
+    expect(find.text('400 kg · Wed 16 Dec'), findsOneWidget);
   });
 
   testWidgets('a plan tab keeps the sessions of that plan', (t) async {
@@ -150,7 +171,7 @@ void main() {
     await t.pumpAndSettle();
     expect(card('Push day'), findsNothing);
     expect(card('Pull day'), findsOneWidget);
-    expect(t.widget<Text>(find.byKey(const Key('week-total'))).data, '400');
+    expect(textOf(t, 'week-total'), '400 kg');
 
     await t.tap(find.text('Weekly'));
     await t.pumpAndSettle();
@@ -171,7 +192,7 @@ void main() {
       await db.deletePlan(pushPlan);
     });
     await pumpHistory(t);
-    expect(find.text('Workout'), findsNWidgets(2));
+    expect(find.text('Workout'), findsOneWidget);
   });
 
   testWidgets('delete asks first, then removes the session', (t) async {
@@ -191,7 +212,8 @@ void main() {
     await settle(t);
 
     expect(find.text('Push day'), findsNothing);
-    expect(find.text('Pull day'), findsNWidgets(2));
+    // With one plan left there are no tabs, only the row.
+    expect(find.text('Pull day'), findsOneWidget);
     final left = await t.runAsync(() => db.history());
     expect(left!.map((w) => w.workout.id), isNot(contains(id)));
   });
@@ -210,75 +232,23 @@ void main() {
     expect(find.byTooltip('Options for Push day session'), findsOneWidget);
   });
 
-  Finder row(int id) => find.byKey(Key('week-row-$id'));
-  Finder inRow(int id, String text) =>
-      find.descendant(of: row(id), matching: find.text(text));
-  const scrollKey = Key('week-rows-scroll');
-
-  testWidgets('a week card has one row per workout, newest first', (t) async {
-    late int mon;
-    late int wed;
-    late int last;
+  testWidgets('a week starts Monday at midnight', (t) async {
+    late int sunday;
+    late int monday;
     await t.runAsync(() async {
-      mon = await session(DateTime(2026, 12, 14, 9), pushPlan, push, [10]);
-      wed = await session(DateTime(2026, 12, 16, 9), pullPlan, pull, [10, 10]);
-      last = await session(DateTime(2026, 12, 8, 9), pushPlan, push, [5]);
+      sunday = await session(
+        DateTime(2026, 12, 13, 23, 59),
+        pushPlan,
+        push,
+        [5],
+      );
+      monday = await session(DateTime(2026, 12, 14), pushPlan, push, [10]);
     });
     await pumpHistory(t);
-    expect(inRow(wed, 'Pull day'), findsOneWidget);
-    expect(inRow(wed, 'Wed'), findsOneWidget);
-    expect(inRow(wed, '800 kg'), findsOneWidget);
-    expect(inRow(mon, 'Push day'), findsOneWidget);
-    expect(inRow(mon, 'Mon'), findsOneWidget);
-    expect(inRow(mon, '400 kg'), findsOneWidget);
-    // A past week's card has them too.
-    expect(inRow(last, 'Tue'), findsOneWidget);
-    expect(inRow(last, '200 kg'), findsOneWidget);
-    expect(t.getTopLeft(row(wed)).dy, lessThan(t.getTopLeft(row(mon)).dy));
-    expect(t.getTopLeft(row(mon)).dy, lessThan(t.getTopLeft(row(last)).dy));
-    // Under the week's total.
-    expect(
-      t.getTopLeft(row(wed)).dy,
-      greaterThan(t.getBottomLeft(find.byKey(const Key('week-total'))).dy),
-    );
-    // Two rows need no box to scroll in.
-    expect(find.byKey(scrollKey), findsNothing);
-  });
-
-  testWidgets('more than two rows scroll in a box that shows part of the '
-      'third', (t) async {
-    final ids = <int>[];
-    await t.runAsync(() async {
-      for (final day in [14, 15, 16]) {
-        ids.add(
-          await session(DateTime(2026, 12, day, 9), pushPlan, push, [day]),
-        );
-      }
-    });
-    await pumpHistory(t);
-    final box = t.getRect(find.byKey(scrollKey));
-    // Newest first: the 16th, the 15th, then the 14th cut off.
-    expect(t.getRect(row(ids[1])).bottom, lessThan(box.bottom));
-    expect(t.getRect(row(ids[0])).top, lessThan(box.bottom));
-    expect(t.getRect(row(ids[0])).bottom, greaterThan(box.bottom));
-    await t.drag(find.byKey(scrollKey), const Offset(0, -500));
-    await t.pumpAndSettle();
-    expect(
-      t.getRect(row(ids[0])).bottom,
-      lessThanOrEqualTo(t.getRect(find.byKey(scrollKey)).bottom + 0.5),
-    );
-  });
-
-  testWidgets('a plan tab has no week rows', (t) async {
-    late int id;
-    await t.runAsync(() async {
-      id = await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
-      await session(DateTime(2026, 12, 8, 9), pullPlan, pull, [10]);
-    });
-    await pumpHistory(t);
-    expect(row(id), findsOneWidget);
-    await t.tap(find.byKey(const Key('plan-tab-1')));
-    await t.pumpAndSettle();
-    expect(row(id), findsNothing);
+    expect(textOf(t, 'week-total'), '400 kg');
+    final box = t.getTopLeft(find.text('200 kg · 1 session')).dy;
+    double row(int id) => t.getTopLeft(find.byKey(Key('session-row-$id'))).dy;
+    expect(row(monday), lessThan(box));
+    expect(row(sunday), greaterThan(box));
   });
 }

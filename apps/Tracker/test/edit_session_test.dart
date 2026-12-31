@@ -168,6 +168,32 @@ void main() {
     await t.tap(find.byTooltip('Back'));
     await settle(t);
     expect(find.text('Edit session'), findsNothing);
-    expect(find.textContaining('42.5'), findsWidgets);
+    expect(find.text('785 kg · Tue 15 Dec · 50 min'), findsOneWidget);
+    await t.tap(find.byKey(Key('session-row-$workout')));
+    await settle(t);
+    expect(find.text('42.5×10'), findsOneWidget);
+  });
+
+  testWidgets('after an edit the session page shows the new numbers', (
+    t,
+  ) async {
+    await openEditor(t);
+    await t.tap(find.byTooltip('Back'));
+    await settle(t);
+    await t.tap(find.byKey(Key('session-row-$workout')));
+    await settle(t);
+    await t.tap(find.byTooltip('Options for Push day session'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Edit session'));
+    await settle(t);
+    await t.tap(find.byKey(Key('set-${sets[0].id}-weight-up')));
+    await settle(t);
+    await t.tap(find.byTooltip('Back'));
+    await settle(t);
+    expect(
+      t.widget<Text>(find.byKey(const Key('session-total'))).data,
+      '785 kg',
+    );
+    expect(find.text('42.5×10'), findsOneWidget);
   });
 }

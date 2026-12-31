@@ -246,7 +246,7 @@ void main() {
         await db.finishWorkout(w, DateTime(2026, 12, 16, 18, 20));
       });
       await pump(t, const Scaffold(body: HistoryView()));
-      expect(find.text('Wed 16 Dec · 40 min'), findsOneWidget);
+      expect(find.text('1,200 kg · Wed 16 Dec · 40 min'), findsOneWidget);
     });
   });
 
