@@ -49,7 +49,7 @@ class Segments<T> extends StatelessWidget {
   }
 
   Widget _pill(T v) {
-    final fill = v == selected ? Tokens.text : Tokens.control;
+    final fill = v == selected ? Tokens.selected : Tokens.control;
     final pill = Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 8),

@@ -185,6 +185,14 @@ class Tokens {
   static Color get coral => _palette.coral;
   static Color get down => _palette.down;
 
+  /// The hero cards are nearly black, so accent text on them glows and a light
+  /// top turns them grey.
+  static bool get darkCards => hero.computeLuminance() < 0.05;
+
+  /// The fill of a selected pill: white, or the accent where the cards are
+  /// dark.
+  static Color get selected => darkCards ? accent : text;
+
   /// The fill of a helping muscle: the hero colour, or a faded accent where
   /// that would look the same as a main muscle.
   static Color get helping => hero == accent

@@ -45,6 +45,34 @@ void main() {
     }
   });
 
+  group('Black and lime', () {
+    Color top(Color box) =>
+        (Sheen.decoration(box, 20).gradient! as LinearGradient).colors.first;
+
+    test('a near-black card is barely lighter at the top', () {
+      Tokens.use('lime');
+      expect(top(Tokens.hero), Color.lerp(Tokens.hero, Colors.white, 0.03));
+      expect(top(Tokens.accent), Color.lerp(Tokens.accent, Colors.white, 0.07));
+    });
+
+    test('yellow keeps its stronger top', () {
+      Tokens.use('yellow');
+      expect(top(Tokens.hero), Color.lerp(Tokens.hero, Colors.white, 0.15));
+    });
+
+    test('is the one theme whose selected pill is the accent', () {
+      for (final palette in Tokens.palettes) {
+        Tokens.use(palette.id);
+        expect(Tokens.darkCards, palette.id == 'lime', reason: palette.id);
+        expect(
+          Tokens.selected,
+          palette.id == 'lime' ? Tokens.accent : Tokens.text,
+          reason: palette.id,
+        );
+      }
+    });
+  });
+
   testWidgets('a glossy button still changes while it is pressed', (t) async {
     await t.pumpWidget(
       MaterialApp(

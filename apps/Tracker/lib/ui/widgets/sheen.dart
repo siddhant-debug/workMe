@@ -20,8 +20,10 @@ class Sheen extends StatelessWidget {
   /// How much white at the top, black at the bottom and how bright the line.
   static (double, double, double) _strength(Color color) {
     final light = color.computeLuminance();
+    // A very light colour washes out, and a near-black one turns grey.
+    if (light > 0.75) return (0.07, 0.04, 0.45);
     if (light > 0.4) return (0.15, 0.04, 0.45);
-    if (light < 0.05) return (0.10, 0.12, 0.17);
+    if (light < 0.05) return (0.03, 0.10, 0.17);
     return (0.07, 0.08, 0.28);
   }
 

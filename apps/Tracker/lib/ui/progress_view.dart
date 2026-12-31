@@ -465,12 +465,15 @@ class _HeroLift extends StatelessWidget {
       fontWeight: FontWeight.w700,
       color: Tokens.heroAccent,
     );
+    // On a dark card only the change stays in the accent.
+    final dark = Tokens.darkCards;
+    final rule = dark
+        ? BorderSide(color: Tokens.onHero.withValues(alpha: 0.15))
+        : BorderSide(color: Tokens.heroAccent, width: 2);
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.only(top: 10, bottom: 8),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: Tokens.heroAccent, width: 2)),
-        ),
+        decoration: BoxDecoration(border: Border(top: rule)),
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
             children: [
@@ -478,11 +481,19 @@ class _HeroLift extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(exercise.name, style: small.copyWith(fontSize: 17)),
+                    Text(
+                      exercise.name,
+                      style: small.copyWith(
+                        fontSize: 17,
+                        color: dark ? Tokens.onHero : null,
+                      ),
+                    ),
                     Text(
                       '${fmtSet(up.before, bodyweight: bw)} → '
                       '${fmtSet(up.after, bodyweight: bw)}',
-                      style: small,
+                      style: dark
+                          ? small.copyWith(color: Tokens.muted)
+                          : small,
                     ),
                   ],
                 ),

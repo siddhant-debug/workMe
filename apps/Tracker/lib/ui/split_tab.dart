@@ -131,7 +131,7 @@ class SplitCard extends StatelessWidget {
                       FilledButton(
                         onPressed: onFollow,
                         style: FilledButton.styleFrom(
-                          backgroundColor: Tokens.text,
+                          backgroundColor: Tokens.selected,
                           foregroundColor: Tokens.bg,
                           minimumSize: const Size(44, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 18),
