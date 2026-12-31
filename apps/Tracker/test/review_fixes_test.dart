@@ -95,11 +95,17 @@ void main() {
       (await t.runAsync(() => db.select(db.setEntries).get()))!;
 
   group('double tap', () {
-    const gap = Duration(milliseconds: 800);
+    const gap = Duration(milliseconds: 400);
+
+    test('the app waits no longer than a double tap takes', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(tapGapProvider), gap);
+    });
 
     testWidgets('on Log set saves one set', (t) async {
       await pump(t, WorkoutScreen(planId: plan), gap: gap);
-      final button = find.text('Log set 1');
+      final button = find.textContaining(RegExp('^Log '));
       await t.tap(button);
       await t.tap(button);
       await settle(t);
@@ -107,28 +113,68 @@ void main() {
 
       // The first tap is done, but the second still comes too soon.
       now = now.add(const Duration(milliseconds: 300));
-      await t.tap(find.text('Log set 2'));
+      expect(find.text('Set 2 of 3'), findsOneWidget);
+      await t.tap(button);
       await settle(t);
       expect((await sets(t)).length, 1);
 
       now = now.add(const Duration(seconds: 2));
-      await t.tap(find.text('Log set 2'));
+      await t.tap(button);
       await settle(t);
       expect((await sets(t)).length, 2);
     });
 
     testWidgets('on Update set does not log another set', (t) async {
       await pump(t, WorkoutScreen(planId: plan), gap: gap);
-      await t.tap(find.text('Log set 1'));
+      final logButton = find.textContaining(RegExp('^Log '));
+      await t.tap(logButton);
       await settle(t);
       now = now.add(const Duration(seconds: 5));
       await t.tap(find.byKey(const Key('set-1-row')));
       await settle(t);
-      await t.tap(find.text('Update set 1'));
+      await t.tap(find.textContaining(RegExp('^Update to ')));
       await settle(t);
-      await t.tap(find.text('Log set 2'));
+      expect(find.text('Set 2 of 3'), findsOneWidget);
+      await t.tap(logButton);
       await settle(t);
       expect((await sets(t)).length, 1);
+    });
+
+    testWidgets('on the last set does not add another set', (t) async {
+      await pump(t, WorkoutScreen(planId: plan), gap: gap);
+      for (var i = 0; i < 3; i++) {
+        now = now.add(const Duration(seconds: 2));
+        await t.tap(find.textContaining(RegExp('^Log ')));
+        await settle(t);
+      }
+      // The second tap of a double tap lands on the finished panel.
+      await t.tap(find.byKey(const Key('add-set')));
+      await settle(t);
+      expect(find.text('All 3 sets logged'), findsOneWidget);
+
+      now = now.add(const Duration(seconds: 2));
+      await t.tap(find.byKey(const Key('add-set')));
+      await settle(t);
+      expect(find.text('Set 4 of 4'), findsOneWidget);
+    });
+
+    testWidgets('on Cancel does not move to the next exercise', (t) async {
+      await pump(t, WorkoutScreen(planId: plan), gap: gap);
+      await t.tap(find.textContaining(RegExp('^Log ')));
+      await settle(t);
+      now = now.add(const Duration(seconds: 2));
+      await t.tap(find.byKey(const Key('set-1-row')));
+      await settle(t);
+      await t.tap(find.text('Cancel'));
+      await settle(t);
+      await t.tap(find.byKey(const Key('next-link')));
+      await settle(t);
+      expect(find.text('Exercise 1 of 2'), findsOneWidget);
+
+      now = now.add(const Duration(seconds: 2));
+      await t.tap(find.byKey(const Key('next-link')));
+      await settle(t);
+      expect(find.text('Exercise 2 of 2'), findsOneWidget);
     });
   });
 
@@ -322,7 +368,7 @@ void main() {
       await t.enterText(find.byKey(const Key('weight-field')), '61,25');
       await t.tap(find.byKey(const Key('weight-save')));
       await settle(t);
-      await t.tap(find.text('Log set 1'));
+      await t.tap(find.textContaining(RegExp('^Log ')));
       await settle(t);
       expect((await sets(t)).single.weightKg, 61.25);
     });

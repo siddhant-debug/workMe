@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,18 +11,20 @@ import '../data/muscles.dart';
 import '../logic/plan_tabs.dart';
 import '../data/screen_awake.dart';
 import '../db/database.dart';
+import '../logic/compare.dart';
 import '../logic/format.dart';
+import '../logic/stats.dart';
 import '../logic/suggestion.dart';
 import '../logic/workout_summary.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'finished_screen.dart';
 import 'save_failed.dart';
-import 'widgets/display.dart';
 import 'widgets/glass.dart';
-import 'widgets/panel_page.dart';
+import 'widgets/press_shrink.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/round_back_button.dart';
+import 'widgets/sheen.dart';
 import 'widgets/sheet_row.dart';
 import 'widgets/square_button.dart';
 import 'widgets/weight_dialog.dart';
@@ -44,10 +47,13 @@ class _Row {
     required AppPrefs prefs,
   }) : weight = target?.weightKg ?? 0,
        reps = target?.reps ?? prefs.repsLow,
-       sets = prefs.sets;
+       planned = last.length > prefs.sets ? last.length : prefs.sets;
 
-  /// Sets per exercise, from setup.
-  final int sets;
+  /// Sets to do: the number from setup, or as many as last time.
+  final int planned;
+
+  /// Sets asked for on top of [planned], with "Add a set".
+  int extra = 0;
 
   final Exercise exercise;
 
@@ -89,22 +95,16 @@ class _Row {
     editing = null;
   }
 
-  /// Last time's set for the one being done now, or its final one. Only when
-  /// [last] is not empty.
-  SetLog get lastForCurrent =>
-      last[done.length < last.length ? done.length : last.length - 1];
-
   /// For these the weight is the extra weight on top of the body.
   bool get bodyweight => exercise.equipment == 'Bodyweight';
 
-  /// Rows in the table: at least the sets of the rule, as many as last
-  /// time, and always one for the set being done.
-  int get rowCount {
-    var n = sets;
-    if (last.length > n) n = last.length;
-    if (done.length + 1 > n) n = done.length + 1;
-    return n;
-  }
+  /// Sets the screen asks for.
+  int get asked => planned + extra;
+
+  /// Every set asked for is logged, and none is being edited.
+  bool get finished => editing == null && done.length >= asked;
+
+  int get rowCount => done.length > asked ? done.length : asked;
 }
 
 String _mmss(int seconds) {
@@ -113,8 +113,8 @@ String _mmss(int seconds) {
   return '$m:$s';
 }
 
-/// Below this height the target number is drawn smaller, so that the set rows
-/// still show under it.
+/// Below this height the bottom panel is drawn smaller, so that the set rows
+/// still show above it.
 const _shortScreen = 750.0;
 
 class WorkoutScreen extends ConsumerStatefulWidget {
@@ -167,8 +167,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     final now = _now();
     final last = _lastTap;
     if (_writing) return;
-    if (last != null &&
-        now.difference(last).abs() < ref.read(tapGapProvider)) {
+    if (last != null && now.difference(last).abs() < ref.read(tapGapProvider)) {
       return;
     }
     _lastTap = now;
@@ -255,7 +254,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       rows.add(row);
     }
     // Open on the first exercise that is not finished.
-    var start = rows.indexWhere((r) => r.done.length < prefs.sets);
+    var start = rows.indexWhere((r) => !r.finished);
     if (start < 0) start = 0;
     if (!mounted) return;
     setState(() {
@@ -268,6 +267,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       }
     });
   }
+
+  /// A light tap under the finger.
+  static void _feel() => unawaited(HapticFeedback.lightImpact());
 
   Future<void> _logSet(_Row row) async {
     final db = await ref.read(databaseProvider.future);
@@ -287,7 +289,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     });
     _workoutId = workoutId;
     // Felt without looking: the set is saved.
-    unawaited(HapticFeedback.lightImpact());
+    _feel();
     if (!mounted) return;
     setState(() {
       row.done.add(_Done(id, row.weight, row.reps));
@@ -304,6 +306,17 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     setState(() {
       row.done.remove(set);
       if (row.editing != null) row.endEdit();
+    });
+  }
+
+  /// Removes the newest set and puts its numbers back in the steppers.
+  Future<void> _undo(_Row row) async {
+    final set = row.done.last;
+    await _removeSet(row, set);
+    if (!mounted) return;
+    setState(() {
+      row.weight = set.weightKg;
+      row.reps = set.reps;
     });
   }
 
@@ -482,69 +495,86 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         // Only dialogs and sheets take text here, and they make their own
         // room for the keyboard.
         resizeToAvoidBottomInset: false,
-        // The header's colour runs up behind the status bar.
-        body: ColoredBox(
-          color: Tokens.top,
-          child: SafeArea(
-            bottom: false,
-            child: ColoredBox(
-              color: Tokens.bg,
-              child: SafeArea(
-                top: false,
-                child: rows == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : Column(
-                        children: [
-                          _Header(
-                            plan: _planName,
-                            position:
-                                'Exercise ${_page + 1} of ${rows.length}',
-                            elapsed: _mmss(_secondsSince(_openedAt)),
-                            onBack: _leave,
-                          ),
-                          Expanded(
-                            child: PageView.builder(
-                              controller: _pages,
-                              itemCount: rows.length,
-                              onPageChanged: (i) => setState(() => _page = i),
-                              itemBuilder: (_, i) => _ExercisePage(
-                                key: ValueKey('page-${rows[i].exercise.id}'),
-                                row: rows[i],
-                                rest: _restFrom == null
-                                    ? null
-                                    : _secondsSince(_restFrom!),
-                                showRest:
-                                    ref.watch(prefsProvider).value?.restTimer ??
-                                    true,
-                                onSwap: () => _swap(i),
-                                onNote: (text) => _saveNote(rows[i], text),
-                                nextName: i + 1 < rows.length
-                                    ? rows[i + 1].exercise.name
-                                    : null,
-                                onNext: _next,
-                                onFinish: _leave,
-                                onLog: () => _once(() => _logSet(rows[i])),
-                                onRemove: (s) =>
-                                    _once(() => _removeSet(rows[i], s)),
-                                onUpdate: () =>
-                                    _once(() => _updateSet(rows[i])),
-                                onCancel: () => _once(
-                                  () async => setState(rows[i].endEdit),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+        body: SafeArea(
+          child: rows == null
+              ? const Center(child: CircularProgressIndicator())
+              : Column(
+                  children: [
+                    _Header(
+                      plan: _planName,
+                      position: 'Exercise ${_page + 1} of ${rows.length}',
+                      elapsed: _mmss(_secondsSince(_openedAt)),
+                      onBack: _leave,
+                    ),
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _pages,
+                        itemCount: rows.length,
+                        onPageChanged: (i) => setState(() => _page = i),
+                        itemBuilder: (_, i) => _ExercisePage(
+                          key: ValueKey('page-${rows[i].exercise.id}'),
+                          row: rows[i],
+                          rest: _restFrom == null
+                              ? null
+                              : _secondsSince(_restFrom!),
+                          showRest:
+                              ref.watch(prefsProvider).value?.restTimer ?? true,
+                          onSwap: () => _swap(i),
+                          onNote: (text) => _saveNote(rows[i], text),
+                          nextName: i + 1 < rows.length
+                              ? rows[i + 1].exercise.name
+                              : null,
+                          // The footer's and the finished panel's buttons
+                          // appear where Log and Cancel were, so a double tap
+                          // must not reach them.
+                          onNext: () => _once(() async {
+                            _feel();
+                            _next();
+                          }),
+                          onAddSet: () => _once(() async {
+                            _feel();
+                            setState(
+                              () => rows[i].extra =
+                                  rows[i].done.length - rows[i].planned + 1,
+                            );
+                          }),
+                          onPanelNext: () => _once(() async {
+                            _feel();
+                            if (i + 1 < rows.length) {
+                              _next();
+                            } else {
+                              unawaited(_leave());
+                            }
+                          }),
+                          onLog: () => _once(() => _logSet(rows[i])),
+                          onUndo: () => _once(() {
+                            _feel();
+                            return _undo(rows[i]);
+                          }),
+                          onRemove: (s) => _once(() {
+                            _feel();
+                            return _removeSet(rows[i], s);
+                          }),
+                          onUpdate: () => _once(() {
+                            _feel();
+                            return _updateSet(rows[i]);
+                          }),
+                          onCancel: () => _once(() async {
+                            _feel();
+                            setState(rows[i].endEdit);
+                          }),
+                        ),
                       ),
-              ),
-            ),
-          ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
   }
 }
 
+/// Back, the plan and where you are, the time, and Finish.
 class _Header extends StatelessWidget {
   const _Header({
     required this.plan,
@@ -556,18 +586,21 @@ class _Header extends StatelessWidget {
   final String plan;
   final String position;
   final String elapsed;
+
+  /// Back and Finish do the same: it asks before a workout is finished.
   final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: Tokens.top,
+    // Capped, so the plan's name keeps some room beside the time and Finish.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Tokens.side, 8, Tokens.side, 4),
         child: Row(
           children: [
             RoundBackButton(onPressed: onBack),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -577,21 +610,44 @@ class _Header extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     position,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, color: Tokens.muted),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Text(
               elapsed,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: 10),
+            TextButton(
+              key: const Key('finish-button'),
+              onPressed: onBack,
+              style: Sheen.onButton(
+                TextButton.styleFrom(
+                  backgroundColor: Tokens.control,
+                  foregroundColor: Tokens.text,
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  shape: const StadiumBorder(),
+                ),
+                Tokens.control,
+                999,
+              ),
+              child: const Text('Finish'),
             ),
           ],
         ),
@@ -734,6 +790,7 @@ class _SwapSheetState extends State<_SwapSheet> {
   }
 }
 
+/// One exercise: its name, target and sets, and the panel that logs them.
 class _ExercisePage extends StatefulWidget {
   const _ExercisePage({
     super.key,
@@ -744,8 +801,10 @@ class _ExercisePage extends StatefulWidget {
     required this.rest,
     required this.nextName,
     required this.onNext,
-    required this.onFinish,
+    required this.onPanelNext,
+    required this.onAddSet,
     required this.onLog,
+    required this.onUndo,
     required this.onRemove,
     required this.onUpdate,
     required this.onCancel,
@@ -758,10 +817,16 @@ class _ExercisePage extends StatefulWidget {
   /// Saves the exercise's note. An empty text removes it.
   final Future<void> Function(String text) onNote;
   final int? rest;
+
+  /// Null on the last exercise.
   final String? nextName;
   final VoidCallback onNext;
-  final VoidCallback onFinish;
+
+  /// The main button once every set is logged: next exercise, or finish.
+  final VoidCallback onPanelNext;
+  final Future<void> Function() onAddSet;
   final Future<void> Function() onLog;
+  final Future<void> Function() onUndo;
   final Future<void> Function(_Done) onRemove;
   final Future<void> Function() onUpdate;
   final VoidCallback onCancel;
@@ -771,6 +836,8 @@ class _ExercisePage extends StatefulWidget {
 }
 
 class _ExercisePageState extends State<_ExercisePage> {
+  _Row get r => widget.row;
+
   Future<void> _editNote() async {
     final text = await showDialog<String>(
       context: context,
@@ -789,198 +856,316 @@ class _ExercisePageState extends State<_ExercisePage> {
     if (kg != null && mounted) setState(() => row.weight = kg);
   }
 
-  _Row get r => widget.row;
-
-  String _kg(double w) =>
-      r.bodyweight ? (w == 0 ? 'BW' : '+${fmtKg(w)}') : fmtKg(w);
+  /// Runs a button's work, then redraws with what it changed.
+  Future<void> _then(Future<void> Function() action) async {
+    await action();
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = r.target;
-    final current = r.done.length; // index of the row being done
     final short = MediaQuery.sizeOf(context).height < _shortScreen;
     return Column(
       children: [
         Expanded(
-          child: PanelPage(
-            padStatusBar: false,
-            bottomInset: 8,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              Tokens.side,
+              12,
+              Tokens.side,
+              12,
+            ),
             // The rows are built even when a long name pushes them far down,
             // so the current one can be scrolled to.
-            cache: 2000,
-            top: _ExerciseTitle(
-              row: r,
-              onNote: _editNote,
-              onSwap: widget.onSwap,
-            ),
-            hero: _TargetHero(
-              row: r,
-              size: short ? 56 : 80,
-              onSame: r.last.isEmpty || r.editing != null
-                  ? null
-                  : () => setState(() {
-                      r.weight = r.lastForCurrent.weightKg;
-                      r.reps = r.lastForCurrent.reps;
-                    }),
-            ),
-            sheet: [
+            scrollCacheExtent: const ScrollCacheExtent.pixels(2000),
+            children: [
+              _ExerciseTitle(
+                row: r,
+                short: short,
+                onNote: _editNote,
+                onSwap: widget.onSwap,
+              ),
+              const SizedBox(height: 8),
+              _TargetLine(r),
+              const SizedBox(height: 10),
               // One column, so that every row exists and the current one can
               // be scrolled into view.
-              Column(
-                children: [
-                  for (var i = 0; i < r.rowCount; i++)
-                    _SetRow(
-                      number: i + 1,
-                      previous: i < r.last.length
-                          ? 'Last ${fmtSet(r.last[i], bodyweight: r.bodyweight)}'
-                          : '—',
-                      kg: i == r.editing
-                          ? _kg(r.weight)
-                          : i < current
-                          ? _kg(r.done[i].weightKg)
-                          : i == current && r.editing == null
-                          ? _kg(r.weight)
-                          : (t == null ? '—' : _kg(t.weightKg)),
-                      reps: i == r.editing
-                          ? '${r.reps}'
-                          : i < current
-                          ? '${r.done[i].reps}'
-                          : i == current && r.editing == null
-                          ? '${r.reps}'
-                          : (t == null ? '—' : '${t.reps}'),
-                      state: i == r.editing
-                          ? _RowState.current
-                          : i < current
-                          ? _RowState.done
-                          : i == current && r.editing == null
-                          ? _RowState.current
-                          : _RowState.later,
-                      // The exercise's name stays in view until a set is
-                      // logged.
-                      keepInView:
-                          (i == r.editing ||
-                              (r.editing == null && i == current && i > 0)),
-                      // Tap a logged set to edit or delete it.
-                      onTap: i < current
-                          ? () => setState(() => r.startEdit(i))
-                          : null,
-                    ),
-                ],
-              ),
-              if (r.done.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    r.editing == null
-                        ? 'Tap a logged set to edit or delete it'
-                        : 'Editing set ${r.editing! + 1}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: Tokens.muted),
-                  ),
-                ),
+              Column(children: [for (var i = 0; i < r.rowCount; i++) _row(i)]),
             ],
           ),
         ),
-        // Always on screen, however long the set table is.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Tokens.side, 4, Tokens.side, 12),
-          child: Column(
-            children: [
-              _RestRow(
-                showRest: widget.showRest,
-                rest: widget.rest,
-                nextName: widget.nextName,
-                onPressed: widget.nextName == null
-                    ? widget.onFinish
-                    : widget.onNext,
-              ),
-              const SizedBox(height: 4),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _Stepper(
-                      label: r.bodyweight ? 'Extra weight (kg)' : 'Weight (kg)',
-                      valueKey: const Key('weight-value'),
-                      value: r.bodyweight && r.weight == 0
-                          ? 'BW'
-                          : fmtKg(r.weight),
-                      upTip: 'Weight up',
-                      downTip: 'Weight down',
-                      onType: _typeWeight,
-                      onUp: () =>
-                          setState(() => r.weight = roundKg(r.weight + r.step)),
-                      onDown: () => setState(
-                        () => r.weight = r.weight > r.step
-                            ? roundKg(r.weight - r.step)
-                            : 0,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Stepper(
-                      label: 'Reps',
-                      valueKey: const Key('reps-value'),
-                      value: '${r.reps}',
-                      upTip: 'Reps up',
-                      downTip: 'Reps down',
-                      onUp: () => setState(() => r.reps += 1),
-                      onDown: () => setState(() {
-                        if (r.reps > 1) r.reps -= 1;
-                      }),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              PrimaryButton(
-                r.editing == null
-                    ? 'Log set ${r.done.length + 1}'
-                    : 'Update set ${r.editing! + 1}',
-                () async {
-                  if (r.editing == null) {
-                    await widget.onLog();
-                  } else {
-                    await widget.onUpdate();
-                  }
-                  if (mounted) setState(() {});
-                },
-              ),
-              if (r.editing != null) ...[
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () async {
-                          await widget.onRemove(r.done[r.editing!]);
-                          if (mounted) setState(() {});
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: Tokens.coral,
-                          minimumSize: const Size(44, 44),
-                        ),
-                        child: Text('Delete set ${r.editing! + 1}'),
-                      ),
-                    ),
-                    Expanded(
-                      child: TextButton(
-                        onPressed: widget.onCancel,
-                        style: TextButton.styleFrom(
-                          foregroundColor: Tokens.text,
-                          minimumSize: const Size(44, 44),
-                        ),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
+        // Always on screen, however long the set list is. Its text grows
+        // less on a small phone, so that the rows keep their room.
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: short ? 1.15 : 1.4,
+          child: _panel(short),
         ),
       ],
+    );
+  }
+
+  Widget _row(int i) {
+    final done = r.done.length;
+    final logged = i < done;
+    final now = r.editing == null ? i == done : i == r.editing;
+    final last = i < r.last.length ? r.last[i] : null;
+    final t = r.target;
+
+    final String value;
+    var note = last == null
+        ? ''
+        : 'Last ${fmtSet(last, bodyweight: r.bodyweight)}';
+    var noteColor = Tokens.muted;
+    if (logged) {
+      final set = SetLog(r.done[i].weightKg, r.done[i].reps);
+      value = fmtSet(set, bodyweight: r.bodyweight);
+      note = '';
+      if (last != null) {
+        final change = setChange(last, set);
+        note = change.direction == Direction.same
+            ? 'Same as last time'
+            : change.text;
+        if (change.direction == Direction.up) noteColor = Tokens.accent;
+        if (change.direction == Direction.down) noteColor = Tokens.down;
+      }
+    } else if (now) {
+      value = 'Now';
+    } else {
+      value = t == null
+          ? '—'
+          : fmtSet(SetLog(t.weightKg, t.reps), bodyweight: r.bodyweight);
+    }
+
+    return _SetRow(
+      number: i + 1,
+      value: value,
+      valueColor: logged
+          ? Tokens.text
+          : now
+          ? Tokens.accent
+          : Tokens.muted,
+      note: note,
+      noteColor: noteColor,
+      current: now,
+      // The exercise's name stays in view until a set is logged.
+      // With all sets logged the panel is taller: the last one stays in view.
+      keepInView: now && (r.editing != null || i > 0)
+          ? (r.editing != null ? 'edit' : 'now')
+          : r.finished && i == r.done.length - 1
+          ? 'finished'
+          : null,
+      // Tap a logged set to edit or delete it.
+      onTap: logged ? () => setState(() => r.startEdit(i)) : null,
+    );
+  }
+
+  Widget _panel(bool short) {
+    final editing = r.editing;
+    final heading = editing != null
+        ? 'Editing set ${editing + 1}'
+        : r.finished
+        ? (r.done.length == 1
+              ? '1 set logged'
+              : 'All ${r.done.length} sets logged')
+        : 'Set ${r.done.length + 1} of ${r.asked}';
+    final gap = SizedBox(height: short ? 6 : 10);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: CustomPaint(
+        key: const Key('log-panel'),
+        foregroundPainter: Sheen.edge(Tokens.hero, Tokens.panelRadius),
+        child: Container(
+          padding: EdgeInsets.fromLTRB(18, short ? 10 : 14, 18, short ? 8 : 14),
+          decoration: Sheen.decoration(Tokens.hero, Tokens.panelRadius),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: Tokens.onHero),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(heading, style: _panelHeading),
+                    if (widget.showRest)
+                      Text(
+                        widget.rest == null
+                            ? 'Rest ready'
+                            : 'Rest ${_mmss(widget.rest!)}',
+                        style: _panelHeading,
+                      ),
+                  ],
+                ),
+                gap,
+                if (r.finished)
+                  ..._finished(short, gap)
+                else
+                  ..._inputs(short, gap),
+                _footer(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const _panelHeading = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  /// The log button stands out from the panel on every theme.
+  Color get _buttonFill =>
+      Tokens.contrast(Tokens.bg, Tokens.hero) < 1.5 ? Tokens.accent : Tokens.bg;
+
+  Color get _buttonText =>
+      _buttonFill == Tokens.accent ? Tokens.bg : Tokens.text;
+
+  List<Widget> _inputs(bool short, Widget gap) {
+    final button = short ? 50.0 : 66.0;
+    final number = short ? 40.0 : 58.0;
+    final load = fmtLoad(r.weight, bodyweight: r.bodyweight);
+    return [
+      _Stepper(
+        unit: r.bodyweight ? 'extra kg' : 'kg',
+        valueKey: const Key('weight-value'),
+        value: !r.bodyweight
+            ? fmtKg(r.weight)
+            : r.weight == 0
+            ? 'BW'
+            : '+${fmtKg(r.weight)}',
+        buttonSize: button,
+        numberSize: number,
+        upTip: 'Weight up',
+        downTip: 'Weight down',
+        onType: _typeWeight,
+        onUp: () => setState(() => r.weight = roundKg(r.weight + r.step)),
+        onDown: () => setState(
+          () => r.weight = r.weight > r.step ? roundKg(r.weight - r.step) : 0,
+        ),
+      ),
+      gap,
+      _Stepper(
+        unit: 'reps',
+        valueKey: const Key('reps-value'),
+        value: '${r.reps}',
+        buttonSize: button,
+        numberSize: number,
+        upTip: 'Reps up',
+        downTip: 'Reps down',
+        onUp: () => setState(() => r.reps += 1),
+        onDown: () => setState(() {
+          if (r.reps > 1) r.reps -= 1;
+        }),
+      ),
+      gap,
+      PrimaryButton(
+        r.editing == null
+            ? 'Log $load × ${r.reps}'
+            : 'Update to $load × ${r.reps}',
+        () => _then(r.editing == null ? widget.onLog : widget.onUpdate),
+        background: _buttonFill,
+        foreground: _buttonText,
+        height: short ? 50 : 62,
+        glossy: true,
+      ),
+    ];
+  }
+
+  List<Widget> _finished(bool short, Widget gap) {
+    final sets = [for (final s in r.done) SetLog(s.weightKg, s.reps)];
+    final kg = volumeKg(sets);
+    // Bodyweight with nothing added has no kilos to count.
+    final total = kg == 0
+        ? '${sets.fold(0, (sum, s) => sum + s.reps)} reps'
+        : '${fmtAmount(kg)} kg moved';
+    return [
+      Text(
+        total,
+        key: const Key('panel-total'),
+        style: TextStyle(
+          fontSize: short ? 32 : 40,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -1.2,
+          height: 1.1,
+        ),
+      ),
+      gap,
+      PrimaryButton(
+        widget.nextName == null ? 'Finish' : 'Next exercise',
+        widget.onPanelNext,
+        key: Key(widget.nextName == null ? 'panel-finish' : 'next-exercise'),
+        background: _buttonFill,
+        foreground: _buttonText,
+        height: short ? 50 : 62,
+        glossy: true,
+      ),
+      TextButton(
+        key: const Key('add-set'),
+        onPressed: () => _then(widget.onAddSet),
+        style: _panelText(Tokens.onHero),
+        child: const Text('Add a set'),
+      ),
+    ];
+  }
+
+  static ButtonStyle _panelText(Color color) => TextButton.styleFrom(
+    foregroundColor: color,
+    minimumSize: const Size(44, 44),
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+  );
+
+  /// Undo and the next exercise, or what to do with the set being edited.
+  Widget _footer() {
+    final editing = r.editing;
+    final Widget? left;
+    final Widget? right;
+    if (editing != null) {
+      left = TextButton(
+        onPressed: () => _then(() => widget.onRemove(r.done[editing])),
+        style: _panelText(Tokens.onCard(Tokens.coral)),
+        child: Text('Delete set ${editing + 1}'),
+      );
+      right = TextButton(
+        onPressed: widget.onCancel,
+        style: _panelText(Tokens.onHero),
+        child: const Text('Cancel'),
+      );
+    } else {
+      left = r.done.isEmpty
+          ? null
+          : TextButton(
+              key: const Key('undo-set'),
+              onPressed: () => _then(widget.onUndo),
+              style: _panelText(Tokens.onHero),
+              child: const Text('Undo last set'),
+            );
+      right = widget.nextName == null
+          ? null
+          : TextButton(
+              key: const Key('next-link'),
+              onPressed: widget.onNext,
+              style: _panelText(Tokens.onHero),
+              child: Text(
+                'Next: ${widget.nextName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            );
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        children: [
+          ?left,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: right),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1037,41 +1222,40 @@ class _NoteDialogState extends State<_NoteDialog> {
   }
 }
 
-/// The exercise's name, what it uses, its note and its menu.
+/// The exercise's name, its note and its menu.
 class _ExerciseTitle extends StatelessWidget {
   const _ExerciseTitle({
     required this.row,
+    required this.short,
     required this.onNote,
     required this.onSwap,
   });
 
   final _Row row;
+  final bool short;
   final VoidCallback onNote;
   final VoidCallback onSwap;
 
   @override
   Widget build(BuildContext context) {
-    final muscles = muscleInfo(row.exercise.name).summary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          row.exercise.name,
-          style: const TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.7,
-            height: 1.15,
-          ),
-        ),
-        const SizedBox(height: 4),
         Row(
           children: [
             Expanded(
               child: Text(
-                '${row.exercise.equipment} · '
-                '${(muscles.isEmpty ? row.exercise.muscle : muscles).toLowerCase()}',
-                style: TextStyle(fontSize: 14, color: Tokens.muted),
+                row.exercise.name,
+                // Already large: grown further, long words would break.
+                textScaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(maxScaleFactor: 1.15),
+                style: TextStyle(
+                  fontSize: short ? 30 : 38,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: short ? -0.9 : -1.5,
+                  height: 1.05,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -1131,174 +1315,74 @@ class _ExerciseTitle extends StatelessWidget {
   }
 }
 
-/// Today's target in large figures, with last time's sets below it.
-class _TargetHero extends StatelessWidget {
-  const _TargetHero({
-    required this.row,
-    required this.size,
-    required this.onSame,
-  });
+/// "Target 35×10 on every set".
+class _TargetLine extends StatelessWidget {
+  const _TargetLine(this.row);
 
   final _Row row;
-  final double size;
-
-  /// Puts last time's numbers for this set into the steppers. Null hides it.
-  final VoidCallback? onSame;
-
-  static TextStyle get _caption => TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w700,
-    color: Tokens.heroAccent,
-  );
 
   @override
   Widget build(BuildContext context) {
     final t = row.target;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            Text('Target, kg × reps', style: _caption),
-            if (onSame != null)
-              TextButton(
-                key: const Key('same-as-last'),
-                onPressed: onSame,
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(44, 44),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  'Use last: '
-                  '${fmtSet(row.lastForCurrent, bodyweight: row.bodyweight)}',
-                ),
-              ),
-          ],
-        ),
-        Display(
-          t == null
-              ? 'New'
-              : fmtSet(
-                  SetLog(t.weightKg, t.reps),
-                  bodyweight: row.bodyweight,
-                ),
-          size,
-          color: Tokens.heroAccent,
-          textKey: const Key('target-value'),
-        ),
-        const SizedBox(height: 4),
-        if (row.last.isEmpty)
-          Text('No history yet', style: _caption)
-        else ...[
-          Text('Last time', style: _caption),
-          // On its own line: sets at different weights make a long text.
-          Text(
-            fmtSets(row.last, bodyweight: row.bodyweight),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// The rest count on the left, Next or Finish on the right.
-class _RestRow extends StatelessWidget {
-  const _RestRow({
-    required this.showRest,
-    required this.rest,
-    required this.nextName,
-    required this.onPressed,
-  });
-
-  final bool showRest;
-  final int? rest;
-  final String? nextName;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        if (showRest) ...[
-          Icon(Icons.timer_outlined, size: 18, color: Tokens.muted),
-          const SizedBox(width: 8),
-          Text(
-            rest == null ? 'Rest ready' : 'Rest ${_mmss(rest!)}',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: onPressed,
-              style: TextButton.styleFrom(
-                foregroundColor: Tokens.text,
-                minimumSize: const Size(44, 44),
-              ),
-              child: Text(
-                nextName == null ? 'Finish' : 'Next: $nextName',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-              ),
+    final style = TextStyle(fontSize: 16, color: Tokens.soft);
+    if (t == null) return Text('No history yet', style: style);
+    return Text.rich(
+      TextSpan(
+        children: [
+          const TextSpan(text: 'Target '),
+          TextSpan(
+            text: fmtSet(
+              SetLog(t.weightKg, t.reps),
+              bodyweight: row.bodyweight,
             ),
+            style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.accent),
           ),
-        ),
-      ],
+          const TextSpan(text: ' on every set'),
+        ],
+      ),
+      key: const Key('target-line'),
+      style: style,
     );
   }
 }
 
-enum _RowState { done, current, later }
-
+/// One set: its number, what it is, and how that compares with last time.
 class _SetRow extends StatelessWidget {
   const _SetRow({
     required this.number,
-    required this.previous,
-    required this.kg,
-    required this.reps,
-    required this.state,
+    required this.value,
+    required this.valueColor,
+    required this.note,
+    required this.noteColor,
+    required this.current,
     required this.keepInView,
     required this.onTap,
   });
 
   final int number;
-  final String previous;
-  final String kg;
-  final String reps;
-  final _RowState state;
-  final bool keepInView;
+  final String value;
+  final Color valueColor;
+  final String note;
+  final Color noteColor;
+  final bool current;
+
+  /// Why this row is to be kept in view, or null.
+  final String? keepInView;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colour = state == _RowState.later ? Tokens.muted : Tokens.text;
-    final isCurrent = state == _RowState.current;
-    final value = TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.5,
-      color: colour,
-    );
     return _KeepInView(
-      on: keepInView,
+      reason: keepInView,
       child: GestureDetector(
         key: Key('set-$number-row'),
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          margin: const EdgeInsets.only(bottom: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: isCurrent ? Tokens.control : null,
+            color: current ? Tokens.control : null,
             borderRadius: BorderRadius.circular(16),
           ),
           child: LayoutBuilder(
@@ -1309,37 +1393,38 @@ class _SetRow extends StatelessWidget {
                   child: Text(
                     '$number',
                     style: TextStyle(
-                      fontSize: 17,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: colour,
+                      color: valueColor,
                     ),
                   ),
                 ),
-                Expanded(
-                  child: Text(
-                    previous,
-                    style: TextStyle(fontSize: 14, color: Tokens.muted),
-                  ),
-                ),
-                const SizedBox(width: 8),
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: constraints.maxWidth * 0.5,
                   ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(kg, key: Key('set-$number-kg'), style: value),
-                        Text('×', style: value),
-                        Text(reps, key: Key('set-$number-reps'), style: value),
-                      ],
+                    child: Text(
+                      value,
+                      key: Key('set-$number-value'),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: valueColor,
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                _TickBox(state),
+                Expanded(
+                  child: Text(
+                    note,
+                    key: Key('set-$number-note'),
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 15, color: noteColor),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1349,42 +1434,12 @@ class _SetRow extends StatelessWidget {
   }
 }
 
-class _TickBox extends StatelessWidget {
-  const _TickBox(this.state);
-
-  final _RowState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final done = state == _RowState.done;
-    return Container(
-      width: 26,
-      height: 26,
-      decoration: BoxDecoration(
-        color: done ? Tokens.accent : null,
-        borderRadius: BorderRadius.circular(9),
-        border: done
-            ? null
-            : Border.all(
-                color: state == _RowState.current
-                    ? Tokens.accent
-                    : Tokens.muted,
-                width: 2,
-              ),
-      ),
-      child: done
-          ? Icon(Icons.check, size: 18, color: Tokens.bg)
-          : null,
-    );
-  }
-}
-
-/// Scrolls its list just far enough to show [child], when [on] becomes true.
-/// Only that list moves, not the pages around it.
+/// Scrolls its list just far enough to show [child], when [reason] is set or
+/// changes. Only that list moves, not the pages around it.
 class _KeepInView extends StatefulWidget {
-  const _KeepInView({required this.on, required this.child});
+  const _KeepInView({required this.reason, required this.child});
 
-  final bool on;
+  final String? reason;
   final Widget child;
 
   @override
@@ -1395,13 +1450,13 @@ class _KeepInViewState extends State<_KeepInView> {
   @override
   void initState() {
     super.initState();
-    if (widget.on) _show();
+    if (widget.reason != null) _show();
   }
 
   @override
   void didUpdateWidget(_KeepInView old) {
     super.didUpdateWidget(old);
-    if (widget.on && !old.on) _show();
+    if (widget.reason != null && widget.reason != old.reason) _show();
   }
 
   void _show() {
@@ -1418,11 +1473,14 @@ class _KeepInViewState extends State<_KeepInView> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// A large number between a round − and +.
 class _Stepper extends StatelessWidget {
   const _Stepper({
-    required this.label,
+    required this.unit,
     required this.valueKey,
     required this.value,
+    required this.buttonSize,
+    required this.numberSize,
     required this.upTip,
     required this.downTip,
     required this.onUp,
@@ -1430,9 +1488,11 @@ class _Stepper extends StatelessWidget {
     this.onType,
   });
 
-  final String label;
+  final String unit;
   final Key valueKey;
   final String value;
+  final double buttonSize;
+  final double numberSize;
   final String upTip;
   final String downTip;
   final VoidCallback onUp;
@@ -1441,26 +1501,44 @@ class _Stepper extends StatelessWidget {
   /// Set when the number can be tapped to type it. It is then underlined.
   final VoidCallback? onType;
 
+  Widget _button(IconData icon, String tip, VoidCallback onPressed) {
+    return PressShrink(
+      builder: (states) => IconButton(
+        tooltip: tip,
+        onPressed: () {
+          unawaited(HapticFeedback.lightImpact());
+          onPressed();
+        },
+        statesController: states,
+        icon: Icon(icon, size: buttonSize * 0.45),
+        style: Sheen.onButton(
+          IconButton.styleFrom(
+            backgroundColor: Tokens.bg,
+            foregroundColor: Tokens.accent,
+            fixedSize: Size.square(buttonSize),
+            padding: EdgeInsets.zero,
+            shape: const CircleBorder(),
+          ),
+          Tokens.bg,
+          buttonSize / 2,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Row(
       children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, color: Tokens.muted),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            SquareButton(Icons.remove, downTip, onDown),
-            Expanded(
-              child: GestureDetector(
-                onTap: onType,
-                behavior: HitTestBehavior.opaque,
-                child: SizedBox(
-                  height: 44,
+        _button(Icons.remove, downTip, onDown),
+        Expanded(
+          child: GestureDetector(
+            onTap: onType,
+            behavior: HitTestBehavior.opaque,
+            child: Column(
+              children: [
+                SizedBox(
+                  height: numberSize,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -1468,23 +1546,32 @@ class _Stepper extends StatelessWidget {
                       key: valueKey,
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 28,
+                        fontSize: numberSize,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
+                        letterSpacing: -2,
+                        height: 1,
                         decoration: onType == null
                             ? null
                             : TextDecoration.underline,
-                        decorationColor: Tokens.accent,
-                        decorationThickness: 2,
+                        decorationColor: Tokens.onHero.withValues(alpha: 0.35),
+                        decorationThickness: 1,
                       ),
                     ),
                   ),
                 ),
-              ),
+                Text(
+                  unit,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-            SquareButton(Icons.add, upTip, onUp),
-          ],
+          ),
         ),
+        _button(Icons.add, upTip, onUp),
       ],
     );
   }

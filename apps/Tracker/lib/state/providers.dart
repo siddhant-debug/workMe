@@ -300,7 +300,7 @@ final timersEnabledProvider = Provider<bool>((ref) => true);
 /// Anything faster is a double tap. Zero where the timers are off (tests).
 final tapGapProvider = Provider<Duration>(
   (ref) => ref.watch(timersEnabledProvider)
-      ? const Duration(milliseconds: 800)
+      ? const Duration(milliseconds: 400)
       : Duration.zero,
 );
 

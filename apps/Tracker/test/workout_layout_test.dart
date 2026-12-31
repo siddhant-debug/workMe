@@ -91,12 +91,19 @@ void main() {
         expect(find.byType(FilledButton), findsOneWidget);
         expectTapTarget(t, find.byKey(const Key('note-button')));
         expectTapTarget(t, find.byKey(const Key('exercise-menu')));
-        expectTapTarget(t, find.byKey(const Key('same-as-last')));
+        expectTapTarget(t, find.byKey(const Key('finish-button')));
+        // Last time had seven sets, so seven are asked for.
         for (var i = 1; i <= 7; i++) {
-          await t.tap(find.text('Log set $i'));
+          expect(find.text('Set $i of 7'), findsOneWidget);
+          await t.tap(find.textContaining(RegExp('^Log ')));
           await settle(t);
-          expectRowShown(t, i + 1);
+          // The next row. After the last set, that one, above the finished
+          // panel.
+          expectRowShown(t, i < 7 ? i + 1 : i);
         }
+        expect(find.text('All 7 sets logged'), findsOneWidget);
+        expectTapTarget(t, find.byKey(const Key('add-set')));
+        expect(t.takeException(), isNull);
         // Editing adds Delete and Cancel.
         await t.ensureVisible(find.byKey(const Key('set-7-row')));
         await t.pumpAndSettle();
@@ -119,7 +126,7 @@ void main() {
         '${size.width.toInt()}×${size.height.toInt()} at $text',
         (t) async {
           await pump(t, size, text);
-          await t.tap(find.text('Log set 1'));
+          await t.tap(find.textContaining(RegExp('^Log ')));
           await settle(t);
           // Put the row at the very bottom, where Delete and Cancel appear.
           final row = find.byKey(const Key('set-1-row'));

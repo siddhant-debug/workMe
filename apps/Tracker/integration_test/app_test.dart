@@ -88,16 +88,18 @@ void main() {
 
     // Start it and log sets.
     await tap(find.byTooltip('Start $plan'));
-    expect(find.text('Log set 1'), findsOneWidget);
+    // The number of sets depends on what was logged before, so only the
+    // current one is checked.
+    expect(find.textContaining('Set 1 of '), findsOneWidget);
     await tap(find.byTooltip('Weight up'));
     await tap(find.byTooltip('Reps down'));
-    await tap(find.text('Log set 1'));
-    expect(find.text('Log set 2'), findsOneWidget);
-    await tap(find.text('Log set 2'));
-    expect(find.text('Log set 3'), findsOneWidget);
+    await tap(find.textContaining(RegExp('^Log ')));
+    expect(find.textContaining('Set 2 of '), findsOneWidget);
+    await tap(find.textContaining(RegExp('^Log ')));
+    expect(find.textContaining('Set 3 of '), findsOneWidget);
 
-    // Last exercise: the button says Finish.
-    await tap(find.text('Finish'));
+    // Finish is in the header.
+    await tap(find.byKey(const Key('finish-button')));
     await finish(t);
 
     // Progress: every range in the drop-down.
@@ -182,32 +184,23 @@ void main() {
     // Workout: log, edit, delete, log again.
     await tap(find.byTooltip('Start $renamed'));
     expect(find.text('Exercise 1 of 2'), findsOneWidget);
-    await tap(find.text('Log set 1'));
+    final logButton = find.textContaining(RegExp('^Log '));
+    await tap(logButton);
     await tap(find.byKey(const Key('set-1-row')));
-    expect(find.text('Update set 1'), findsOneWidget);
+    expect(find.text('Editing set 1'), findsOneWidget);
     await tap(find.byTooltip('Weight up'));
-    await tap(find.text('Update set 1'));
-    expect(find.text('Log set 2'), findsOneWidget);
+    await tap(find.textContaining(RegExp('^Update to ')));
+    expect(find.textContaining('Set 2 of '), findsOneWidget);
     await tap(find.byKey(const Key('set-1-row')));
     await tap(find.text('Delete set 1'));
-    expect(find.text('Log set 1'), findsOneWidget);
-    await tap(find.text('Log set 1'));
+    expect(find.textContaining('Set 1 of '), findsOneWidget);
+    await tap(logButton);
 
-    // Next exercise, log a bodyweight set, finish. Next and Finish are at the
-    // end of the exercise's scrolling list, below the set table.
-    Future<void> tapAtEnd(Finder f) async {
-      for (var i = 0; i < 3; i++) {
-        await t.drag(find.byType(ListView).first, const Offset(0, -400));
-        await t.pumpAndSettle();
-      }
-      await t.tap(f);
-      await t.pumpAndSettle(const Duration(milliseconds: 500));
-    }
-
-    await tapAtEnd(find.text('Next: Pull-ups'));
+    // Next exercise, log a bodyweight set, finish.
+    await tap(find.text('Next: Pull-ups'));
     expect(find.text('Exercise 2 of 2'), findsOneWidget);
-    await tap(find.text('Log set 1'));
-    await tapAtEnd(find.text('Finish'));
+    await tap(logButton);
+    await tap(find.byKey(const Key('finish-button')));
     await finish(t);
 
     // History: delete the session.
@@ -308,9 +301,9 @@ void main() {
     expect(find.text(own), findsNothing);
 
     // Log a set, go on, finish.
-    await tap(find.text('Log set 1'));
+    await tap(find.textContaining(RegExp('^Log ')));
     await tap(find.text('Next: Barbell bench press'));
-    await tap(find.text('Finish'));
+    await tap(find.byKey(const Key('finish-button')));
     await finish(t);
 
     // Clean up: the session, the plan, then our exercise.
@@ -402,11 +395,12 @@ void main() {
 
     // Log one set, then stop. Keep going first, then finish.
     await tap(find.byTooltip('Start $plan'));
-    await tap(find.text('Log set 1'));
+    final logButton = find.textContaining(RegExp('^Log '));
+    await tap(logButton);
     await tap(find.byTooltip('Back'));
     expect(find.text('Finish workout?'), findsOneWidget);
     await tap(find.byKey(const Key('keep-going')));
-    expect(find.text('Log set 2'), findsOneWidget);
+    expect(find.textContaining('Set 2 of '), findsOneWidget);
     await tap(find.byTooltip('Back'));
     await finish(t);
 
@@ -415,8 +409,8 @@ void main() {
     expect(find.text('Done today'), findsOneWidget);
     expect(find.text('1 set'), findsOneWidget);
     await tap(find.byKey(const Key('reopen-workout')));
-    expect(find.text('Log set 2'), findsOneWidget);
-    await tap(find.text('Log set 2'));
+    expect(find.textContaining('Set 2 of '), findsOneWidget);
+    await tap(logButton);
     await tap(find.byTooltip('Back'));
     await finish(t);
 

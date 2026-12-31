@@ -51,10 +51,10 @@ void main() {
       await tap(find.byTooltip('Start ${e.key}'));
       await tap(find.byTooltip('Weight up'));
       await tap(find.byTooltip('Weight up'));
-      await tap(find.text('Log set 1'));
+      await tap(find.textContaining(RegExp('^Log ')));
       await tap(find.byTooltip('Reps down'));
-      await tap(find.text('Log set 2'));
-      await tap(find.text('Finish'));
+      await tap(find.textContaining(RegExp('^Log ')));
+      await tap(find.byKey(const Key('finish-button')));
       await tap(find.byKey(const Key('finish-confirm')));
       await tap(find.byKey(const Key('finished-done')));
     }

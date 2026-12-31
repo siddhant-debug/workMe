@@ -94,7 +94,7 @@ void main() {
     );
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await t.pumpAndSettle();
-    final btn = find.text('Log set 1');
+    final btn = find.textContaining(RegExp('^Log '));
     await t.tap(btn);
     await t.tap(btn, warnIfMissed: false);
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

@@ -16,6 +16,11 @@ class _PressShrinkState extends State<PressShrink> {
   final _states = WidgetStatesController();
   bool _pressed = false;
 
+  /// What is drawn. It stays small until the shrink has been seen, because a
+  /// quick tap is over before the first frame of it.
+  bool _small = false;
+  bool _shrinking = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,16 +44,34 @@ class _PressShrinkState extends State<PressShrink> {
       });
       return;
     }
-    setState(() => _pressed = !_pressed);
+    setState(() {
+      _pressed = !_pressed;
+      if (_pressed && !_small) {
+        _small = true;
+        _shrinking = true;
+      } else if (!_shrinking) {
+        _small = _pressed;
+      }
+    });
+  }
+
+  void _onShrunk() {
+    if (!_shrinking) return;
+    setState(() {
+      _shrinking = false;
+      _small = _pressed;
+    });
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedScale(
-    scale: _pressed ? 0.96 : 1,
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 120),
-    curve: Curves.easeOut,
-    child: widget.builder(_states),
-  );
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedScale(
+      scale: (still ? _pressed : _small) ? 0.96 : 1,
+      duration: still ? Duration.zero : const Duration(milliseconds: 100),
+      curve: Curves.easeOut,
+      onEnd: _onShrunk,
+      child: widget.builder(_states),
+    );
+  }
 }

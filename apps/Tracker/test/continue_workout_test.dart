@@ -102,18 +102,21 @@ void main() {
     ) async {
       await db.logSet(workout, ex[1].id, 30, 8, morning); // 1 of 3 done
       await pump(t, WorkoutScreen(planId: plan, resumeWorkoutId: workout));
-      expect(find.text('Log set 2'), findsOneWidget);
+      expect(find.text('Set 2 of 3'), findsOneWidget);
       // First exercise: swipe back to it, it is complete.
       await t.drag(find.byType(PageView), const Offset(1000, 0));
       await settle(t);
-      expect(find.text('Log set 4'), findsOneWidget);
+      expect(find.text('All 3 sets logged'), findsOneWidget);
+      await t.tap(find.byKey(const Key('add-set')));
+      await settle(t);
+      expect(find.text('Set 4 of 4'), findsOneWidget);
     });
 
     testWidgets('new sets go into the same session', (t) async {
       await pump(t, WorkoutScreen(planId: plan, resumeWorkoutId: workout));
-      await t.tap(find.text('Log set 1'));
+      await t.tap(find.textContaining(RegExp('^Log ')));
       await settle(t);
-      await t.tap(find.text('Finish'));
+      await t.tap(find.byKey(const Key('finish-button')));
       await settle(t);
       await t.tap(find.byKey(const Key('finish-confirm')));
       await settle(t);

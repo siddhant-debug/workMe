@@ -228,9 +228,9 @@ void main() {
   });
 
   /// Every text and icon on a hero card, against what is right behind it.
-  void expectReadableCards(WidgetTester t) {
+  void expectReadableCards(WidgetTester t, {Finder? card}) {
     final found = find.descendant(
-      of: find.byType(OnHero),
+      of: card ?? find.byType(OnHero),
       matching: find.byType(RichText),
     );
     expect(found, findsWidgets);
@@ -360,7 +360,32 @@ void main() {
       testWidgets('workout screen', (t) async {
         await t.runAsync(() => log(DateTime(2026, 12, 8, 9), 50, [8, 8]));
         await pumpScreen(t, WorkoutScreen(planId: push));
-        expectReadableCards(t);
+        // The hero panel at the bottom, then everything on the screen.
+        final panel = find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration! as BoxDecoration).color == Tokens.hero,
+        );
+        void check() {
+          expectReadableCards(t, card: panel);
+          expectReadableCards(t, card: find.byType(WorkoutScreen));
+        }
+
+        check(); // logging
+        await t.tap(find.textContaining(RegExp('^Log ')));
+        await settle(t);
+        await t.tap(find.byKey(const Key('set-1-row')));
+        await settle(t);
+        check(); // editing, with Delete and Cancel
+        await t.tap(find.text('Cancel'));
+        await settle(t);
+        for (var i = 0; i < 2; i++) {
+          await t.tap(find.textContaining(RegExp('^Log ')));
+          await settle(t);
+        }
+        expect(find.byKey(const Key('panel-total')), findsOneWidget);
+        check(); // all sets logged
       });
 
       testWidgets('Progress and one exercise', (t) async {

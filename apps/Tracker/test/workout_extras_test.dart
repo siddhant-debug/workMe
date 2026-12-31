@@ -83,71 +83,14 @@ void main() {
     testWidgets('off: logging a set shows no rest time', (t) async {
       await db.putSetting('restTimer', 'off');
       await pumpScreen(t);
-      await t.tap(find.text('Log set 1'));
+      await t.tap(find.textContaining(RegExp('^Log ')));
       await settle(t);
       expect(find.textContaining('Rest '), findsNothing);
     });
   });
 
-  group('Use last', () {
+  group('last time', () {
     setUpAll(loadAppFont);
-
-    /// What the button says.
-    String label(WidgetTester t) => t
-        .widget<Text>(
-          find.descendant(
-            of: find.byKey(const Key('same-as-last')),
-            matching: find.byType(Text),
-          ),
-        )
-        .data!;
-
-    Future<void> logSet(WidgetTester t, int number) async {
-      await t.tap(find.text('Log set $number'));
-      await settle(t);
-    }
-
-    testWidgets('is not offered without history', (t) async {
-      await pumpScreen(t);
-      expect(find.byKey(const Key('same-as-last')), findsNothing);
-    });
-
-    testWidgets('names the set that a tap fills in', (t) async {
-      await previousSession(bench, [(60, 10), (60, 9), (57.5, 8)]);
-      await pumpScreen(t);
-      expect(label(t), 'Use last: 60×10');
-      expect(find.text('Same as last time'), findsNothing);
-
-      // The steppers do not change what is offered.
-      await t.tap(find.byTooltip('Weight up'));
-      await t.pump();
-      expect(label(t), 'Use last: 60×10');
-
-      await logSet(t, 1);
-      expect(label(t), 'Use last: 60×9');
-      await logSet(t, 2);
-      expect(label(t), 'Use last: 57.5×8');
-      // Past last time's final set.
-      await logSet(t, 3);
-      expect(label(t), 'Use last: 57.5×8');
-      await t.tap(find.byTooltip('Weight up'));
-      await t.tap(find.byKey(const Key('same-as-last')));
-      await t.pump();
-      expect(textOf(t, 'weight-value'), '57.5');
-      expect(textOf(t, 'reps-value'), '8');
-    });
-
-    testWidgets('goes back a set when a logged set is deleted', (t) async {
-      await previousSession(bench, [(60, 10), (55, 9)]);
-      await pumpScreen(t);
-      await logSet(t, 1);
-      expect(label(t), 'Use last: 55×9');
-      await t.tap(find.byKey(const Key('set-1-row')));
-      await t.pump();
-      await t.tap(find.text('Delete set 1'));
-      await settle(t);
-      expect(label(t), 'Use last: 60×10');
-    });
 
     testWidgets('a bodyweight exercise reads BW, or the added weight', (
       t,
@@ -156,9 +99,8 @@ void main() {
       planId = await db.createPlan('Pull', [pullUps.id]);
       await previousSession(pullUps, [(0, 8), (10, 6)]);
       await pumpScreen(t);
-      expect(label(t), 'Use last: BW×8');
-      await logSet(t, 1);
-      expect(label(t), 'Use last: +10×6');
+      expect(textOf(t, 'set-1-note'), 'Last BW×8');
+      expect(textOf(t, 'set-2-note'), 'Last +10×6');
     });
 
     for (final size in phones) {
@@ -188,70 +130,17 @@ void main() {
             ),
           );
           await settle(t);
-          final button = find.byKey(const Key('same-as-last'));
-          expect(label(t), 'Use last: 102.5×12');
+          final note = find.byKey(const Key('set-1-note'));
+          expect(textOf(t, 'set-1-note'), 'Last 102.5×12');
+          expectInside(t, note, size);
+          final button = find.byType(FilledButton);
+          expect(find.textContaining(RegExp('^Log ')), findsOneWidget);
           expectInside(t, button, size);
           expect(t.getSize(button).height, greaterThanOrEqualTo(44));
           expect(t.takeException(), isNull);
         });
       }
     }
-
-    testWidgets('puts last time\'s numbers for the set being done', (t) async {
-      await previousSession(bench, [(60, 10), (60, 9), (57.5, 8)]);
-      await pumpScreen(t);
-
-      // Move the steppers away from whatever the target put there.
-      await t.tap(find.byTooltip('Weight up'));
-      await t.tap(find.byTooltip('Reps up'));
-      await t.tap(find.byTooltip('Reps up'));
-      await t.pump();
-
-      await t.tap(find.byKey(const Key('same-as-last')));
-      await t.pump();
-      expect(textOf(t, 'weight-value'), '60');
-      expect(textOf(t, 'reps-value'), '10');
-
-      // After set 1 is logged it follows the next set of last time.
-      await t.tap(find.text('Log set 1'));
-      await settle(t);
-      await t.tap(find.byKey(const Key('same-as-last')));
-      await t.pump();
-      expect(textOf(t, 'weight-value'), '60');
-      expect(textOf(t, 'reps-value'), '9');
-
-      await t.tap(find.text('Log set 2'));
-      await settle(t);
-      await t.tap(find.byKey(const Key('same-as-last')));
-      await t.pump();
-      expect(textOf(t, 'weight-value'), '57.5');
-      expect(textOf(t, 'reps-value'), '8');
-    });
-
-    testWidgets('past the last set it repeats the last one', (t) async {
-      await previousSession(bench, [(40, 12)]);
-      await pumpScreen(t);
-      for (var i = 1; i <= 2; i++) {
-        await t.tap(find.text('Log set $i'));
-        await settle(t);
-      }
-      await t.tap(find.byTooltip('Weight up'));
-      await t.pump();
-      await t.tap(find.byKey(const Key('same-as-last')));
-      await t.pump();
-      expect(textOf(t, 'weight-value'), '40');
-      expect(textOf(t, 'reps-value'), '12');
-    });
-
-    testWidgets('is hidden while a logged set is being edited', (t) async {
-      await previousSession(bench, [(60, 10)]);
-      await pumpScreen(t);
-      await t.tap(find.text('Log set 1'));
-      await settle(t);
-      await t.tap(find.byKey(const Key('set-1-row')));
-      await t.pump();
-      expect(find.byKey(const Key('same-as-last')), findsNothing);
-    });
   });
 
   group('Swap exercise', () {
@@ -328,13 +217,13 @@ void main() {
       await openSwap(t);
       await t.tap(find.byKey(Key('swap-${dumbbell.id}')));
       await settle(t);
-      expect(find.text('Last time'), findsOneWidget);
-      expect(find.byKey(const Key('same-as-last')), findsOneWidget);
+      expect(textOf(t, 'set-1-note'), 'Last 30×12');
+      expect(find.byKey(const Key('target-line')), findsOneWidget);
     });
 
     testWidgets('is not possible after the first set', (t) async {
       await pumpScreen(t);
-      await t.tap(find.text('Log set 1'));
+      await t.tap(find.textContaining(RegExp('^Log ')));
       await settle(t);
       await t.tap(find.byKey(const Key('exercise-menu')));
       await t.pumpAndSettle();
@@ -350,7 +239,7 @@ void main() {
       await openSwap(t);
       await t.tap(find.byKey(Key('swap-${dumbbell.id}')));
       await settle(t);
-      await t.tap(find.text('Log set 1'));
+      await t.tap(find.textContaining(RegExp('^Log ')));
       await settle(t);
 
       final workouts = await t.runAsync(() => db.history());

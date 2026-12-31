@@ -120,7 +120,7 @@ void main() {
           expect(list.height, greaterThan(200));
 
           // Editing a set adds a row of buttons at the bottom.
-          await t.tap(find.text('Log set 1'));
+          await t.tap(find.textContaining(RegExp('^Log ')));
           await settle(t);
           await t.scrollUntilVisible(
             find.byKey(const Key('set-1-row')),
@@ -133,7 +133,7 @@ void main() {
           await t.pumpAndSettle();
           await t.tap(find.byKey(const Key('set-1-row')));
           await settle(t);
-          expect(find.text('Update set 1'), findsOneWidget);
+          expect(find.textContaining(RegExp('^Update to ')), findsOneWidget);
           expect(
             t.getRect(find.text('Cancel')).bottom,
             lessThanOrEqualTo(size.height),
@@ -147,9 +147,9 @@ void main() {
       await log(DateTime(2026, 12, 10, 9), bench, varied);
       await pump(t, WorkoutScreen(planId: plan));
       expect(
-        t.getRect(find.text('Last time')).top,
+        t.getRect(find.text('Last 60×10')).top,
         greaterThanOrEqualTo(
-          t.getRect(find.byKey(const Key('target-value'))).bottom,
+          t.getRect(find.byKey(const Key('target-line'))).bottom,
         ),
       );
     });
@@ -172,8 +172,9 @@ void main() {
       await pump(t, WorkoutScreen(planId: plan));
       await t.tap(find.byTooltip('Reps up'));
       await settle(t);
-      expect(felt, isEmpty);
-      await t.tap(find.text('Log set 1'));
+      expect(felt, ['HapticFeedbackType.lightImpact']);
+      felt.clear();
+      await t.tap(find.textContaining(RegExp('^Log ')));
       await settle(t);
       expect(felt, ['HapticFeedbackType.lightImpact']);
     });

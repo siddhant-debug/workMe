@@ -92,14 +92,14 @@ void main() {
   }
 
   Future<void> finish(WidgetTester t) async {
-    await t.tap(find.text('Finish'));
+    await t.tap(find.byKey(const Key('finish-button')));
     await settle(t);
     await t.tap(find.byKey(const Key('finish-confirm')));
     await settle(t);
   }
 
   Future<void> logAndFinish(WidgetTester t) async {
-    await t.tap(find.text('Log set 1'));
+    await t.tap(find.textContaining(RegExp('^Log ')));
     await settle(t);
     await finish(t);
   }

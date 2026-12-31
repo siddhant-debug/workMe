@@ -183,19 +183,20 @@ void main() {
   group('failed saves', () {
     testWidgets('Log set says so and leaves no empty session', (t) async {
       await pump(t, WorkoutScreen(planId: planId));
+      final logButton = find.textContaining(RegExp('^Log '));
       db.full = true;
-      await t.tap(find.text('Log set 1'));
+      await t.tap(logButton);
       await settle(t);
       expect(find.text(notSaved), findsOneWidget);
-      expect(find.text('Log set 1'), findsOneWidget);
+      expect(find.text('Set 1 of 3'), findsOneWidget);
       expect(await db.workoutStartDates(), isEmpty);
 
       db.full = false;
       await t.tap(find.byTooltip('Close'));
       await settle(t);
-      await t.tap(find.text('Log set 1'));
+      await t.tap(logButton);
       await settle(t);
-      expect(find.text('Log set 2'), findsOneWidget);
+      expect(find.text('Set 2 of 3'), findsOneWidget);
       expect(await db.workoutStartDates(), hasLength(1));
     });
 
