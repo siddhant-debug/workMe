@@ -277,8 +277,7 @@ void main() {
     expect(find.byKey(const Key('continue-workout')), findsNothing);
   });
 
-  testWidgets('the list and the exercise screen show the same 1RM, and the '
-      'sets chart has whole numbers', (t) async {
+  testWidgets('the list and the exercise screen show the same 1RM', (t) async {
     await t.runAsync(() async {
       final w = await db.startWorkout(plan, DateTime(2026, 12, 15));
       await db.logSet(w, all[0].id, 60, 10, now); // 1RM 80
@@ -288,15 +287,7 @@ void main() {
     expect(find.textContaining('1RM 80 kg'), findsOneWidget);
     await t.tap(find.byKey(Key('progress-row-${all[0].id}')));
     await settle(t);
-    expect(find.text('80 kg'), findsOneWidget);
-
-    await t.tap(find.byKey(const Key('metric-sets')));
-    await settle(t);
-    expect(find.text('2.0'), findsNothing);
-    expect(find.text('2'), findsOneWidget);
-    await t.tap(find.byKey(const Key('metric-sessions')));
-    await settle(t);
-    expect(find.text('0.5'), findsNothing);
+    expect(find.text('1RM about 80 kg'), findsOneWidget);
   });
 
   group('restore', () {

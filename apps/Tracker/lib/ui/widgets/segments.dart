@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/tokens.dart';
+import 'sheen.dart';
 
 /// A row of equal-width choices, one of them selected.
 class Segments<T> extends StatelessWidget {
@@ -11,7 +12,11 @@ class Segments<T> extends StatelessWidget {
     required this.label,
     required this.onSelect,
     this.keyOf,
+    this.glossy = false,
   });
+
+  /// The glassy look on each pill.
+  final bool glossy;
 
   final List<T> values;
   final T selected;
@@ -30,31 +35,41 @@ class Segments<T> extends StatelessWidget {
               key: keyOf?.call(v),
               onTap: () => onSelect(v),
               behavior: HitTestBehavior.opaque,
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: v == selected ? Tokens.text : Tokens.control,
-                  borderRadius: BorderRadius.circular(Tokens.pill),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label(v),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: v == selected ? Tokens.bg : Tokens.muted,
-                    ),
-                  ),
-                ),
-              ),
+              child: _pill(v),
             ),
           ),
         ],
       ],
     );
+  }
+
+  Widget _pill(T v) {
+    final fill = v == selected ? Tokens.text : Tokens.control;
+    final pill = Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      alignment: Alignment.center,
+      decoration: glossy
+          ? null
+          : BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(Tokens.pill),
+            ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          label(v),
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: v == selected ? Tokens.bg : Tokens.muted,
+          ),
+        ),
+      ),
+    );
+    return glossy
+        ? Sheen(color: fill, radius: Tokens.pill, child: pill)
+        : pill;
   }
 }

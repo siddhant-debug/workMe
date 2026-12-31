@@ -1,4 +1,4 @@
-// The redesigned exercise screen: hero, weekly card and its layout.
+// The exercise screen: next target card, volume chart, past sessions.
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +9,8 @@ import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/progress_view.dart';
+import 'package:tracker/ui/widgets/segments.dart';
+import 'package:tracker/ui/widgets/sheen.dart';
 
 import 'support/app_font.dart';
 import 'support/widget_harness.dart';
@@ -102,76 +104,144 @@ void main() {
   String text(WidgetTester t, String key) =>
       t.widget<Text>(find.byKey(Key(key))).data!;
 
-  testWidgets('the hero names the day of the best set and the change', (
+  Finder inChart(String s) => find.descendant(
+    of: find.byKey(const Key('progress-chart')),
+    matching: find.text(s),
+  );
+
+  testWidgets('the card shows the next target and the best set of all time', (
     t,
   ) async {
     await t.runAsync(() async {
-      await log(DateTime(2026, 12, 4, 9), bench.id, 30, [10]);
-      await log(DateTime(2026, 12, 11, 9), bench.id, 35, [10]);
+      await log(DateTime(2026, 6, 4, 9), bench.id, 60, [8]);
+      await log(DateTime(2026, 12, 11, 9), bench.id, 35, [10, 9, 8]);
     });
     await open(t, bench.id);
-    expect(find.text('Best set, 11 Dec'), findsOneWidget);
-    expect(find.text('+5 kg'), findsOneWidget);
-    expect(text(t, 'best-set'), '35 kg × 10');
-    expect(find.text('step 2.5 kg'), findsOneWidget);
+    expect(find.text('Next target'), findsOneWidget);
+    expect(find.text('Best 60×8'), findsOneWidget);
+    expect(text(t, 'next-target'), '35 kg × 10');
+    expect(
+      find.text('Keep 35 kg and aim for 10 reps on every set.'),
+      findsOneWidget,
+    );
+    expect(find.text('Step 2.5 kg'), findsOneWidget);
+    expect(find.text('Chest · Barbell'), findsOneWidget);
+    // 1RM of 60×8 is 76.
+    expect(find.text('1RM about 76 kg'), findsOneWidget);
   });
 
-  testWidgets('one session: no change in the hero', (t) async {
+  testWidgets('volume per session, with the change since the first one', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 4, 9), bench.id, 50, [10, 10]);
+      await log(DateTime(2026, 12, 11, 9), bench.id, 50, [10, 10, 4]);
+    });
+    await open(t, bench.id);
+    expect(find.text('Total volume'), findsOneWidget);
+    expect(inChart('1,000 kg'), findsOneWidget);
+    expect(inChart('1,200 kg'), findsOneWidget);
+    expect(inChart('4 Dec'), findsOneWidget);
+    expect(inChart('11 Dec'), findsOneWidget);
+    expect(text(t, 'volume-change'), '+20% since 4 Dec');
+  });
+
+  testWidgets('less volume reads as a drop', (t) async {
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 4, 9), bench.id, 50, [10]);
+      await log(DateTime(2026, 12, 11, 9), bench.id, 50, [8]);
+    });
+    await open(t, bench.id);
+    expect(text(t, 'volume-change'), '−20% since 4 Dec');
+    expect(
+      t.widget<Text>(find.byKey(const Key('volume-change'))).style!.color,
+      Tokens.down,
+    );
+  });
+
+  testWidgets('an amount the line would cross moves under its point', (t) async {
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 1, 9), bench.id, 50, [2]);
+      await log(DateTime(2026, 12, 2, 9), bench.id, 50, [10]);
+      await log(DateTime(2026, 12, 11, 9), bench.id, 50, [10, 1]);
+    });
+    await open(t, bench.id, size: const Size(390, 2000));
+    final top = t.getRect(find.byKey(const Key('progress-chart'))).top;
+    // The line leaves the first point steeply upwards.
+    expect(t.getRect(inChart('100 kg')).top - top, greaterThan(100));
+    // Nothing crosses above the highest point.
+    expect(t.getRect(inChart('550 kg')).top - top, lessThan(10));
+  });
+
+  testWidgets('the same volume, and none at all', (t) async {
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 4, 9), bench.id, 50, [10]);
+      await log(DateTime(2026, 12, 11, 9), bench.id, 50, [10]);
+    });
+    await open(t, bench.id);
+    expect(text(t, 'volume-change'), 'Same as 4 Dec');
+  });
+
+  testWidgets('no percentage from a session of 0 kg', (t) async {
+    await t.runAsync(() async {
+      await log(DateTime(2026, 12, 4, 9), bench.id, 0, [10]);
+      await log(DateTime(2026, 12, 11, 9), bench.id, 50, [10]);
+    });
+    await open(t, bench.id);
+    expect(inChart('0 kg'), findsOneWidget);
+    expect(find.byKey(const Key('volume-change')), findsNothing);
+  });
+
+  testWidgets('one session: one point and no percentage', (t) async {
     await t.runAsync(() => log(DateTime(2026, 12, 11, 9), bench.id, 50, [8]));
     await open(t, bench.id);
-    expect(find.text('Best set, 11 Dec'), findsOneWidget);
-    expect(find.text('same'), findsNothing);
-    expect(find.byKey(const Key('one-session-hint')), findsOneWidget);
+    expect(inChart('400 kg'), findsOneWidget);
+    expect(find.byKey(const Key('volume-change')), findsNothing);
   });
 
-  testWidgets('nothing in the range: no hero, past sessions stay', (t) async {
+  testWidgets('nothing in the range: the card and past sessions stay', (
+    t,
+  ) async {
     await t.runAsync(() => log(DateTime(2026, 12, 2, 9), bench.id, 50, [8]));
     await open(t, bench.id);
     await scrollAndTap(t, find.text('1W'));
     expect(find.text('No sessions in this range.'), findsOneWidget);
-    expect(find.byKey(const Key('best-set')), findsNothing);
-    expect(find.byKey(const Key('weekly-card')), findsNothing);
+    expect(find.byKey(const Key('progress-chart')), findsNothing);
+    expect(find.byKey(const Key('next-target')), findsOneWidget);
     expect(find.text('Past sessions'), findsOneWidget);
     expect(find.text('50×8'), findsOneWidget);
+    expect(find.text('400 kg'), findsOneWidget);
   });
 
-  testWidgets('bodyweight reads BW and +10, with no 1RM', (t) async {
+  testWidgets('bodyweight counts reps and has no 1RM', (t) async {
     await t.runAsync(() async {
-      await log(DateTime(2026, 12, 4, 9), pullUps.id, 0, [8]);
+      await log(DateTime(2026, 12, 4, 9), pullUps.id, 0, [8, 7]);
       await log(DateTime(2026, 12, 11, 9), pullUps.id, 10, [6]);
     });
     await open(t, pullUps.id);
-    expect(text(t, 'best-set'), '+10 kg × 6');
+    expect(find.text('Total reps'), findsOneWidget);
+    expect(find.text('Total volume'), findsNothing);
+    expect(inChart('15 reps'), findsOneWidget);
+    expect(inChart('6 reps'), findsOneWidget);
+    expect(find.textContaining('1RM'), findsNothing);
+    expect(find.text('Best +10×6'), findsOneWidget);
     expect(find.text('BW×8'), findsOneWidget);
-    expect(find.text('+10×6'), findsOneWidget);
-    expect(find.text('—'), findsOneWidget);
   });
 
-  testWidgets('1W: the total, a day, the total again', (t) async {
-    await t.runAsync(() async {
-      await log(DateTime(2026, 12, 14, 9), bench.id, 50, [10]);
-      await log(DateTime(2026, 12, 15, 9), bench.id, 50, [8]);
-    });
+  testWidgets('the card and the range pills are glassy', (t) async {
+    await t.runAsync(() => log(DateTime(2026, 12, 11, 9), bench.id, 50, [8]));
     await open(t, bench.id);
-    await scrollAndTap(t, find.text('1W'));
-    expect(text(t, 'weekly-readout'), '900 kg');
-    expect(text(t, 'weekly-when'), 'This week, 2 sessions');
-    await scrollAndTap(t, find.byKey(const Key('weekly-bar-0')));
-    expect(text(t, 'weekly-readout'), '500 kg');
-    expect(text(t, 'weekly-when'), 'Mon 14 Dec');
-    await scrollAndTap(t, find.byKey(const Key('weekly-bar-1')));
-    expect(text(t, 'weekly-readout'), '400 kg');
-    await scrollAndTap(t, find.byKey(const Key('weekly-bar-1')));
-    expect(text(t, 'weekly-readout'), '900 kg');
-    expect(text(t, 'weekly-when'), 'This week, 2 sessions');
-  });
-
-  testWidgets('other ranges keep the chosen week on a second tap', (t) async {
-    await t.runAsync(() => log(DateTime(2026, 12, 8, 9), bench.id, 50, [10]));
-    await open(t, bench.id);
-    await scrollAndTap(t, find.byKey(const Key('weekly-bar-11')));
-    await scrollAndTap(t, find.byKey(const Key('weekly-bar-11')));
-    expect(text(t, 'weekly-when'), 'Week of 7 Dec');
+    expect(
+      t.widget<Sheen>(find.byKey(const Key('next-card'))).color,
+      Tokens.hero,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(Segments<String>),
+        matching: find.byType(Sheen),
+      ),
+      findsNWidgets(5),
+    );
   });
 
   for (final size in phones) {
@@ -192,30 +262,21 @@ void main() {
         await open(t, id, size: size, text: scale);
         expect(t.takeException(), isNull);
         expectInside(t, find.byKey(const Key('detail-title')), size);
-        expectInside(t, find.byKey(const Key('best-set')), size);
+        expectInside(t, find.byKey(const Key('next-target')), size);
         expectTapTarget(t, find.byKey(const Key('detail-back')));
 
         final list = find.byType(Scrollable).first;
         for (final f in [
-          find.text('Next target'),
-          find.text('Estimated 1RM'),
-          find.byKey(const Key('metric-sessions')),
-          find.byKey(const Key('weekly-summary')),
+          find.text('Total volume'),
+          find.byKey(const Key('volume-change')),
+          find.text('1Y'),
+          find.text('Past sessions'),
           find.text('Tue 8 Dec'),
         ]) {
           await t.scrollUntilVisible(f, 100, scrollable: list);
           expect(t.takeException(), isNull);
           expectInside(t, f, size);
         }
-        await t.scrollUntilVisible(
-          find.byKey(const Key('metric-sets')),
-          -100,
-          scrollable: list,
-        );
-        expectTapTarget(t, find.byKey(const Key('metric-sets')));
-        await scrollAndTap(t, find.byKey(const Key('metric-sets')));
-        expect(text(t, 'weekly-readout'), '5 sets');
-        expect(t.takeException(), isNull);
       });
     }
   }

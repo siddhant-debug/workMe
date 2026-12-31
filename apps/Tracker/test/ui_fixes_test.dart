@@ -234,25 +234,11 @@ void main() {
   });
 
   group('exercise chart', () {
-    test('weight labels are even steps with room around the values', () {
-      expect(weightAxis(30, 40), (min: 25.0, max: 45.0, step: 5.0));
-      expect(weightAxis(60, 60), (min: 57.5, max: 62.5, step: 2.5));
-      expect(weightAxis(0, 0), (min: 0.0, max: 2.5, step: 2.5));
-      for (final (low, high) in [(2.5, 7.5), (20.0, 100.0), (61.3, 140.0)]) {
-        final a = weightAxis(low, high);
-        expect(a.min, lessThanOrEqualTo(low));
-        expect(a.max, greaterThan(high));
-        expect((a.max - a.min) / a.step, lessThanOrEqualTo(5));
-        expect(a.min % a.step, 0);
-      }
-    });
-
     testWidgets('starts at the first session and shows dates', (t) async {
       await log(DateTime(2026, 12, 8, 12), bench, [(60, 8)]);
       await log(DateTime(2026, 12, 14, 12), bench, [(62.5, 8)]);
       await openDetail(t, bench);
-      // Dates only under the two sessions: none between them, after them or
-      // under the next target.
+      // Dates only under the two sessions: none between or after them.
       final chart = find.byKey(const Key('progress-chart'));
       for (final d in ['8 Dec', '14 Dec']) {
         expect(
@@ -265,14 +251,12 @@ void main() {
         find.descendant(of: chart, matching: find.textContaining('Dec')),
         findsNWidgets(2),
       );
-      expect(find.byKey(const Key('one-session-hint')), findsNothing);
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('one session, today: a hint and one date', (t) async {
+    testWidgets('one session, today: one date', (t) async {
       await log(now, bench, [(60, 8)]);
       await openDetail(t, bench);
-      expect(find.byKey(const Key('one-session-hint')), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const Key('progress-chart')),
@@ -287,8 +271,8 @@ void main() {
   testWidgets('no 1RM for bodyweight exercises with added weight', (t) async {
     await log(DateTime(2026, 12, 14, 9), pullUps, [(10, 8)]);
     await openDetail(t, pullUps);
-    expect(find.text('+10 kg × 8'), findsOneWidget);
-    expect(find.text('—'), findsOneWidget);
+    expect(find.text('+10 kg × 10'), findsOneWidget);
+    expect(find.textContaining('1RM'), findsNothing);
   });
 
   testWidgets('filter and range buttons are at least 44 high', (t) async {
@@ -317,17 +301,6 @@ void main() {
     await log(DateTime(2026, 12, 14, 9), bench, [(60, 8)]);
     await openDetail(t, bench);
     expect(height(find.text('3M')), greaterThanOrEqualTo(44));
-    // The weekly card is further down the sheet.
-    await t.scrollUntilVisible(
-      find.byKey(const Key('metric-volume')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    for (final m in ['volume', 'sets', 'sessions']) {
-      final size = t.getSize(find.byKey(Key('metric-$m')));
-      expect(size.height, greaterThanOrEqualTo(44));
-      expect(size.width, lessThan(200)); // still a pill, not a full row
-    }
   });
 
   testWidgets('every screen has the same back button', (t) async {

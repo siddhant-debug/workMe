@@ -15,7 +15,10 @@ class SheetRow extends StatelessWidget {
     this.onTap,
     this.first = false,
     this.tapIcon = Icons.chevron_right,
+    this.valueSize = 26,
   });
+
+  final double valueSize;
 
   final String title;
   final String caption;
@@ -90,9 +93,9 @@ class SheetRow extends StatelessWidget {
                           value!,
                           maxLines: 1,
                           style: TextStyle(
-                            fontSize: 26,
+                            fontSize: valueSize,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: -0.91,
+                            letterSpacing: -0.035 * valueSize,
                             color: Tokens.accent,
                           ),
                         ),

@@ -389,7 +389,7 @@ void main() {
         () => session(DateTime(2026, 12, 11, 9), [12, 12], kg: 50),
       );
       await openDetail(t);
-      expect(find.text('52.5×6'), findsOneWidget);
+      expect(find.text('52.5 kg × 6'), findsOneWidget);
       expect(
         find.text('You hit 2 × 12 at 50 kg. Add 2.5 kg and restart at 6 reps.'),
         findsOneWidget,

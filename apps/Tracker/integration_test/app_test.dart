@@ -112,20 +112,11 @@ void main() {
     // A row opens the exercise's own screen.
     await tap(find.text('Barbell bench press'));
 
-    // Weekly card: metrics, ranges and a bar, at real phone size.
-    await t.scrollUntilVisible(
-      find.byKey(const Key('weekly-card')),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    for (final m in ['sets', 'sessions', 'volume']) {
-      await tap(find.byKey(Key('metric-$m')));
-    }
-    await tap(find.byKey(const Key('weekly-bar-0')));
+    // The chart's ranges, at real phone size.
     for (final r in ['1W', '1M', '1Y', '3M']) {
       await t.scrollUntilVisible(
         find.text(r),
-        -300,
+        300,
         scrollable: find.byType(Scrollable).first,
       );
       await tap(find.text(r));

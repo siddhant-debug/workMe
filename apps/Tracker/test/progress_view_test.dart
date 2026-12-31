@@ -261,31 +261,37 @@ void main() {
     expect(find.byKey(const Key('history-card')), findsOneWidget);
   });
 
-  testWidgets('tiles: best set, est. 1RM and volume of the range', (t) async {
+  testWidgets('the best set, est. 1RM and each session volume', (t) async {
     await t.runAsync(() async {
       await log(DateTime(2026, 12, 4, 9), bench, 50, [6, 6, 6]);
       await log(DateTime(2026, 12, 11, 9), bench, 52.5, [6]);
     });
     await pumpDetail(t, bench);
     expect(find.byKey(const Key('progress-chart')), findsOneWidget);
-    expect(find.text('52.5 kg × 6'), findsOneWidget); // best set
-    expect(find.text('63 kg'), findsOneWidget); // 52.5 x (1 + 6 / 30)
-    expect(find.text('1,215 kg'), findsOneWidget); // 900 + 315
+    expect(find.text('Best 52.5×6'), findsOneWidget);
+    expect(find.text('1RM about 63 kg'), findsOneWidget); // 52.5 x 1.2
+    // Once on the chart and once in its past session.
+    expect(find.text('900 kg'), findsNWidgets(2));
+    expect(find.text('315 kg'), findsNWidgets(2));
   });
 
-  testWidgets('range chips change what is counted', (t) async {
+  testWidgets('the range changes which sessions the chart shows', (t) async {
     await t.runAsync(() async {
       await log(DateTime(2026, 6, 10, 9), bench, 40, [10]);
       await log(DateTime(2026, 12, 11, 9), bench, 50, [6]);
     });
     await pumpDetail(t, bench);
-    expect(find.text('300 kg'), findsOneWidget); // 3M: only December
+    Finder june() => find.descendant(
+      of: find.byKey(const Key('progress-chart')),
+      matching: find.text('10 Jun'),
+    );
+    expect(june(), findsNothing); // 3M: only December
     await t.tap(find.text('1Y'));
     await settle(t);
-    expect(find.text('700 kg'), findsOneWidget);
+    expect(june(), findsOneWidget);
     await t.tap(find.text('1M'));
     await settle(t);
-    expect(find.text('300 kg'), findsOneWidget);
+    expect(june(), findsNothing);
   });
 
   testWidgets('no session in the range', (t) async {
@@ -302,7 +308,7 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), bench, 52.5, [8, 9, 8]);
     });
     await pumpDetail(t, bench);
-    expect(find.text('52.5×10'), findsOneWidget);
+    expect(find.text('52.5 kg × 10'), findsOneWidget);
     expect(
       find.text('Keep 52.5 kg and aim for 10 reps on every set.'),
       findsOneWidget,
@@ -314,7 +320,7 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), bench, 50, [10, 10, 10]);
     });
     await pumpDetail(t, bench);
-    expect(find.text('52.5×8'), findsOneWidget);
+    expect(find.text('52.5 kg × 8'), findsOneWidget);
     expect(
       find.text('You hit 3 × 10 at 50 kg. Add 2.5 kg and restart at 8 reps.'),
       findsOneWidget,
@@ -327,8 +333,8 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), bench, 50, [6]);
     });
     await pumpDetail(t, other);
-    expect(find.text('20 kg × 8'), findsOneWidget);
-    expect(find.text('50 kg × 6'), findsNothing);
+    expect(find.text('Best 20×8'), findsOneWidget);
+    expect(find.text('Best 50×6'), findsNothing);
   });
 
   testWidgets('cable exercises add 5 kg on the card', (t) async {
@@ -339,7 +345,7 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), cable, 35, [10, 10, 10]);
     });
     await pumpDetail(t, cable);
-    expect(find.text('40×8'), findsOneWidget);
+    expect(find.text('40 kg × 8'), findsOneWidget);
     expect(
       find.text('You hit 3 × 10 at 35 kg. Add 5 kg and restart at 8 reps.'),
       findsOneWidget,
@@ -351,134 +357,8 @@ void main() {
       await log(DateTime(2026, 12, 11, 9), bench, 102.5, [12]);
     });
     await pumpDetail(t, bench);
-    expect(find.text('102.5 kg × 12'), findsOneWidget);
+    expect(find.text('Best 102.5×12'), findsOneWidget);
     expect(t.takeException(), isNull);
-  });
-
-  group('weekly card', () {
-    String text(WidgetTester t, String key) =>
-        t.widget<Text>(find.byKey(Key(key))).data!;
-
-    // Week of 7 Dec: 1,500 kg in 3 sets. Week of 14 Dec: 900 kg in 2 sets.
-    Future<void> twoWeeks(WidgetTester t) async {
-      await t.runAsync(() async {
-        await log(DateTime(2026, 12, 8, 9), bench, 50, [10, 10, 10]);
-        await log(DateTime(2026, 12, 15, 9), bench, 50, [10, 8]);
-      });
-      await pumpDetail(t, bench);
-    }
-
-    Future<void> scrollToCard(WidgetTester t) async {
-      await t.ensureVisible(find.byKey(const Key('weekly-card')));
-      await t.pumpAndSettle();
-    }
-
-    testWidgets('starts on this week, volume', (t) async {
-      await twoWeeks(t);
-      await scrollToCard(t);
-      expect(find.text('Per week, Mon to Sun'), findsOneWidget);
-      expect(text(t, 'weekly-readout'), '900 kg');
-      expect(text(t, 'weekly-when'), 'Week of 14 Dec, so far');
-      expect(
-        text(t, 'weekly-summary'),
-        'This week so far 900 kg. Last week 1,500 kg in total. '
-        'Average of the weeks you trained: 1,500 kg.',
-      );
-      expect(find.textContaining('%'), findsNothing);
-    });
-
-    testWidgets('sets and sessions read the same way', (t) async {
-      await twoWeeks(t);
-      await scrollToCard(t);
-      await t.tap(find.byKey(const Key('metric-sets')));
-      await t.pump();
-      expect(
-        text(t, 'weekly-summary'),
-        'This week so far 2 sets. Last week 3 sets in total. '
-        'Average of the weeks you trained: 3 sets.',
-      );
-      await t.tap(find.byKey(const Key('metric-sessions')));
-      await t.pump();
-      expect(
-        text(t, 'weekly-summary'),
-        'This week so far 1 session. Last week 1 session in total. '
-        'Average of the weeks you trained: 1 session.',
-      );
-    });
-
-    testWidgets('3M shows 13 weeks, tapping a bar shows that week', (t) async {
-      await twoWeeks(t);
-      await scrollToCard(t);
-      expect(find.byKey(const Key('weekly-bar-12')), findsOneWidget);
-      expect(find.byKey(const Key('weekly-bar-13')), findsNothing);
-      await t.tap(find.byKey(const Key('weekly-bar-11')));
-      await t.pump();
-      expect(text(t, 'weekly-readout'), '1,500 kg');
-      expect(text(t, 'weekly-when'), 'Week of 7 Dec');
-    });
-
-    testWidgets('metric chips switch to sets and sessions', (t) async {
-      await twoWeeks(t);
-      await scrollToCard(t);
-      await t.tap(find.byKey(const Key('metric-sets')));
-      await t.pump();
-      expect(text(t, 'weekly-readout'), '2 sets');
-      await t.tap(find.byKey(const Key('metric-sessions')));
-      await t.pump();
-      expect(text(t, 'weekly-readout'), '1 session');
-    });
-
-    testWidgets('1W shows the days of this week', (t) async {
-      await twoWeeks(t);
-      await t.tap(find.text('1W'));
-      await settle(t);
-      await scrollToCard(t);
-      expect(find.text('This week, day by day'), findsOneWidget);
-      expect(find.byKey(const Key('weekly-bar-6')), findsOneWidget);
-      expect(find.byKey(const Key('weekly-bar-7')), findsNothing);
-      // No day chosen: the week. Tuesday has the session.
-      expect(text(t, 'weekly-readout'), '900 kg');
-      expect(text(t, 'weekly-when'), 'This week, 1 session');
-      // Today is Wednesday: nothing yet.
-      await t.tap(find.byKey(const Key('weekly-bar-2')));
-      await t.pump();
-      expect(text(t, 'weekly-readout'), '0 kg');
-      expect(text(t, 'weekly-when'), 'Wed 16 Dec (today)');
-      await t.tap(find.byKey(const Key('weekly-bar-1')));
-      await t.pump();
-      expect(text(t, 'weekly-readout'), '900 kg');
-      expect(
-        text(t, 'weekly-summary'),
-        'This week so far 900 kg over 1 session.',
-      );
-    });
-
-    testWidgets('a week off reads 0, with the average of the others', (t) async {
-      await t.runAsync(() async {
-        await log(DateTime(2026, 12, 1, 9), bench, 50, [10]);
-        await log(DateTime(2026, 12, 15, 9), bench, 50, [8]);
-      });
-      await pumpDetail(t, bench);
-      await scrollToCard(t);
-      expect(
-        text(t, 'weekly-summary'),
-        'This week so far 400 kg. Last week 0 kg in total. '
-        'Average of the weeks you trained: 500 kg.',
-      );
-    });
-
-    testWidgets('a range with only one week still draws', (t) async {
-      await t.runAsync(() async {
-        await log(DateTime(2026, 12, 15, 9), bench, 50, [10]);
-      });
-      await pumpDetail(t, bench);
-      await scrollToCard(t);
-      expect(text(t, 'weekly-readout'), '500 kg');
-      expect(
-        text(t, 'weekly-summary'),
-        'This week so far 500 kg. Last week 0 kg in total.',
-      );
-    });
   });
 
   testWidgets('a bodyweight exercise reads BW', (t) async {

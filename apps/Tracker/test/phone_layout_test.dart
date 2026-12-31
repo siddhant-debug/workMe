@@ -148,8 +148,8 @@ void main() {
         await t.pumpAndSettle();
         // Down to the last row: nothing overflows on the way.
         for (final f in [
-          find.text('Estimated 1RM'),
-          find.text('In this range'),
+          find.text('Total volume'),
+          find.text('1Y'),
           find.text('Past sessions'),
         ]) {
           await t.scrollUntilVisible(
