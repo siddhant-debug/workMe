@@ -1,4 +1,4 @@
-// The redesigned Progress list: hero, sections, baseline, and its layout.
+// The Progress list: the card of lifts up, the body parts, and its layout.
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,6 +91,14 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> range(WidgetTester t, String r) async {
+    await choose(t, find.byKey(const Key('range-menu')));
+    await choose(t, find.byKey(Key('range-$r')));
+  }
+
+  Finder lifts() =>
+      find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-'));
+
   String heroCount(WidgetTester t) =>
       t.widget<Text>(find.byKey(const Key('lifts-up'))).data!;
 
@@ -105,12 +113,12 @@ void main() {
     });
     await pump(t);
     for (final (range, caption, count) in [
-      ('3M', 'All lifts, past 3 months', '3 lifts up'),
-      ('1W', 'All lifts, this week', '1 lift up'),
-      ('1M', 'All lifts, past month', '2 lifts up'),
-      ('6M', 'All lifts, past 6 months', '4 lifts up'),
+      ('3M', 'Past 3 months', '3 lifts up'),
+      ('1W', 'This week', '1 lift up'),
+      ('1M', 'Past month', '2 lifts up'),
+      ('6M', 'Past 6 months', '4 lifts up'),
       // The first session ever, 301 days ago, is inside the year.
-      ('1Y', 'All lifts, since 18 Feb', '5 lifts up'),
+      ('1Y', 'Since 18 Feb', '5 lifts up'),
     ]) {
       if (range != '3M') {
         await choose(t, find.byKey(const Key('range-menu')));
@@ -119,15 +127,20 @@ void main() {
       expect(find.text(caption), findsOneWidget, reason: range);
       expect(heroCount(t), count, reason: range);
     }
-    // All five are in the card, in a list of their own.
-    Finder lifts() =>
-        find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-'));
-    expect(lifts(), findsNWidgets(5));
-    expect(find.byKey(const Key('lifts-scroll')), findsOneWidget);
+    // The card shows three of the five until asked for the rest.
+    expect(lifts(), findsNWidgets(3));
+    expect(find.text('See all 5'), findsOneWidget);
   });
 
-  testWidgets('many lifts up scroll inside the card', (t) async {
-    final ids = [for (final e in (await db.catalogue()).take(12)) e.id];
+  testWidgets('See all shows every lift, Show fewer three again', (t) async {
+    // Weighted only: bodyweight lifts come after the others.
+    final ids = [
+      for (final e
+          in (await db.catalogue())
+              .where((e) => e.equipment != 'Bodyweight')
+              .take(12))
+        e.id,
+    ];
     await t.runAsync(() async {
       for (final (i, id) in ids.indexed) {
         await ago(8, id, 40, 8);
@@ -135,25 +148,105 @@ void main() {
       }
     });
     await pump(t, size: const Size(390, 844));
-    final box = find.byKey(const Key('lifts-scroll'));
-    // Three rows and part of the next, however many there are.
-    expect(t.getSize(box).height, lessThan(260));
-    // The smallest gain is last in the list, out of sight.
-    final last = find.byKey(Key('hero-lift-${ids.first}'));
-    expect(t.getTopLeft(last).dy, greaterThan(t.getBottomLeft(box).dy));
-    final top = t.getTopLeft(box).dy;
-    await t.drag(box, const Offset(0, -2000));
+    expect(lifts(), findsNWidgets(3));
+    // The largest gain is first; the smallest waits.
+    expect(find.byKey(Key('hero-lift-${ids.last}')), findsOneWidget);
+    expect(find.byKey(Key('hero-lift-${ids.first}')), findsNothing);
+    final button = find.byKey(const Key('see-all'));
+    expectTapTarget(t, button);
+    expect(find.text('See all 12'), findsOneWidget);
+    await choose(t, button);
+    expect(lifts(), findsNWidgets(12));
+    await t.ensureVisible(button);
     await t.pumpAndSettle();
-    expect(
-      t.getBottomLeft(last).dy,
-      lessThanOrEqualTo(t.getBottomLeft(box).dy + 0.5),
-    );
-    // The page itself stayed where it was.
-    expect(t.getTopLeft(box).dy, top);
+    expect(find.text('Show fewer'), findsOneWidget);
+    await choose(t, button);
+    expect(lifts(), findsNWidgets(3));
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('three lifts up need no list of their own', (t) async {
+  testWidgets('another range or plan closes the list again', (t) async {
+    final ids = [for (final e in (await db.catalogue()).take(5)) e.id];
+    await t.runAsync(() async {
+      for (final id in ids) {
+        await ago(8, id, 40, 8);
+        await ago(1, id, 45, 8);
+      }
+      // A second plan with a session, so there are plan pills.
+      await ago(1, pull.id, 40, 8);
+    });
+    await pump(t);
+    await choose(t, find.byKey(const Key('see-all')));
+    expect(lifts(), findsNWidgets(5));
+    await range(t, '1M');
+    expect(lifts(), findsNWidgets(3));
+    await choose(t, find.byKey(const Key('see-all')));
+    expect(lifts(), findsNWidgets(5));
+    await choose(t, find.byKey(const Key('plan-tab-1')));
+    expect(lifts(), findsNWidgets(3));
+  });
+
+  /// How far down the page is scrolled.
+  double offset(WidgetTester t) => t
+      .state<ScrollableState>(
+        find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+      )
+      .position
+      .pixels;
+
+  for (final size in phones) {
+    for (final text in textScales) {
+      testWidgets('the open list fits, and closing it goes back to the top '
+          '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {
+        await t.runAsync(() async {
+          for (var i = 0; i < 8; i++) {
+            final id = await db.addCustomExercise(
+              name: '$longName $i',
+              category: ExerciseCategory.push,
+              equipment: 'Dumbbell',
+              muscles: (primary: [Muscle.upperChest], secondary: []),
+            );
+            await ago(8, id, 102.5, 12);
+            await ago(1, id, 112.5 + i, 12);
+          }
+          // A second plan with a session, so there are plan pills.
+          await ago(1, pull.id, 40, 8);
+        });
+        await pump(t, size: size, text: text);
+        final button = find.byKey(const Key('see-all'));
+        final list = find.byType(Scrollable).first;
+        Future<void> openAndGoDown() async {
+          await t.scrollUntilVisible(button, 100, scrollable: list);
+          await Scrollable.ensureVisible(t.element(button), alignment: 0.5);
+          await t.pumpAndSettle();
+          expectTapTarget(t, button);
+          await choose(t, button);
+          await t.scrollUntilVisible(button, 200, scrollable: list);
+          await Scrollable.ensureVisible(t.element(button), alignment: 0.5);
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+          expect(offset(t), greaterThan(0));
+        }
+
+        // Show fewer.
+        await openAndGoDown();
+        await choose(t, button);
+        expect(offset(t), 0);
+        // A swipe to another plan.
+        await openAndGoDown();
+        await t.fling(button, const Offset(-250, 0), 1500);
+        await t.pumpAndSettle();
+        expect(offset(t), 0);
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('three lifts up need no button', (t) async {
     final ids = [for (final e in (await db.catalogue()).take(3)) e.id];
     await t.runAsync(() async {
       for (final id in ids) {
@@ -162,11 +255,8 @@ void main() {
       }
     });
     await pump(t);
-    expect(find.byKey(const Key('lifts-scroll')), findsNothing);
-    expect(
-      find.byWidgetPredicate((w) => '${w.key}'.contains('hero-lift-')),
-      findsNWidgets(3),
-    );
+    expect(find.byKey(const Key('see-all')), findsNothing);
+    expect(lifts(), findsNWidgets(3));
   });
 
   testWidgets('the hero follows the group', (t) async {
@@ -181,18 +271,13 @@ void main() {
     expect(find.byKey(Key('hero-lift-${bench.id}')), findsOneWidget);
     expect(find.text('50×8 → 55×8'), findsOneWidget);
     await choose(t, find.byKey(const Key('plan-tab-2')));
-    expect(find.text('Pull, since 7 Dec'), findsOneWidget);
+    expect(find.text('Since 7 Dec'), findsOneWidget);
     expect(heroCount(t), 'No lifts up yet');
     expect(find.byKey(Key('hero-lift-${bench.id}')), findsNothing);
     await choose(t, find.byKey(const Key('plan-tab-1')));
-    expect(find.text('Push, since 8 Dec'), findsOneWidget);
+    expect(find.text('Since 8 Dec'), findsOneWidget);
     expect(heroCount(t), '1 lift up');
   });
-
-  Future<void> range(WidgetTester t, String r) async {
-    await choose(t, find.byKey(const Key('range-menu')));
-    await choose(t, find.byKey(Key('range-$r')));
-  }
 
   testWidgets('a history shorter than the range says since when', (t) async {
     await t.runAsync(() async {
@@ -200,13 +285,13 @@ void main() {
       await ago(1, bench.id, 55, 8);
     });
     await pump(t);
-    expect(find.text('All lifts, since 21 Nov'), findsOneWidget);
+    expect(find.text('Since 21 Nov'), findsOneWidget);
     for (final r in ['1M', '6M', '1Y']) {
       await range(t, r);
-      expect(find.text('All lifts, since 21 Nov'), findsOneWidget, reason: r);
+      expect(find.text('Since 21 Nov'), findsOneWidget, reason: r);
     }
     await range(t, '1W');
-    expect(find.text('All lifts, this week'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
   });
 
   testWidgets('"since" is the first session ever, not the first in range', (
@@ -218,11 +303,11 @@ void main() {
       await ago(1, bench.id, 55, 8);
     });
     await pump(t);
-    expect(find.text('All lifts, past 3 months'), findsOneWidget);
+    expect(find.text('Past 3 months'), findsOneWidget);
     await range(t, '1M');
-    expect(find.text('All lifts, past month'), findsOneWidget);
+    expect(find.text('Past month'), findsOneWidget);
     await range(t, '6M');
-    expect(find.text('All lifts, since 7 Sep'), findsOneWidget);
+    expect(find.text('Since 7 Sep'), findsOneWidget);
   });
 
   testWidgets('"since" looks only at the exercises of the tab', (t) async {
@@ -232,11 +317,11 @@ void main() {
       await ago(25, bench.id, 50, 8);
     });
     await pump(t);
-    expect(find.text('All lifts, past 3 months'), findsOneWidget);
+    expect(find.text('Past 3 months'), findsOneWidget);
     await choose(t, find.byKey(const Key('plan-tab-1')));
-    expect(find.text('Push, since 21 Nov'), findsOneWidget);
+    expect(find.text('Since 21 Nov'), findsOneWidget);
     await choose(t, find.byKey(const Key('plan-tab-2')));
-    expect(find.text('Pull, past 3 months'), findsOneWidget);
+    expect(find.text('Past 3 months'), findsOneWidget);
   });
 
   testWidgets('an exercise not trained in the range still counts', (t) async {
@@ -246,12 +331,12 @@ void main() {
       await ago(1, pull.id, 40, 8);
     });
     await pump(t);
-    expect(find.text('All lifts, past 3 months'), findsOneWidget);
+    expect(find.text('Past 3 months'), findsOneWidget);
   });
 
   for (final (days, caption) in [
-    (90, 'All lifts, past 3 months'),
-    (89, 'All lifts, since 18 Sep'),
+    (90, 'Past 3 months'),
+    (89, 'Since 18 Sep'),
   ]) {
     testWidgets('a first session $days days ago reads "$caption"', (t) async {
       await t.runAsync(() => ago(days, bench.id, 50, 8));
@@ -269,7 +354,7 @@ void main() {
     });
     await pump(t, size: const Size(375, 667));
     await choose(t, find.byKey(const Key('plan-tab-1')));
-    final caption = find.text('Push Day, past 3 months');
+    final caption = find.text('Past 3 months');
     // One line of 15 px text; two would be about twice as high.
     expect(t.getSize(caption).height, lessThan(30));
   });
@@ -288,7 +373,7 @@ void main() {
         await Scrollable.ensureVisible(t.element(tab), alignment: 0.5);
         await t.pumpAndSettle();
         await choose(t, tab);
-        final caption = find.text('$longName, since 21 Nov');
+        final caption = find.text('Since 21 Nov');
         await t.scrollUntilVisible(
           caption,
           100,
@@ -300,42 +385,47 @@ void main() {
     }
   }
 
-  testWidgets('one session: baseline only, in every tab', (t) async {
+  testWidgets('one session: listed in its body part, with no change', (t) async {
     await t.runAsync(() async {
       await ago(1, bench.id, 102.5, 12);
       await ago(200, pull.id, 40, 8);
     });
     await pump(t);
     expect(heroCount(t), 'No lifts up yet');
-    expect(find.text('Building a baseline'), findsOneWidget);
-    expect(find.text('1 session each'), findsOneWidget);
-    expect(find.text('102.5×12'), findsOneWidget);
-    expect(find.byKey(const Key('section-chest')), findsNothing);
+    expect(find.text('Building a baseline'), findsNothing);
+    expect(find.byKey(const Key('section-chest')), findsOneWidget);
+    final row = find.byKey(Key('progress-row-${bench.id}'));
+    Finder inRow(String s) =>
+        find.descendant(of: row, matching: find.textContaining(s));
+    expect(inRow('102.5×12'), findsOneWidget);
+    expect(inRow('1RM 143.5 kg'), findsOneWidget);
+    // Name, estimated 1RM and best set; no change line.
+    expect(
+      find.descendant(of: row, matching: find.byType(Text)),
+      findsNWidgets(3),
+    );
     await choose(t, find.byKey(const Key('plan-tab-1')));
-    expect(find.text('Building a baseline'), findsOneWidget);
-    expect(find.byKey(Key('progress-row-${bench.id}')), findsOneWidget);
+    expect(row, findsOneWidget);
   });
 
-  testWidgets('a lift with two sessions is above the baseline', (t) async {
+  testWidgets('a change is grey, up or down, and the muscle is left out', (
+    t,
+  ) async {
     await t.runAsync(() async {
       await ago(8, bench.id, 50, 8);
       await ago(1, bench.id, 55, 8);
-      await ago(1, pull.id, 40, 8);
+      await ago(8, pull.id, 40, 8);
+      await ago(1, pull.id, 35, 8);
     });
     await pump(t);
-    double top(Key k) => t.getTopLeft(find.byKey(k)).dy;
-    expect(
-      top(const Key('section-chest')),
-      lessThan(top(Key('progress-row-${bench.id}'))),
-    );
-    expect(
-      top(Key('progress-row-${bench.id}')),
-      lessThan(top(const Key('section-baseline'))),
-    );
-    expect(
-      top(const Key('section-baseline')),
-      lessThan(top(Key('progress-row-${pull.id}'))),
-    );
+    for (final change in ['+5 kg', '−5 kg']) {
+      final in_ = find.descendant(
+        of: find.byWidgetPredicate((w) => '${w.key}'.contains('progress-row-')),
+        matching: find.text(change),
+      );
+      expect(t.widget<Text>(in_).style!.color, Tokens.muted, reason: change);
+    }
+    expect(find.textContaining('${bench.muscle} ·'), findsNothing);
   });
 
   testWidgets('bodyweight reads BW in the hero and the row', (t) async {
@@ -348,7 +438,7 @@ void main() {
     expect(find.text('BW×9'), findsOneWidget);
     expect(find.text('+3 reps'), findsOneWidget); // the row
     expect(find.text('+3'), findsOneWidget); // the hero
-    expect(find.textContaining('2 sets'), findsOneWidget);
+    expect(find.text('2 sets'), findsOneWidget);
   });
 
   testWidgets('empty states keep the title and have no hero', (t) async {
@@ -425,7 +515,6 @@ void main() {
         for (final f in [
           find.byKey(Key('progress-row-$up')),
           find.byKey(Key('progress-row-$once')),
-          find.byKey(const Key('hidden-note')),
         ]) {
           await t.scrollUntilVisible(f, 100, scrollable: list);
           expect(t.takeException(), isNull);

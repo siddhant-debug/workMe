@@ -15,6 +15,7 @@ import 'widgets/empty_page.dart';
 import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/plan_tabs_row.dart';
+import 'widgets/primary_button.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/section_head.dart';
 import 'widgets/segments.dart';
@@ -34,11 +35,11 @@ const _ranges = <String, int>{
 
 /// The range as the hero caption says it.
 const _rangeNames = <String, String>{
-  '1W': 'this week',
-  '1M': 'past month',
-  '3M': 'past 3 months',
-  '6M': 'past 6 months',
-  '1Y': 'past year',
+  '1W': 'This week',
+  '1M': 'Past month',
+  '3M': 'Past 3 months',
+  '6M': 'Past 6 months',
+  '1Y': 'Past year',
 };
 
 class ProgressView extends ConsumerStatefulWidget {
@@ -77,27 +78,27 @@ class _RangeMenu extends StatelessWidget {
             ),
           ),
       ],
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.only(left: 16, right: 10),
-        decoration: BoxDecoration(
-          color: Tokens.control,
-          borderRadius: BorderRadius.circular(Tokens.pill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              selected,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Tokens.text,
+      child: Sheen(
+        color: Tokens.control,
+        radius: Tokens.pill,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.only(left: 16, right: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                selected,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Tokens.text,
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.expand_more, size: 20, color: Tokens.muted),
-          ],
+              const SizedBox(width: 4),
+              Icon(Icons.expand_more, size: 20, color: Tokens.muted),
+            ],
+          ),
         ),
       ),
     );
@@ -150,6 +151,39 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   int? _planId; // null = All
   String _range = '3M';
 
+  /// Whether the card lists every lift up, not only the first few. Kept here,
+  /// as the card is dropped when it scrolls far away.
+  bool _allLifts = false;
+
+  /// How many lifts the card lists until asked for the rest.
+  static const _fewLifts = 3;
+
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _toggleLifts() {
+    if (_allLifts) return _closeLifts();
+    setState(() => _allLifts = true);
+  }
+
+  /// Back to the first few, from the top of the page: the shorter card would
+  /// otherwise leave the page far down among the lists.
+  void _closeLifts() {
+    if (!_allLifts) return;
+    setState(() => _allLifts = false);
+    _scroll.jumpTo(0);
+  }
+
+  void _choosePlan(int? id) {
+    _closeLifts();
+    setState(() => _planId = id);
+  }
+
   void _open(Exercise e) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -159,7 +193,6 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   }
 
   static const _title = Display('Progress', 44);
-
 
   /// The title, then one line of text where the lists would be.
   Widget _message(String text) =>
@@ -204,7 +237,6 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
         // Null when All is chosen, or the chosen plan is gone.
         final tab = tabs.where((t) => t.planId == _planId).firstOrNull;
         final shown = <_Entry>[];
-        var hidden = 0;
         // A plan's exercises come in the plan's order.
         final of = {for (final p in all) p.exercise.id: p};
         for (final p
@@ -215,9 +247,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
             for (final s in p.sessions)
               if (!s.date.isBefore(from)) s,
           ];
-          if (inRange.isEmpty) {
-            hidden++;
-          } else {
+          if (inRange.isNotEmpty) {
             shown.add((exercise: p.exercise, sessions: inRange));
           }
         }
@@ -229,108 +259,88 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
               for (final s in p.sessions) s.date,
         ].fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
         final span = _range != '1W' && first != null && first.isAfter(from)
-            ? 'since ${first.day} ${months[first.month - 1]}'
+            ? 'Since ${first.day} ${months[first.month - 1]}'
             : _rangeNames[_range]!;
-        final compared = [
-          for (final e in shown)
-            if (e.sessions.length > 1) e,
+        final lists = [
+          if (shown.isEmpty)
+            _emptyText(
+              tab == null
+                  ? 'No sessions in this range.'
+                  : 'Nothing logged in ${tab.name} in this range.',
+            ),
+          if (tab == null)
+            for (final g in muscleGroups)
+              ..._section(g, [
+                for (final e in shown)
+                  if (muscleGroup(e.exercise.muscle) == g) e,
+              ])
+          else
+            for (var i = 0; i < shown.length; i++)
+              _row(shown[i], first: i == 0),
         ];
-        final baseline = [
-          for (final e in shown)
-            if (e.sessions.length == 1) e,
-        ];
-        final page = PanelPage(
-          top: PageColumn(
-            children: [
-              Row(
-                children: [
-                  const Expanded(child: _title),
-                  const SizedBox(width: 12),
-                  _RangeMenu(
-                    selected: _range,
-                    onSelect: (r) => setState(() => _range = r),
+        final items = [
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 18),
+            child: PageColumn(
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: Display('Progress', 40)),
+                    const SizedBox(width: 12),
+                    _RangeMenu(
+                      selected: _range,
+                      onSelect: (r) => setState(() {
+                        _range = r;
+                        _allLifts = false;
+                      }),
+                    ),
+                  ],
+                ),
+                if (PlanTabsRow.shows(tabs)) ...[
+                  const SizedBox(height: 16),
+                  PlanTabsRow(
+                    tabs,
+                    selected: tab?.planId,
+                    glossy: true,
+                    onSelect: _choosePlan,
                   ),
                 ],
-              ),
-              if (PlanTabsRow.shows(tabs)) ...[
-                const SizedBox(height: 12),
-                PlanTabsRow(
-                  tabs,
-                  selected: tab?.planId,
-                  onSelect: (id) => setState(() => _planId = id),
-                ),
               ],
-            ],
+            ),
           ),
-          hero: shown.isEmpty ? null : _hero(shown, tab?.name, span),
-          sheet: [
-            if (shown.isEmpty)
-              _emptyText(
-                tab == null
-                    ? 'No sessions in this range.'
-                    : 'Nothing logged in ${tab.name} in this range.',
-              ),
-            if (tab == null)
-              for (final g in muscleGroups)
-                ..._section(g, [
-                  for (final e in compared)
-                    if (muscleGroup(e.exercise.muscle) == g) e,
-                ])
-            else
-              for (var i = 0; i < compared.length; i++)
-                _row(compared[i], first: i == 0),
-            if (baseline.isNotEmpty) ...[
-              Padding(
-                key: const Key('section-baseline'),
-                padding: const EdgeInsets.only(top: 14),
-                child: SectionHead(
-                  'Building a baseline',
-                  // With large text it wraps, so the heading keeps its room.
-                  trailing: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-                    ),
-                    child: Text(
-                      '1 session each',
-                      textAlign: TextAlign.end,
-                      style: _count,
-                    ),
-                  ),
-                ),
-              ),
-              for (final e in baseline) _row(e),
-            ],
-            if (hidden > 0 && shown.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Text(
-                  hidden == 1
-                      ? '1 more exercise not trained in this range.'
-                      : '$hidden more exercises not trained in this range.',
-                  key: const Key('hidden-note'),
-                  style: _count,
-                ),
-              ),
-          ],
+          if (shown.isNotEmpty) _hero(shown, span),
+          for (final w in lists)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
+              child: w,
+            ),
+        ];
+        final page = SafeArea(
+          bottom: false,
+          child: ListView.builder(
+            controller: _scroll,
+            // Clears the floating tab bar.
+            padding: const EdgeInsets.only(bottom: 120),
+            itemCount: items.length,
+            itemBuilder: (_, i) => items[i],
+          ),
         );
         return SwipeTabs(
           tabs,
           selected: tab?.planId,
-          onSelect: (id) => setState(() => _planId = id),
+          onSelect: _choosePlan,
           child: page,
         );
       },
     );
   }
 
-  static TextStyle get _count => TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w500,
-    color: Tokens.muted,
-  );
+  static TextStyle get _count =>
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tokens.muted);
 
-  /// How many lifts went up in the chosen plan and range, and each of them.
-  Widget _hero(List<_Entry> shown, String? plan, String span) {
+  /// The card: how many lifts went up in the chosen plan and range, and each
+  /// of them.
+  Widget _hero(List<_Entry> shown, String span) {
     final ups = liftsUp([
       for (final e in shown)
         (
@@ -340,40 +350,54 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
         ),
     ]);
     final exercises = {for (final e in shown) e.exercise.id: e.exercise};
-    final group = plan ?? 'All lifts';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HeroCaption('$group, $span', ''),
-        Display(
-          ups.isEmpty
-              ? 'No lifts up yet'
-              : ups.length == 1
-              ? '1 lift up'
-              : '${ups.length} lifts up',
-          64,
-          color: Tokens.heroAccent,
-          textKey: const Key('lifts-up'),
-        ),
-        if (ups.isNotEmpty) const SizedBox(height: 10),
-        if (ups.isNotEmpty)
-          _LiftList(
-            // Another tab or range starts at the top again.
-            key: ValueKey((plan, _range)),
-            rows: [
-              for (final up in ups)
+    return Sheen(
+      key: const Key('lifts-card'),
+      color: Tokens.hero,
+      radius: Tokens.panelRadius,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Tokens.side, 22, Tokens.side, 18),
+        child: OnHero(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HeroCaption(span, ''),
+              Display(
+                ups.isEmpty
+                    ? 'No lifts up yet'
+                    : ups.length == 1
+                    ? '1 lift up'
+                    : '${ups.length} lifts up',
+                58,
+                color: Tokens.heroAccent,
+                textKey: const Key('lifts-up'),
+              ),
+              if (ups.isNotEmpty) const SizedBox(height: 10),
+              for (final up in _allLifts ? ups : ups.take(_fewLifts))
                 _HeroLift(
                   key: Key('hero-lift-${up.id}'),
                   exercise: exercises[up.id]!,
                   up: up,
                 ),
+              if (ups.length > _fewLifts) ...[
+                const SizedBox(height: 6),
+                PrimaryButton(
+                  _allLifts ? 'Show fewer' : 'See all ${ups.length}',
+                  _toggleLifts,
+                  key: const Key('see-all'),
+                  background: Tokens.heroAccent,
+                  foreground: Tokens.hero,
+                  height: 50,
+                  glossy: true,
+                ),
+              ],
             ],
           ),
-      ],
+        ),
+      ),
     );
   }
 
-  /// The lifts of one body part with two or more sessions, under its name.
+  /// The lifts of one body part, under its name.
   List<Widget> _section(String group, List<_Entry> rows) {
     if (rows.isEmpty) return const [];
     return [
@@ -392,31 +416,23 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     ];
   }
 
-  /// One exercise: name, muscle and estimated 1RM, the best set and, with two
-  /// sessions or more, the change.
+  /// One exercise: name, estimated 1RM, the best set and, with two sessions or
+  /// more, the change.
   Widget _row(_Entry entry, {bool first = false}) {
     final e = entry.exercise;
     final bw = e.equipment == 'Bodyweight';
     final sets = [for (final s in entry.sessions) ...s.sets];
     final oneRm = bestOneRepMax(sets);
-    final change = entry.sessions.length < 2
-        ? null
-        : _changeText(entry.sessions);
     return SheetRow(
       e.name,
       bw || oneRm <= 0
-          ? '${e.muscle} · ${sets.length} sets'
-          : '${e.muscle} · 1RM ${fmtKg((oneRm * 2).round() / 2)} kg',
+          ? '${sets.length} ${sets.length == 1 ? 'set' : 'sets'}'
+          : '1RM ${fmtKg((oneRm * 2).round() / 2)} kg',
       key: Key('progress-row-${e.id}'),
       value: fmtSet(bestSet(sets)!, bodyweight: bw),
-      valueCaption: change,
-      valueCaptionColor: change == null
+      valueCaption: entry.sessions.length < 2
           ? null
-          : change.startsWith('+')
-          ? Tokens.accent
-          : change.startsWith('−')
-          ? Tokens.down
-          : null,
+          : _changeText(entry.sessions),
       onTap: () => _open(e),
       first: first,
     );
@@ -430,57 +446,6 @@ String _changeText(List<ExerciseSession> sessions) {
   final last = bestSet(sessions.last.sets)!;
   final kg = roundKg(last.weightKg - first.weightKg);
   return kg != 0 ? fmtChange(kg: kg) : fmtChange(reps: last.reps - first.reps);
-}
-
-/// The lifts in the card. More than [_shown] scroll inside it, so the card
-/// keeps its height however many went up.
-class _LiftList extends StatefulWidget {
-  const _LiftList({super.key, required this.rows});
-
-  final List<Widget> rows;
-
-  @override
-  State<_LiftList> createState() => _LiftListState();
-}
-
-class _LiftListState extends State<_LiftList> {
-  static const _shown = 3;
-  final _controller = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: widget.rows,
-    );
-    if (widget.rows.length <= _shown) return rows;
-    // A row is two lines of text and its padding. Half of the next one shows,
-    // so it reads as a list to scroll.
-    final row = 20 + MediaQuery.textScalerOf(context).scale(44);
-    return ConstrainedBox(
-      key: const Key('lifts-scroll'),
-      constraints: BoxConstraints(maxHeight: row * (_shown + 0.5)),
-      child: RawScrollbar(
-        controller: _controller,
-        thumbVisibility: true,
-        thumbColor: Tokens.heroAccent,
-        thickness: 3,
-        radius: const Radius.circular(2),
-        child: SingleChildScrollView(
-          controller: _controller,
-          // Keeps the figures clear of the scrollbar.
-          padding: const EdgeInsets.only(right: 10),
-          child: rows,
-        ),
-      ),
-    );
-  }
 }
 
 /// One lift that went up: its name and sets, and how much on the right.
@@ -810,9 +775,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
         d.year == today.year ? fmtDayDate(d) : '${fmtDayDate(d)} ${d.year}';
     // Bodyweight sets store only the added weight, so a 1RM from them would
     // be far too low.
-    final oneRm = bw
-        ? 0.0
-        : bestOneRepMax([for (final s in all) ...s.sets]);
+    final oneRm = bw ? 0.0 : bestOneRepMax([for (final s in all) ...s.sets]);
     return [
       Padding(
         key: const Key('history-card'),

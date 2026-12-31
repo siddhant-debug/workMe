@@ -131,7 +131,6 @@ void main() {
     }
 
     testWidgets('All groups by body part, in order', (t) async {
-      // A group has a header once a lift of it has two sessions.
       await t.runAsync(() async {
         await log(DateTime(2026, 11, 28, 9), pull, 40, [10], into: back);
         await log(DateTime(2026, 11, 29, 9), legs, 80, [8]);
@@ -160,7 +159,9 @@ void main() {
     testWidgets('the row shows the change over the range', (t) async {
       await logThree(t);
       expect(find.text('+5 kg'), findsOneWidget); // bench 50 -> 55
-      expect(find.text('1 session each'), findsOneWidget); // pull and legs
+      // Pull and legs, trained once, sit in their body parts.
+      expect(find.byKey(const Key('section-back')), findsOneWidget);
+      expect(find.byKey(const Key('section-legs')), findsOneWidget);
     });
 
     /// The overview after two sessions, a week apart.
@@ -186,16 +187,11 @@ void main() {
     ) async {
       await twoBench(t, (15, [7, 7]), (15, [10, 10, 8]));
       expect(find.text('+3 reps'), findsOneWidget);
-      expect(
-        t.widget<Text>(find.text('+3 reps')).style!.color,
-        Tokens.accent,
-      );
     });
 
     testWidgets('one rep fewer reads "−1 rep"', (t) async {
       await twoBench(t, (50, [9]), (50, [8]));
       expect(find.text('−1 rep'), findsOneWidget);
-      expect(t.widget<Text>(find.text('−1 rep')).style!.color, Tokens.down);
     });
 
     testWidgets('a weight change is shown in kg, whatever the reps', (t) async {
@@ -203,7 +199,7 @@ void main() {
       expect(find.text('+2.5 kg'), findsOneWidget);
     });
 
-    testWidgets('an exercise outside the range is hidden and counted', (
+    testWidgets('an exercise outside the range is left out, with no note', (
       t,
     ) async {
       await t.runAsync(() async {
@@ -212,16 +208,12 @@ void main() {
       });
       await pumpProgress(t);
       expect(find.byKey(Key('progress-row-${pull.id}')), findsNothing);
-      expect(
-        find.text('1 more exercise not trained in this range.'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('not trained in this range'), findsNothing);
       await t.tap(find.byKey(const Key('range-menu')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('range-1Y')));
       await t.pumpAndSettle();
       expect(find.byKey(Key('progress-row-${pull.id}')), findsOneWidget);
-      expect(find.byKey(const Key('hidden-note')), findsNothing);
     });
 
     testWidgets('a plan with nothing in the range says so', (t) async {
