@@ -6,16 +6,17 @@ import '../logic/compare.dart';
 import '../logic/format.dart';
 import '../logic/session_change.dart';
 import '../logic/stats.dart';
+import '../logic/suggestion.dart';
 import '../logic/volume_change.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'compare_screen.dart';
 import 'edit_session_screen.dart';
 import 'widgets/display.dart';
-import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/round_back_button.dart';
-import 'widgets/set_tokens.dart';
+import 'widgets/session_bar.dart';
+import 'widgets/set_row.dart';
 import 'widgets/sheen.dart';
 
 /// The whole minutes of [session], null while it never ended.
@@ -185,10 +186,14 @@ class SessionScreen extends ConsumerWidget {
     final name = session.planName ?? 'Workout';
     final now = toCompareSession(session);
     final everything = [for (final w in all) toCompareSession(w)];
-    final (:last, :percent) = changeOnLast(session, all);
-    final sets = now.exercises.fold(0, (n, e) => n + e.sets.length);
-    final exercises = now.exercises.length;
+    final last = changeOnLast(session, all).last;
+    final sets = [for (final e in now.exercises) ...e.sets];
     final minutes = minutesOf(session);
+    final prefs = ref.watch(prefsProvider).value;
+    final equipment = {
+      for (final e in session.exercises) e.exercise.id: e.exercise.equipment,
+    };
+    final heaviest = _heaviest(now);
     return [
       _Header(
         title: fmtDayDate(session.workout.startedAt),
@@ -202,78 +207,298 @@ class SessionScreen extends ConsumerWidget {
           },
         ),
       ),
-      Sheen(
-        key: const Key('session-card'),
-        color: Tokens.hero,
-        radius: Tokens.panelRadius,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Tokens.side, 22, Tokens.side, 22),
-          child: OnHero(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _card(context, ref, session, last, all),
+            const SizedBox(height: 8),
+            Row(
               children: [
-                HeroCaption(name, onLastTime(percent)),
-                Display(
-                  '${fmtThousands(sessionKg(session))} kg',
-                  62,
-                  color: Tokens.heroAccent,
-                  textKey: const Key('session-total'),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  [
-                    sets == 1 ? '1 set' : '$sets sets',
-                    exercises == 1 ? '1 exercise' : '$exercises exercises',
-                    if (minutes != null) '$minutes min',
-                  ].join(', '),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
+                Expanded(child: _tile('sets', sets.length)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _tile(
+                    'reps',
+                    sets.fold(0, (sum, s) => sum + s.reps),
                   ),
                 ),
-                if (last != null && canCompare(now)) ...[
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    key: const Key('session-compare'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CompareScreen(
-                          first: last,
-                          second: session,
-                          sessions: all,
-                          now: ref.read(clockProvider)(),
-                        ),
-                      ),
-                    ),
-                    style: Sheen.onButton(
-                      FilledButton.styleFrom(
-                        backgroundColor: Tokens.heroAccent,
-                        foregroundColor: Tokens.hero,
-                        minimumSize: const Size.fromHeight(52),
-                        shape: const StadiumBorder(),
-                      ),
-                      Tokens.heroAccent,
-                      Tokens.pill,
-                    ),
-                    child: Text(
-                      'Compare with '
-                      '${fmtDayDate(last.workout.startedAt).substring(4)}',
-                    ),
-                  ),
+                if (minutes != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(child: _tile('minutes', minutes)),
                 ],
               ],
             ),
-          ),
+            if (heaviest != null) ...[
+              const SizedBox(height: 8),
+              _HeaviestSet(heaviest.set, heaviest.name),
+            ],
+          ],
         ),
       ),
-      const SizedBox(height: 12),
       for (final (i, e) in now.exercises.indexed)
-        _ExerciseRow(
+        _Exercise(
           e,
-          change: exerciseChange(e, now, everything),
+          key: Key('session-exercise-${e.id}'),
+          before: previousSets(e.id, now, everything),
+          // A target from before the exercise was last trained is out of date.
+          next: trainedLater(e.id, now, everything)
+              ? null
+              : prefs?.target(e.sets, stepForEquipment(equipment[e.id]!)),
           first: i == 0,
         ),
     ];
+  }
+
+  Widget _card(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutDetail session,
+    WorkoutDetail? last,
+    List<WorkoutDetail> all,
+  ) {
+    final now = toCompareSession(session);
+    final kg = sessionKg(session);
+    final before = last != null && canCompare(now)
+        ? toCompareSession(last)
+        : null;
+    final lastKg = before == null ? 0.0 : sessionKg(last!);
+    final change = volumeChange(lastKg, kg);
+    final bars = volumeBars(lastKg, kg);
+    final at = ref.read(clockProvider)();
+    // Two on one day are told apart by their times.
+    String date(CompareSession s, CompareSession other) =>
+        sessionDate(s, other, at).substring(4);
+    final line = before == null || change.percent == null
+        ? null
+        : change.kg == 0
+        ? 'Same as ${date(before, now)}'
+        : [
+            '${fmtSigned(change.kg)} kg',
+            // A change under half a percent would read as "0%".
+            if (change.percent != 0) ', ${fmtSigned(change.percent!)}%',
+            ' on ${date(before, now)}',
+          ].join();
+    return Sheen(
+      key: const Key('session-card'),
+      color: Tokens.hero,
+      radius: Tokens.panelRadius,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: OnHero(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    session.planName ?? 'Workout',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Tokens.onHero,
+                    ),
+                  ),
+                  if (session.workout.endedAt != null) const _DoneBadge(),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Display(
+                // The same figure as on its bar below.
+                '${fmtAmount(kg)} kg',
+                64,
+                color: Tokens.heroAccent,
+                textKey: const Key('session-total'),
+              ),
+              if (line != null)
+                Text(
+                  line,
+                  key: const Key('session-change'),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Tokens.onHero,
+                  ),
+                ),
+              if (before != null && (kg > 0 || lastKg > 0)) ...[
+                const SizedBox(height: 10),
+                SessionBar(
+                  key: const Key('session-older'),
+                  title: date(before, now),
+                  date: null,
+                  unfinished: before.finished ? null : 'not finished',
+                  kg: lastKg,
+                  share: bars.older,
+                  color: SessionBar.olderColor,
+                ),
+                const SizedBox(height: 10),
+                SessionBar(
+                  key: const Key('session-newer'),
+                  title: date(now, before),
+                  date: null,
+                  unfinished: now.finished ? null : 'not finished',
+                  kg: kg,
+                  share: bars.newer,
+                  color: Tokens.heroAccent,
+                ),
+              ],
+              if (before != null) ...[
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const Key('session-compare'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CompareScreen(
+                        first: last!,
+                        second: session,
+                        sessions: all,
+                        now: ref.read(clockProvider)(),
+                      ),
+                    ),
+                  ),
+                  style: Sheen.onButton(
+                    FilledButton.styleFrom(
+                      backgroundColor: Tokens.heroAccent,
+                      foregroundColor: Tokens.hero,
+                      minimumSize: const Size.fromHeight(52),
+                      shape: const StadiumBorder(),
+                    ),
+                    Tokens.heroAccent,
+                    Tokens.pill,
+                  ),
+                  child: Text('Compare with ${date(before, now)}'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tile(String label, int value) => Sheen(
+    color: Tokens.control,
+    radius: 24,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      child: MergeSemantics(
+        child: Column(
+          children: [
+            Display(
+              '$value',
+              28,
+              color: Tokens.text,
+              textKey: Key('session-$label'),
+            ),
+            Text(label, style: TextStyle(fontSize: 13, color: Tokens.soft)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The set with the most weight, bodyweight exercises aside.
+({SetLog set, String name})? _heaviest(CompareSession session) {
+  ({SetLog set, String name})? heaviest;
+  for (final e in session.exercises) {
+    final best = e.bodyweight ? null : bestSet(e.sets);
+    if (best == null) continue;
+    final top = heaviest?.set;
+    if (top == null || bestSet([top, best]) == best) {
+      heaviest = (set: best, name: e.name);
+    }
+  }
+  return heaviest;
+}
+
+class _DoneBadge extends StatelessWidget {
+  const _DoneBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('session-done'),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(
+      color: Tokens.heroAccent,
+      borderRadius: BorderRadius.circular(Tokens.pill),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.check, size: 14, color: Tokens.hero),
+        const SizedBox(width: 4),
+        Text(
+          'Done',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: Tokens.hero,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _HeaviestSet extends StatelessWidget {
+  const _HeaviestSet(this.set, this.name);
+
+  final SetLog set;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = TextStyle(fontSize: 13, color: Tokens.soft);
+    return Sheen(
+      key: const Key('session-heaviest'),
+      color: Tokens.control,
+      radius: 24,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: MergeSemantics(
+          child: Row(
+            children: [
+              Sheen(
+                color: Tokens.hero,
+                radius: 22,
+                child: SizedBox.square(
+                  dimension: 44,
+                  child: Icon(Icons.star, size: 22, color: Tokens.onHero),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Heaviest set', style: small),
+                    Text(
+                      '${fmtLoad(set.weightKg)} × ${set.reps}',
+                      key: const Key('session-heaviest-set'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      name,
+                      key: const Key('session-heaviest-name'),
+                      style: small,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -297,77 +522,115 @@ class _Header extends StatelessWidget {
   );
 }
 
-/// An exercise's name and change, then its sets and what they moved.
-class _ExerciseRow extends StatelessWidget {
-  const _ExerciseRow(this.exercise, {required this.change, required this.first});
+/// An exercise as on the workout screen: its name, what to do next time, then
+/// a row a set.
+class _Exercise extends StatelessWidget {
+  const _Exercise(
+    this.exercise, {
+    super.key,
+    required this.before,
+    required this.next,
+    required this.first,
+  });
 
   final CompareExercise exercise;
-  final ({bool firstTime, int? percent}) change;
+
+  /// The sets of the last time, null the first time.
+  final List<SetLog>? before;
+
+  /// Null when there is no target to give.
+  final Target? next;
   final bool first;
+
+  /// The sets stand a little outside the text, as their own rows are padded.
+  static const _inset = EdgeInsets.symmetric(horizontal: Tokens.side - 12);
+  static const _text = EdgeInsets.symmetric(horizontal: Tokens.side);
 
   @override
   Widget build(BuildContext context) {
-    final percent = change.percent;
-    final total = exerciseTotal(exercise);
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: Tokens.side),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(
-          top: first
-              ? BorderSide.none
-              : BorderSide(color: Tokens.line, width: 1.5),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 10,
+    final bodyweight = exercise.bodyweight;
+    final best = bestSet(exercise.sets);
+    final bestAt = best == null ? -1 : exercise.sets.indexOf(best);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!first)
+          Padding(
+            padding: _text,
+            child: Divider(color: Tokens.line, thickness: 1.5, height: 1.5),
+          ),
+        Padding(
+          padding: _text.copyWith(top: 22, bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 exercise.name,
                 style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 30,
+                  height: 1.05,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1,
                 ),
               ),
-              Text(
-                change.firstTime
-                    ? 'first time'
-                    : percent == null
-                    ? noChange
-                    : '${fmtSigned(percent)}%',
-                key: Key('session-change-${exercise.id}'),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: percent == null || percent == 0
-                      ? Tokens.muted
-                      : percent > 0
-                      ? Tokens.accent
-                      : Tokens.down,
-                ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 10,
+                children: [
+                  if (next case final target?)
+                    TargetLine(
+                      target,
+                      label: 'Next time',
+                      bodyweight: bodyweight,
+                      textKey: Key('session-next-${exercise.id}'),
+                    ),
+                  Text(
+                    '${fmtAmount(exerciseTotal(exercise))} '
+                    '${bodyweight ? 'reps' : 'kg'}',
+                    key: Key('session-kg-${exercise.id}'),
+                    style: TextStyle(fontSize: 14, color: Tokens.muted),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 3),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 10,
-            runSpacing: 2,
+        ),
+        Padding(
+          padding: _inset.copyWith(bottom: 14),
+          child: Column(
             children: [
-              SetTokens(exercise.sets, bodyweight: exercise.bodyweight),
-              Text(
-                '${fmtThousands(total)} '
-                '${exercise.bodyweight ? 'reps' : 'kg'}',
-                style: TextStyle(fontSize: 14, color: Tokens.muted),
-              ),
+              for (final (i, set) in exercise.sets.indexed)
+                _row(i, set, best: i == bestAt),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(int i, SetLog set, {required bool best}) {
+    var note = '';
+    var color = Tokens.muted;
+    final earlier = before;
+    if (earlier == null) {
+      if (i == 0) note = 'First time';
+    } else if (i < earlier.length) {
+      final change = setChange(earlier[i], set);
+      note = change.direction == Direction.same
+          ? 'Same as last time'
+          : change.text;
+      if (change.direction == Direction.up) color = Tokens.accent;
+      if (change.direction == Direction.down) color = Tokens.down;
+    }
+    return SetRow(
+      number: i + 1,
+      value: fmtSet(set, bodyweight: exercise.bodyweight),
+      valueColor: best ? Tokens.accent : Tokens.text,
+      note: note,
+      noteColor: color,
+      current: best,
     );
   }
 }

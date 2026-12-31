@@ -15,6 +15,7 @@ import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/compare_screen.dart';
 import 'package:tracker/ui/finished_screen.dart';
 import 'package:tracker/ui/history_view.dart';
+import 'package:tracker/ui/session_screen.dart';
 import 'package:tracker/ui/plans_view.dart';
 import 'package:tracker/ui/progress_view.dart';
 import 'package:tracker/ui/settings_screen.dart';
@@ -430,6 +431,7 @@ void main() {
         await settle(t);
         expect(find.byKey(const Key('session-compare')), findsOneWidget);
         expectReadableCards(t);
+        expectReadableWords(t, find.byType(SessionScreen));
       });
 
       for (final (name, first, second) in [

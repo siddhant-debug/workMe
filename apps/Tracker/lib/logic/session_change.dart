@@ -3,7 +3,7 @@
 
 import 'compare.dart';
 import 'stats.dart';
-import 'volume_change.dart';
+import 'suggestion.dart';
 import 'week_total.dart';
 
 bool _before(CompareSession a, CompareSession b) {
@@ -32,24 +32,30 @@ double exerciseTotal(CompareExercise e) => e.bodyweight
     ? e.sets.fold(0.0, (sum, s) => sum + s.reps)
     : volumeKg(e.sets);
 
-/// How [exercise] of [session] changed since the last earlier session that had
-/// it. [percent] is null the first time, and when that session moved nothing.
-({bool firstTime, int? percent}) exerciseChange(
-  CompareExercise exercise,
+bool _has(CompareSession s, int exerciseId) =>
+    s.exercises.any((e) => e.id == exerciseId && e.sets.isNotEmpty);
+
+/// The sets of the exercise the last time before [session] that it was trained,
+/// in any plan. Null the first time.
+List<SetLog>? previousSets(
+  int exerciseId,
   CompareSession session,
   Iterable<CompareSession> all,
 ) {
   for (final s in _earlier(session, all)) {
     for (final e in s.exercises) {
-      if (e.id != exercise.id || e.sets.isEmpty) continue;
-      return (
-        firstTime: false,
-        percent: volumeChange(exerciseTotal(e), exerciseTotal(exercise)).percent,
-      );
+      if (e.id == exerciseId && e.sets.isNotEmpty) return e.sets;
     }
   }
-  return (firstTime: true, percent: null);
+  return null;
 }
+
+/// Whether a session after [session] has sets of the exercise.
+bool trainedLater(
+  int exerciseId,
+  CompareSession session,
+  Iterable<CompareSession> all,
+) => all.any((s) => _before(session, s) && _has(s, exerciseId));
 
 /// A weekday (1 is Monday) with its kg this week and last week.
 typedef DayKg = ({int weekday, double kg, double lastKg});

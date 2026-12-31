@@ -24,6 +24,7 @@ import 'widgets/glass.dart';
 import 'widgets/press_shrink.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/round_back_button.dart';
+import 'widgets/set_row.dart';
 import 'widgets/sheen.dart';
 import 'widgets/sheet_row.dart';
 import 'widgets/square_button.dart';
@@ -886,7 +887,7 @@ class _ExercisePageState extends State<_ExercisePage> {
                 onSwap: widget.onSwap,
               ),
               const SizedBox(height: 8),
-              _TargetLine(r),
+              _target(),
               const SizedBox(height: 10),
               // One column, so that every row exists and the current one can
               // be scrolled into view.
@@ -936,26 +937,44 @@ class _ExercisePageState extends State<_ExercisePage> {
           : fmtSet(SetLog(t.weightKg, t.reps), bodyweight: r.bodyweight);
     }
 
-    return _SetRow(
-      number: i + 1,
-      value: value,
-      valueColor: logged
-          ? Tokens.text
-          : now
-          ? Tokens.accent
-          : Tokens.muted,
-      note: note,
-      noteColor: noteColor,
-      current: now,
+    return _KeepInView(
       // The exercise's name stays in view until a set is logged.
       // With all sets logged the panel is taller: the last one stays in view.
-      keepInView: now && (r.editing != null || i > 0)
+      reason: now && (r.editing != null || i > 0)
           ? (r.editing != null ? 'edit' : 'now')
           : r.finished && i == r.done.length - 1
           ? 'finished'
           : null,
-      // Tap a logged set to edit or delete it.
-      onTap: logged ? () => setState(() => r.startEdit(i)) : null,
+      child: SetRow(
+        number: i + 1,
+        value: value,
+        valueColor: logged
+            ? Tokens.text
+            : now
+            ? Tokens.accent
+            : Tokens.muted,
+        note: note,
+        noteColor: noteColor,
+        current: now,
+        // Tap a logged set to edit or delete it.
+        onTap: logged ? () => setState(() => r.startEdit(i)) : null,
+      ),
+    );
+  }
+
+  Widget _target() {
+    final t = r.target;
+    if (t == null) {
+      return Text(
+        'No history yet',
+        style: TextStyle(fontSize: 16, color: Tokens.soft),
+      );
+    }
+    return TargetLine(
+      t,
+      label: 'Target',
+      bodyweight: r.bodyweight,
+      textKey: const Key('target-line'),
     );
   }
 
@@ -1311,125 +1330,6 @@ class _ExerciseTitle extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// "Target 35×10 on every set".
-class _TargetLine extends StatelessWidget {
-  const _TargetLine(this.row);
-
-  final _Row row;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = row.target;
-    final style = TextStyle(fontSize: 16, color: Tokens.soft);
-    if (t == null) return Text('No history yet', style: style);
-    return Text.rich(
-      TextSpan(
-        children: [
-          const TextSpan(text: 'Target '),
-          TextSpan(
-            text: fmtSet(
-              SetLog(t.weightKg, t.reps),
-              bodyweight: row.bodyweight,
-            ),
-            style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.accent),
-          ),
-          const TextSpan(text: ' on every set'),
-        ],
-      ),
-      key: const Key('target-line'),
-      style: style,
-    );
-  }
-}
-
-/// One set: its number, what it is, and how that compares with last time.
-class _SetRow extends StatelessWidget {
-  const _SetRow({
-    required this.number,
-    required this.value,
-    required this.valueColor,
-    required this.note,
-    required this.noteColor,
-    required this.current,
-    required this.keepInView,
-    required this.onTap,
-  });
-
-  final int number;
-  final String value;
-  final Color valueColor;
-  final String note;
-  final Color noteColor;
-  final bool current;
-
-  /// Why this row is to be kept in view, or null.
-  final String? keepInView;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _KeepInView(
-      reason: keepInView,
-      child: GestureDetector(
-        key: Key('set-$number-row'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: current ? Tokens.control : null,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Row(
-              children: [
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '$number',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: valueColor,
-                    ),
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.5,
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      value,
-                      key: Key('set-$number-value'),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: valueColor,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    note,
-                    key: Key('set-$number-note'),
-                    textAlign: TextAlign.end,
-                    style: TextStyle(fontSize: 15, color: noteColor),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -128,10 +128,9 @@ void main() {
     await pump(t);
     await open(t, id);
     expect(textOf(t, 'session-total'), '640 kg');
-    expect(find.text('+60% on last time'), findsOneWidget);
-    expect(find.text('2 sets, 2 exercises, 60 min'), findsOneWidget);
-    expect(textOf(t, 'session-change-${ex[0].id}'), '−20%');
-    expect(textOf(t, 'session-change-${ex[1].id}'), 'first time');
+    expect(textOf(t, 'session-change'), '+240 kg, +60% on 9 Dec');
+    expect(textOf(t, 'session-sets'), '2');
+    expect(textOf(t, 'session-minutes'), '60');
     expect(find.text('40×8'), findsNWidgets(2));
     await t.tap(find.text('Compare with 9 Dec'));
     await settle(t);

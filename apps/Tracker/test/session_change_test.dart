@@ -34,39 +34,41 @@ void main() {
     });
   });
 
-  group('exerciseChange', () {
-    test('against the last earlier session that had it', () {
-      final c = exerciseChange(newest.exercises.first, newest, all);
-      expect(c.firstTime, isFalse);
-      expect(c.percent, 20);
+  group('previousSets', () {
+    test('from the last earlier session that had the exercise', () {
+      // The session in between did not have it.
+      final sets = previousSets(1, newest, all)!;
+      expect(sets.single.weightKg, 40);
+      expect(sets.single.reps, 10);
     });
 
-    test('first time', () {
-      final c = exerciseChange(older.exercises.first, older, all);
-      expect(c.firstTime, isTrue);
-      expect(c.percent, isNull);
+    test('null the first time', () {
+      expect(previousSets(1, older, all), isNull);
     });
 
-    test('bodyweight compares reps', () {
-      final a = _session(1, DateTime(2026, 12, 1), [
-        _ex(1, const [SetLog(0, 10)], bodyweight: true),
+    test('a session that left it without sets does not count', () {
+      final skipped = _session(4, DateTime(2026, 12, 20), [
+        _ex(1, const []),
+        _ex(2, const [SetLog(20, 10)]),
       ]);
-      final b = _session(2, DateTime(2026, 12, 2), [
-        _ex(1, const [SetLog(0, 9)], bodyweight: true),
-      ]);
-      expect(exerciseChange(b.exercises.first, b, [b, a]).percent, -10);
+      expect(previousSets(1, newest, [...all, skipped])!.single.reps, 10);
+    });
+  });
+
+  group('trainedLater', () {
+    test('true when a later session has it', () {
+      expect(trainedLater(1, older, all), isTrue);
+      expect(trainedLater(2, older, all), isTrue);
     });
 
-    test('nothing to take a share of', () {
-      final a = _session(1, DateTime(2026, 12, 1), [
-        _ex(1, const [SetLog(0, 10)]),
-      ]);
-      final b = _session(2, DateTime(2026, 12, 2), [
-        _ex(1, const [SetLog(5, 10)]),
-      ]);
-      final c = exerciseChange(b.exercises.first, b, [b, a]);
-      expect(c.firstTime, isFalse);
-      expect(c.percent, isNull);
+    test('false for the latest time', () {
+      expect(trainedLater(1, newest, all), isFalse);
+      expect(trainedLater(2, middle, all), isFalse);
+    });
+
+    test('a later session without sets of it does not count', () {
+      final skipped = _session(4, DateTime(2026, 12, 30), [_ex(1, const [])]);
+      expect(trainedLater(1, newest, [...all, skipped]), isFalse);
     });
   });
 

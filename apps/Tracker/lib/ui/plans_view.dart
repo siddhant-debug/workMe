@@ -6,6 +6,7 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'muscle_views.dart';
 import 'plan_builder_screen.dart';
+import 'session_screen.dart';
 import 'split_builder_screen.dart';
 import 'split_tab.dart';
 import 'widgets/display.dart';
@@ -228,6 +229,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
         done: stats?.sessionsThisWeek,
         goal: stats?.goal,
         onStart: (planId) => _push(WorkoutScreen(planId: planId)),
+        onOpen: (id) => _push(SessionScreen(sessionId: id)),
       ),
     ];
   }

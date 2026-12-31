@@ -121,12 +121,12 @@ void main() {
     late int id;
     await t.runAsync(() async {
       await session(DateTime(2026, 12, 9, 9), pushPlan, push, [10, 10]);
-      id = await session(DateTime(2026, 12, 16, 9), pushPlan, push, [10]);
+      id = await session(DateTime(2026, 12, 16, 9), pushPlan, push, [5]);
     });
     await pumpHistory(t);
     await open(t, id);
-    final loss = t.widget<Text>(find.byKey(Key('session-change-${push.id}')));
-    expect(loss.data, '−50%');
+    final loss = t.widget<Text>(find.byKey(const Key('set-1-note')));
+    expect(loss.data, '−5 reps');
     expect(loss.style!.color, Tokens.down);
   });
 
@@ -142,7 +142,8 @@ void main() {
     expect(find.text(push.name), findsOneWidget);
     expect(find.text('40×10'), findsNothing);
     await open(t, id);
-    expect(find.text(push.name), findsOneWidget);
+    // The exercise, and again under "Heaviest set".
+    expect(find.text(push.name), findsNWidgets(2));
     expect(find.text('40×10'), findsOneWidget);
     expect(find.text('40×9'), findsOneWidget);
     expect(find.text('40×8'), findsOneWidget);

@@ -6,6 +6,7 @@ import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/plans_view.dart';
+import 'package:tracker/ui/session_screen.dart';
 import 'package:tracker/ui/workout_screen.dart';
 
 import 'support/widget_harness.dart';
@@ -41,8 +42,8 @@ void main() {
   }
 
   /// One logged set of [planId] on [day] December.
-  Future<void> train(int planId, int day, {double kg = 40}) async {
-    final at = DateTime(2026, 12, day, 9);
+  Future<void> train(int planId, int day, {double kg = 40, int hour = 9}) async {
+    final at = DateTime(2026, 12, day, hour);
     final w = await db.startWorkout(planId, at);
     await db.logSet(w, ex[0].id, kg, 10, at.add(const Duration(minutes: 5)));
     await db.finishWorkout(w, at.add(const Duration(minutes: 30)));
@@ -158,6 +159,80 @@ void main() {
       await t.tap(find.text('Go to Splits'));
       await settle(t);
       expect(find.byKey(const Key('new-split')), findsOneWidget);
+    });
+  });
+
+  group('a done day', () {
+    Finder chevron(String row) => find.descendant(
+      of: find.byKey(Key(row)),
+      matching: find.byIcon(Icons.chevron_right),
+    );
+
+    testWidgets('opens that session', (t) async {
+      await t.runAsync(() async {
+        await follow();
+        await train(push, 14, kg: 40);
+        await train(pull, 15, kg: 60);
+      });
+      await open(t);
+      expect(chevron('week-day-1'), findsOneWidget);
+      await t.tap(inDay(2, 'Second pull day'));
+      await settle(t);
+      expect(find.byType(SessionScreen), findsOneWidget);
+      expect(find.text('600 kg'), findsWidgets);
+      expect(find.text('Second pull day'), findsOneWidget);
+    });
+
+    testWidgets('two sessions in a day have a row each', (t) async {
+      await t.runAsync(() async {
+        await follow();
+        await train(push, 14);
+        await train(pull, 14, kg: 60, hour: 18);
+      });
+      await open(t);
+      expect(inDay(1, 'Push day'), findsOneWidget);
+      expect(inDay(1, 'Mon'), findsOneWidget);
+      final second = find.byKey(const Key('week-day-1-2'));
+      expect(
+        find.descendant(of: second, matching: find.text('Second pull day')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: second, matching: find.text('Mon')),
+        findsNothing,
+      );
+      await t.tap(second);
+      await settle(t);
+      expect(find.text('600 kg'), findsWidgets);
+    });
+
+    testWidgets('rest days and days to come do nothing', (t) async {
+      await t.runAsync(follow);
+      await open(t);
+      for (final row in ['week-day-5', 'week-day-6']) {
+        expect(chevron(row), findsNothing);
+        await t.tap(find.byKey(Key(row)));
+        await settle(t);
+        expect(find.byType(SessionScreen), findsNothing);
+      }
+    });
+
+    testWidgets('deleting the session brings you back to the week', (t) async {
+      await t.runAsync(() async {
+        await follow();
+        await train(push, 14);
+      });
+      await open(t);
+      await t.tap(inDay(1, 'Push day'));
+      await settle(t);
+      await t.tap(find.byTooltip('Options for Push day session'));
+      await settle(t);
+      await t.tap(find.text('Delete session'));
+      await settle(t);
+      await t.tap(find.text('Delete session').last);
+      await settle(t);
+      expect(find.byType(SessionScreen), findsNothing);
+      expect(find.text('0 of 5 done'), findsOneWidget);
     });
   });
 

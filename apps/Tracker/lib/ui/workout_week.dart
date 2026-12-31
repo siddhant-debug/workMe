@@ -32,6 +32,7 @@ class WorkoutWeek extends StatelessWidget {
     required this.done,
     required this.goal,
     required this.onStart,
+    required this.onOpen,
   });
 
   final SplitSummary split;
@@ -46,6 +47,9 @@ class WorkoutWeek extends StatelessWidget {
   final int? goal;
 
   final void Function(int planId) onStart;
+
+  /// Shows the session of a done row.
+  final void Function(int sessionId) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +85,15 @@ class WorkoutWeek extends StatelessWidget {
         rows = after;
         continue;
       }
-      rows.add(_row(d, byDay[d.date], byId[d.planId]));
+      // A row a session, so that each can be opened.
+      final trained = byDay[d.date];
+      if (trained == null) {
+        rows.add(_row(d, null, byId[d.planId]));
+      } else {
+        for (final (i, session) in trained.indexed) {
+          rows.add(_row(d, session, null, nth: i));
+        }
+      }
     }
 
     return Column(
@@ -130,17 +142,19 @@ class WorkoutWeek extends StatelessWidget {
     ),
   );
 
+  /// [nth] is 0 for the day's first row, which alone names the day.
   Widget _row(
     WeekPlanDay day,
-    List<WorkoutDetail>? trained,
-    PlanSummary? plan,
-  ) {
+    WorkoutDetail? session,
+    PlanSummary? plan, {
+    int nth = 0,
+  }) {
     final Widget mark;
     final String name;
     var trailing = '';
     var trailingColor = Tokens.muted;
     var faded = false;
-    if (trained != null) {
+    if (session != null) {
       mark = Sheen(
         color: Tokens.hero,
         radius: 12,
@@ -154,11 +168,11 @@ class WorkoutWeek extends StatelessWidget {
           ),
         ),
       );
-      name = [for (final w in trained) w.planName ?? 'Workout'].join(' + ');
+      name = session.planName ?? 'Workout';
       // Half a workout would read as a big drop.
-      final percent = trained.last.workout.endedAt == null
+      final percent = session.workout.endedAt == null
           ? null
-          : changeOnLast(trained.last, history).percent;
+          : changeOnLast(session, history).percent;
       if (percent != null) {
         trailing = '${fmtSigned(percent)}%';
         trailingColor = percent < 0 ? Tokens.down : Tokens.accent;
@@ -182,9 +196,9 @@ class WorkoutWeek extends StatelessWidget {
       name = 'Rest';
       faded = true;
     }
-    return MergeSemantics(
+    final row = MergeSemantics(
       child: ConstrainedBox(
-        key: Key('week-day-${day.date.weekday}'),
+        key: Key('week-day-${day.date.weekday}${nth == 0 ? '' : '-${nth + 1}'}'),
         constraints: const BoxConstraints(minHeight: 47),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -192,7 +206,9 @@ class WorkoutWeek extends StatelessWidget {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 38),
-                child: Text(_short[day.date.weekday - 1], style: _small),
+                child: nth == 0
+                    ? Text(_short[day.date.weekday - 1], style: _small)
+                    : null,
               ),
               const SizedBox(width: 10),
               SizedBox(width: 24, child: Center(child: mark)),
@@ -224,11 +240,17 @@ class WorkoutWeek extends StatelessWidget {
                   ],
                 ),
               ),
+              if (session != null) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.chevron_right, size: 20, color: Tokens.muted),
+              ],
             ],
           ),
         ),
       ),
     );
+    if (session == null) return row;
+    return InkWell(onTap: () => onOpen(session.workout.id), child: row);
   }
 
   Widget _card(DateTime date, PlanSummary plan) {

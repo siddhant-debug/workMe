@@ -13,6 +13,7 @@ import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/section_head.dart';
+import 'widgets/session_bar.dart';
 import 'widgets/sheen.dart';
 
 /// A session as the comparison logic takes it.
@@ -185,8 +186,8 @@ class _CompareScreenState extends State<CompareScreen> {
     required String heading,
     required double olderKg,
     required double newerKg,
-    required _SessionBar Function(Key, double kg, double share, Color) older,
-    required _SessionBar Function(Key, double kg, double share, Color) newer,
+    required SessionBar Function(Key, double kg, double share, Color) older,
+    required SessionBar Function(Key, double kg, double share, Color) newer,
     required List<String> lines,
     required bool neutral,
   }) {
@@ -224,7 +225,7 @@ class _CompareScreenState extends State<CompareScreen> {
                   const Key('compare-older'),
                   olderKg,
                   bars.older,
-                  Color.lerp(Tokens.hero, Tokens.onHero, 0.35)!,
+                  SessionBar.olderColor,
                 ),
                 const SizedBox(height: 12),
                 newer(
@@ -266,11 +267,11 @@ class _CompareScreenState extends State<CompareScreen> {
     };
     final plan = plans[c.newer.id];
     final samePlan = plan != null && plans[c.older.id] == plan;
-    _SessionBar Function(Key, double, double, Color) bar(
+    SessionBar Function(Key, double, double, Color) bar(
       CompareSession s,
       String date,
     ) =>
-        (key, kg, share, color) => _SessionBar(
+        (key, kg, share, color) => SessionBar(
           key: key,
           // One plan is in the heading, so its date is enough.
           title: samePlan ? date : s.name,
@@ -333,11 +334,11 @@ class _CompareScreenState extends State<CompareScreen> {
     final newerName = weekName(c.newer.start, now);
     Iterable<CompareSession> inWeek(CompareSession side) =>
         w.sessions.where((s) => weekStart(s.start) == side.start);
-    _SessionBar Function(Key, double, double, Color) bar(
+    SessionBar Function(Key, double, double, Color) bar(
       CompareSession side,
       String name,
     ) =>
-        (key, kg, share, color) => _SessionBar(
+        (key, kg, share, color) => SessionBar(
           key: key,
           title: name,
           date: null,
@@ -433,78 +434,6 @@ Color _colorOf(Direction d) => switch (d) {
   Direction.down => Tokens.down,
   Direction.same || Direction.neutral => Tokens.muted,
 };
-
-/// One side in the card: name or date, volume and a bar for the volume.
-class _SessionBar extends StatelessWidget {
-  const _SessionBar({
-    super.key,
-    required this.title,
-    required this.date,
-    required this.unfinished,
-    required this.kg,
-    required this.share,
-    required this.color,
-  });
-
-  final String title;
-
-  /// Null when the title says it, as with a week.
-  final String? date;
-
-  /// Null when nothing is left open.
-  final String? unfinished;
-  final double kg;
-
-  /// The length of the bar, 1 being the whole width.
-  final double share;
-  final Color color;
-
-  static TextStyle get _style => TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w600,
-    color: Tokens.onHero,
-  );
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // A long name or large text moves the volume below.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          spacing: 12,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: _style),
-                if (date != null) Text(date!, style: _style),
-                if (unfinished != null) Text(unfinished!, style: _style),
-              ],
-            ),
-            Text('${fmtAmount(kg)} kg', style: _style),
-          ],
-        ),
-        const SizedBox(height: 5),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: share,
-            child: Container(
-              height: 14,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(7),
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
 
 /// One exercise of both sessions: its name, how the best set changed, the sets
 /// under their dates, and the total.
