@@ -42,9 +42,22 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
   // Writes run one after another, so the last tap is the last write.
   Future<void> _queue = Future.value();
 
+  // Taken while the screen is open: a write may end, or start, after it closed.
+  late final Future<AppDatabase> _db;
+  late final FileTools _tools;
+  late ScaffoldMessengerState _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.of(context);
+  }
+
   @override
   void initState() {
     super.initState();
+    _db = ref.read(databaseProvider.future);
+    _tools = ref.read(fileToolsProvider);
     _groups = [
       for (final e in widget.session.exercises)
         (e.exercise, [for (final s in e.sets) _EditSet(s.id, s.weightKg, s.reps)]),
@@ -56,16 +69,10 @@ class _EditSessionScreenState extends ConsumerState<EditSessionScreen> {
   Future<void> _enqueue(Future<void> Function(AppDatabase db) write) {
     return _queue = _queue.then((_) async {
       try {
-        await write(await ref.read(databaseProvider.future));
+        await write(await _db);
       } catch (e, stack) {
-        if (!mounted) return;
-        await saveFailed(
-          ScaffoldMessenger.of(context),
-          ref.read(fileToolsProvider),
-          e,
-          stack,
-        );
-        await _reload();
+        await saveFailed(_messenger, _tools, e, stack);
+        if (mounted) await _reload();
       }
     });
   }

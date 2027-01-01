@@ -182,19 +182,23 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     }
   }
 
-  Future<void> _failed(Object error, StackTrace stack) async {
-    if (!mounted) return;
-    await saveFailed(
-      ScaffoldMessenger.of(context),
-      ref.read(fileToolsProvider),
-      error,
-      stack,
-    );
+  // Taken while the screen is open: a write may fail after it closed.
+  late final FileTools _tools;
+  late ScaffoldMessengerState _messenger;
+
+  Future<void> _failed(Object error, StackTrace stack) =>
+      saveFailed(_messenger, _tools, error, stack);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.of(context);
   }
 
   @override
   void initState() {
     super.initState();
+    _tools = ref.read(fileToolsProvider);
     _openedAt = _now();
     _awake = ref.read(screenAwakeProvider);
     _keepAwakeIfWanted();
