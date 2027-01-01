@@ -21,8 +21,8 @@ const _policy = [
   ),
   (
     'Sharing',
-    'A backup, a CSV export or the error log leaves the phone only when you '
-        'share it, and goes only where you send it.',
+    'A backup, a CSV export, the error log or your data file leaves the phone '
+        'only when you share it, and goes only where you send it.',
   ),
   ('No tracking', 'No ads, no analytics and no tracking.'),
   ('Deleting', 'Deleting the app deletes its data from this phone.'),
