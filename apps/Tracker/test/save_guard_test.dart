@@ -131,6 +131,18 @@ void main() {
     }
   }
 
+  /// Taps Save, goes back and lets the screen close, then lets the save end.
+  Future<void> leaveWhileSaving(WidgetTester t, Finder button) async {
+    final gate = Completer<void>();
+    reads.held = gate;
+    await t.tap(button);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    reads.held = null;
+    gate.complete();
+    await settle(t);
+  }
+
   Future<void> tapOnce(WidgetTester t, Finder button) async {
     await t.tap(button);
     await settle(t);
@@ -232,6 +244,16 @@ void main() {
       expectNotSaved(t, PlanBuilderScreen);
       expect(await planNames(t), ['Push A']);
       expect(await read(t, () => db.exercisesOfPlan(plan.id)), before);
+    });
+
+    testWidgets('leaving before the save ends reports no failure', (t) async {
+      await open(t, const PlanBuilderScreen());
+      await fillNew(t);
+      await leaveWhileSaving(t, save);
+
+      expect(t.takeException(), isNull);
+      expect(find.text(notSavedText), findsNothing);
+      expect(await planNames(t), ['Push A']);
     });
 
     testWidgets('a name already used leaves Save working', (t) async {
@@ -356,6 +378,15 @@ void main() {
 
       expect(t.takeException(), isNull);
       expectClosed(CustomExerciseScreen);
+      expect(await ownNames(t), ['Landmine row']);
+    });
+
+    testWidgets('leaving before the save ends reports no failure', (t) async {
+      await openFilled(t, 'Landmine row');
+      await leaveWhileSaving(t, save);
+
+      expect(t.takeException(), isNull);
+      expect(find.text(notSavedText), findsNothing);
       expect(await ownNames(t), ['Landmine row']);
     });
 

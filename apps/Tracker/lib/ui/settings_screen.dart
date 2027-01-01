@@ -178,6 +178,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final r = await db.restoreFrom(
         picked,
         safetyCopyPath: beforeRestorePath(docs),
+        // Going back puts the training settings back exactly.
+        exactSettings: picked == beforeRestorePath(docs),
       );
       ref.invalidate(prefsProvider);
       await ref.read(prefsProvider.notifier).restoredTo(r.sessions);

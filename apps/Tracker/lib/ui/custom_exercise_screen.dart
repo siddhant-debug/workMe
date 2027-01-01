@@ -98,6 +98,8 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
     _busy = true;
     final messenger = ScaffoldMessenger.of(context);
     final tools = ref.read(fileToolsProvider);
+    // Outlives this screen, which may be left before the save ends.
+    final container = ProviderScope.containerOf(context);
     try {
       final db = await ref.read(databaseProvider.future);
       if (await db.exerciseNameTaken(_name.text)) {
@@ -113,7 +115,7 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
         equipment: _equip,
         muscles: (primary: List.of(_main), secondary: List.of(_helping)),
       );
-      ref.invalidate(catalogueProvider);
+      container.invalidate(catalogueProvider);
       if (mounted) Navigator.of(context).pop(id);
     } catch (e, stack) {
       _busy = false;

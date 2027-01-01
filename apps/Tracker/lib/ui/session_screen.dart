@@ -204,11 +204,15 @@ class SessionScreen extends ConsumerWidget {
           filled: true,
           onEdit: () async {
             final navigator = Navigator.of(context);
+            final page = ModalRoute.of(context)!;
             await editSession(context, ref, session);
             if (!context.mounted) return;
             // Deleting the last set deletes the session, so the page goes too.
             final now = await ref.read(historyProvider.future);
-            if (now.every((w) => w.workout.id != sessionId)) navigator.pop();
+            // Unless Back already closed it while this was loading.
+            if (page.isCurrent && now.every((w) => w.workout.id != sessionId)) {
+              navigator.pop();
+            }
           },
           onDelete: () async {
             final navigator = Navigator.of(context);

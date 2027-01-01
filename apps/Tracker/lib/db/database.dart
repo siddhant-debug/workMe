@@ -260,9 +260,13 @@ class AppDatabase extends _$AppDatabase {
   /// kept. A copy of what is here now goes to [safetyCopyPath] first, when
   /// given. All or nothing: a bad file throws [BackupException] and leaves
   /// the data as it was.
+  ///
+  /// With [exactSettings] the file is this phone as it was, so a value it
+  /// lacks is cleared.
   Future<RestoreSummary> restoreFrom(
     String path, {
     String? safetyCopyPath,
+    bool exactSettings = false,
   }) async {
     final src = File(path);
     if (!src.existsSync()) throw BackupException('That file is not there.');
@@ -327,12 +331,17 @@ class AppDatabase extends _$AppDatabase {
               'SELECT $cols FROM bk.${t.actualTableName}',
             );
           }
+          const mine =
+              "setting_key IN ('name', 'age', 'weightKg', 'repsLow', "
+              "'repsHigh', 'sets', 'weeklyGoal')";
+          if (exactSettings) {
+            await customStatement('DELETE FROM main.app_settings WHERE $mine');
+          }
           await customStatement(
             'INSERT OR REPLACE INTO main.app_settings '
             '(setting_key, setting_value) '
             'SELECT setting_key, setting_value FROM bk.app_settings '
-            "WHERE setting_key IN ('name', 'age', 'weightKg', 'repsLow', "
-            "'repsHigh', 'sets', 'weeklyGoal')",
+            'WHERE $mine',
           );
         });
       } finally {

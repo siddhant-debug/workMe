@@ -147,6 +147,8 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
     _busy = true;
     final messenger = ScaffoldMessenger.of(context);
     final tools = ref.read(fileToolsProvider);
+    // Outlives this screen, which may be left before the save ends.
+    final container = ProviderScope.containerOf(context);
     try {
       final name = _name.text.trim();
       final db = await ref.read(databaseProvider.future);
@@ -171,7 +173,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
           await db.setPlanExercises(editing.id, ids);
         });
       }
-      ref.invalidate(plansProvider);
+      container.invalidate(plansProvider);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e, stack) {
       _busy = false;

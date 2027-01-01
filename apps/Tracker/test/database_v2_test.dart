@@ -294,6 +294,22 @@ PRAGMA user_version = 1;
       expect(await live.setting('sets'), isNull);
     });
 
+    test('going back to the safety copy clears what it never had', () async {
+      final file = await backupWithSettings(training);
+      final safety = '${dir.path}/before.sqlite';
+      await live.restoreFrom(file.path, safetyCopyPath: safety);
+      await live.restoreFrom(
+        safety,
+        safetyCopyPath: safety,
+        exactSettings: true,
+      );
+
+      for (final key in training.keys) {
+        expect(await live.setting(key), isNull, reason: key);
+      }
+      expect(await live.setting('restTimer'), 'off');
+    });
+
     test('a backup without settings leaves this phone\'s', () async {
       await live.putSetting('name', 'Sam');
       final v1 = await makeV1File('no-settings.sqlite');

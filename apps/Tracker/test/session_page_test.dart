@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,7 @@ import 'package:tracker/db/database.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/session_screen.dart';
+import 'package:tracker/ui/widgets/round_back_button.dart';
 
 import 'support/app_font.dart';
 import 'support/widget_harness.dart';
@@ -65,6 +68,7 @@ void main() {
     Size size = const Size(400, 3000),
     double text = 1,
     bool behind = false, // opened from a screen underneath
+    Future<void> Function()? reload, // holds back each read of the history
   }) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -74,6 +78,11 @@ void main() {
         overrides: [
           databaseProvider.overrideWith((ref) => db),
           clockProvider.overrideWithValue(() => now),
+          if (reload != null)
+            historyProvider.overrideWith((ref) async {
+              await reload();
+              return db.history();
+            }),
         ],
         child: MaterialApp(
           theme: buildTheme(),
@@ -442,6 +451,28 @@ void main() {
     await deleteFromEdit(t, set);
     expect(find.byType(SessionScreen), findsNothing);
     expect(find.text('before'), findsOneWidget);
+  });
+
+  testWidgets('Back while the history reloads closes one page only', (t) async {
+    late int id;
+    late int set;
+    await t.runAsync(() async {
+      id = await session(today, {
+        bar: [(40, 10)],
+      });
+      set = (await db.history()).single.exercises.single.sets.single.id;
+    });
+    Completer<void>? held;
+    await pump(t, id, behind: true, reload: () async => held?.future);
+    final gate = held = Completer<void>();
+    // Edit closes, and Back is tapped before the reload is in.
+    await deleteFromEdit(t, set);
+    await t.tap(find.byType(RoundBackButton));
+    await t.pump();
+    gate.complete();
+    await settle(t);
+    expect(find.text('before'), findsOneWidget);
+    expect(find.byType(SessionScreen), findsNothing);
   });
 
   testWidgets('deleting one of several sets in Edit stays on the page', (
