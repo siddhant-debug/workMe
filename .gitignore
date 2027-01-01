@@ -32,3 +32,6 @@ env/
 # Claude Code config and project docs
 .claude/
 docs/
+
+# Tracker release findings and checklist, kept private (the repo is public)
+shippable_items/

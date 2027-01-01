@@ -45,4 +45,4 @@ A simple iPhone lift tracker: log sets, see the last session, get an overload ta
 - `tool/make_icon.py`: draws the app icon.
 - `integration_test/`: run on a simulator only, both use the real database. `app_test.dart` taps through the real app; `seed_ppl_test.dart` makes Push, Pull and Legs plans, logs one session of each and leaves them there.
 
-Open questions are in `docs/notes/parked.md` under "Tracker app".
+What affects shipping to the App Store is in `shippable_items/findings.md` and `shippable_items/app-store-checklist.md`. Other open questions are in `docs/notes/parked.md` under "Tracker app".

@@ -41,6 +41,21 @@ adapters/, and nothing outside tools/ imports them.
   record in docs/decisions/. Ask the user before writing one.
 - Plain English. Short answers.
 
+## Shippable items (apps/Tracker)
+shippable_items/ tracks what stands between the Tracker and the App Store:
+findings.md (problems and their status) and app-store-checklist.md
+(checkpoints for every release).
+- Before any new feature or change to the Tracker, even a minor one, read
+  findings.md. Tell the user which "Must fix" items are still open and ask
+  whether to fix those first.
+- After the change, update both files: new problems found, items fixed (with
+  commit and date), new things to check.
+- Only the user accepts shipping with an open item.
+- Never submit to the App Store until every box in app-store-checklist.md is
+  ticked for that build and the user says yes.
+- What affects shipping the Tracker goes here. Other open questions stay in
+  docs/notes/parked.md.
+
 ## Keep a record
 - Agents can't write files. After a spec-reviewer or code-reviewer run, you
   save its full reply to docs/notes/YYYY-MM-DD-<spec-review|code-review>-<unit>.md,
