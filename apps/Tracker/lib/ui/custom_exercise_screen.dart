@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/exercise_catalogue.dart';
+import '../data/file_tools.dart';
 import '../data/muscles.dart';
 import '../logic/helping_muscles.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'save_failed.dart';
 import 'widgets/body_diagram.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/pushed_top.dart';
@@ -49,6 +51,7 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
   final _main = <Muscle>[];
   final _helping = <Muscle>[];
   String? _error;
+  bool _busy = false;
 
   /// Once the user changes the helping muscles, they are not refilled.
   bool _helpingTouched = false;
@@ -91,21 +94,31 @@ class _CustomExerciseScreenState extends ConsumerState<CustomExerciseScreen> {
   }
 
   Future<void> _save() async {
-    final db = await ref.read(databaseProvider.future);
-    if (await db.exerciseNameTaken(_name.text)) {
-      if (mounted) {
-        setState(() => _error = 'An exercise with that name already exists.');
+    if (_busy) return;
+    _busy = true;
+    final messenger = ScaffoldMessenger.of(context);
+    final tools = ref.read(fileToolsProvider);
+    try {
+      final db = await ref.read(databaseProvider.future);
+      if (await db.exerciseNameTaken(_name.text)) {
+        _busy = false;
+        if (mounted) {
+          setState(() => _error = 'An exercise with that name already exists.');
+        }
+        return;
       }
-      return;
+      final id = await db.addCustomExercise(
+        name: _name.text,
+        category: _categoryFor(_main.first),
+        equipment: _equip,
+        muscles: (primary: List.of(_main), secondary: List.of(_helping)),
+      );
+      ref.invalidate(catalogueProvider);
+      if (mounted) Navigator.of(context).pop(id);
+    } catch (e, stack) {
+      _busy = false;
+      await saveFailed(messenger, tools, e, stack);
     }
-    final id = await db.addCustomExercise(
-      name: _name.text,
-      category: _categoryFor(_main.first),
-      equipment: _equip,
-      muscles: (primary: List.of(_main), secondary: List.of(_helping)),
-    );
-    ref.invalidate(catalogueProvider);
-    if (mounted) Navigator.of(context).pop(id);
   }
 
   @override

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/file_tools.dart';
 import '../db/database.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import 'save_failed.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/pushed_top.dart';
 import 'widgets/square_button.dart';
@@ -29,6 +31,7 @@ class _SplitBuilderState extends ConsumerState<SplitBuilderScreen> {
   ];
   int _next = 0;
   String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -46,28 +49,38 @@ class _SplitBuilderState extends ConsumerState<SplitBuilderScreen> {
   });
 
   Future<void> _save() async {
-    final name = _name.text.trim();
-    final db = await ref.read(databaseProvider.future);
-    final taken = (await db.allSplits()).any(
-      (s) => s.name == name && s.id != widget.editing?.split.id,
-    );
-    final error = name.isEmpty
-        ? 'Give the split a name.'
-        : taken
-        ? 'A split with that name already exists.'
-        : _days.every((d) => d.$2 == null)
-        ? 'Add at least one plan day.'
-        : null;
-    if (error != null) {
-      setState(() => _error = error);
-      return;
+    if (_busy) return;
+    _busy = true;
+    final messenger = ScaffoldMessenger.of(context);
+    final tools = ref.read(fileToolsProvider);
+    try {
+      final name = _name.text.trim();
+      final db = await ref.read(databaseProvider.future);
+      final taken = (await db.allSplits()).any(
+        (s) => s.name == name && s.id != widget.editing?.split.id,
+      );
+      final error = name.isEmpty
+          ? 'Give the split a name.'
+          : taken
+          ? 'A split with that name already exists.'
+          : _days.every((d) => d.$2 == null)
+          ? 'Add at least one plan day.'
+          : null;
+      if (error != null) {
+        _busy = false;
+        setState(() => _error = error);
+        return;
+      }
+      await db.saveSplit(
+        id: widget.editing?.split.id,
+        name: name,
+        days: [for (final d in _days) d.$2],
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (e, stack) {
+      _busy = false;
+      await saveFailed(messenger, tools, e, stack);
     }
-    await db.saveSplit(
-      id: widget.editing?.split.id,
-      name: name,
-      days: [for (final d in _days) d.$2],
-    );
-    if (mounted) Navigator.of(context).pop();
   }
 
   @override

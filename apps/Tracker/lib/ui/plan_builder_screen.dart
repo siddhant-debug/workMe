@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/file_tools.dart';
 import '../data/muscles.dart';
 import '../db/database.dart';
 import '../logic/plan_tabs.dart';
@@ -8,6 +9,7 @@ import '../state/providers.dart';
 import '../theme/tokens.dart';
 import 'custom_exercise_screen.dart';
 import 'muscle_views.dart';
+import 'save_failed.dart';
 import 'widgets/day_picker.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/part_head.dart';
@@ -39,6 +41,7 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   String _query = '';
   bool _searching = false;
   String? _error;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -140,27 +143,40 @@ class _PlanBuilderScreenState extends ConsumerState<PlanBuilderScreen> {
   }
 
   Future<void> _save() async {
-    final name = _name.text.trim();
-    final db = await ref.read(databaseProvider.future);
-    final editing = widget.editing;
-    final taken = (await db.allDayPlans()).any(
-      (p) => p.id != editing?.id && p.name.toLowerCase() == name.toLowerCase(),
-    );
-    if (taken) {
-      if (mounted) {
-        setState(() => _error = 'A plan with that name already exists.');
+    if (_busy) return;
+    _busy = true;
+    final messenger = ScaffoldMessenger.of(context);
+    final tools = ref.read(fileToolsProvider);
+    try {
+      final name = _name.text.trim();
+      final db = await ref.read(databaseProvider.future);
+      final editing = widget.editing;
+      final taken = (await db.allDayPlans()).any(
+        (p) =>
+            p.id != editing?.id && p.name.toLowerCase() == name.toLowerCase(),
+      );
+      if (taken) {
+        _busy = false;
+        if (mounted) {
+          setState(() => _error = 'A plan with that name already exists.');
+        }
+        return;
       }
-      return;
+      final ids = [for (final e in _picked) e.id];
+      if (editing == null) {
+        await db.createPlan(name, ids);
+      } else {
+        await db.transaction(() async {
+          await db.renamePlan(editing.id, name);
+          await db.setPlanExercises(editing.id, ids);
+        });
+      }
+      ref.invalidate(plansProvider);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e, stack) {
+      _busy = false;
+      await saveFailed(messenger, tools, e, stack);
     }
-    final ids = [for (final e in _picked) e.id];
-    if (editing == null) {
-      await db.createPlan(name, ids);
-    } else {
-      await db.renamePlan(editing.id, name);
-      await db.setPlanExercises(editing.id, ids);
-    }
-    ref.invalidate(plansProvider);
-    if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
