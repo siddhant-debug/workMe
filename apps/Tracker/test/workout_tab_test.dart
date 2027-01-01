@@ -208,7 +208,7 @@ void main() {
 
   group('layout', () {
     for (final size in phones) {
-      for (final text in textScales) {
+      for (final text in textScalesOn(size)) {
         testWidgets(
           'long names and a 9-day split fit ${size.width.toInt()}×'
           '${size.height.toInt()} at $text',

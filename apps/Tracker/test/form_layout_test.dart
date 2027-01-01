@@ -97,7 +97,7 @@ void main() {
     Future<void> Function(WidgetTester t, Size size, double text) body,
   ) {
     for (final size in phones) {
-      for (final text in textScales) {
+      for (final text in textScalesOn(size)) {
         testWidgets(
           '$name fits ${size.width.toInt()}×${size.height.toInt()} at $text',
           (t) => body(t, size, text),

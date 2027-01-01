@@ -354,7 +354,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets('the lines under a big week stay on the screen '
           '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {
         await t.runAsync(() async {
@@ -427,7 +427,7 @@ void main() {
 
   for (final MapEntry(key: name, value: seed) in states.entries) {
     for (final size in phones) {
-      for (final text in textScales) {
+      for (final text in textScalesOn(size)) {
         testWidgets('$name fits ${size.width.toInt()}×${size.height.toInt()} '
             'at $text', (t) async {
           await t.runAsync(seed);

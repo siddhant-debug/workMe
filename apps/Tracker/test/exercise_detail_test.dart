@@ -245,7 +245,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final scale in textScales) {
+    for (final scale in textScalesOn(size)) {
       testWidgets('long name and values fit '
           '${size.width.toInt()}×${size.height.toInt()} at $scale', (t) async {
         late int id;

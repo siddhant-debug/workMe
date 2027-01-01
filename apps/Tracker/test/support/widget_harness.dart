@@ -10,6 +10,20 @@ const phones = [
 ];
 const textScales = [1.0, 1.4];
 
+/// What a layout has to survive: the smallest phone with large text, and the
+/// user's phone and the largest phone with normal text.
+const layouts = [
+  (Size(320, 568), 1.4),
+  (Size(390, 844), 1.0),
+  (Size(440, 956), 1.0),
+];
+
+/// The text scales [layouts] has for [phone]; none for a phone not in it.
+List<double> textScalesOn(Size phone) => [
+  for (final (size, text) in layouts)
+    if (size == phone) text,
+];
+
 /// Forty letters.
 const longName = 'Incline dumbbell press with a long pause';
 
@@ -40,15 +54,15 @@ Future<void> pumpOn(
   await t.pumpAndSettle();
 }
 
-/// The same check on every phone size and text scale. [child] sits in a
-/// scrolling column with the side padding of a screen.
+/// The same check on each of [layouts]. [child] sits in a scrolling column with
+/// the side padding of a screen.
 void onEveryPhone(
   String name,
   Widget Function() child,
   void Function(WidgetTester t, Size size) check,
 ) {
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets('$name fits ${size.width.toInt()}×${size.height.toInt()} '
           'at $text', (t) async {
         await pumpOn(

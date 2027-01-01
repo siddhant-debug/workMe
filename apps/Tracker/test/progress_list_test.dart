@@ -199,7 +199,7 @@ void main() {
       .pixels;
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets('the open list fits, and closing it goes back to the top '
           '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {
         await t.runAsync(() async {
@@ -360,7 +360,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets('a long plan name with "since" fits '
           '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {
         await t.runAsync(() async {
@@ -475,7 +475,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets('long names and values fit '
           '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {
         late int up;

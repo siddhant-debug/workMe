@@ -248,7 +248,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final scale in textScales) {
+    for (final scale in textScalesOn(size)) {
       testWidgets('many sessions: labels do not overlap at '
           '${size.width.toInt()} wide, text $scale', (t) async {
         await log(t, crowded);

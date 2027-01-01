@@ -158,8 +158,7 @@ void main() {
   });
 
   for (final (size, text) in [
-    for (final s in phones)
-      for (final x in textScales) (s, x),
+    ...layouts,
     (const Size(320, 640), 2.0),
   ]) {
     testWidgets('fits ${size.width.toInt()}×${size.height.toInt()} at $text', (

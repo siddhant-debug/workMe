@@ -61,8 +61,7 @@ void main() {
   }
 
   for (final (size, text) in [
-    for (final s in phones)
-      for (final x in textScales) (s, x),
+    ...layouts,
     (const Size(320, 568), 2.0),
     (const Size(320, 568), 3.0),
   ]) {

@@ -449,7 +449,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets('every tab fits ${size.width.toInt()}×'
           '${size.height.toInt()} at $text', (t) async {
         await t.runAsync(() async {

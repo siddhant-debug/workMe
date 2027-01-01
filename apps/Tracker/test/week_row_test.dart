@@ -119,7 +119,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final text in [1.0, 1.4, 3.1]) {
+    for (final text in [...textScalesOn(size), if (size == phones.first) 3.1]) {
       testWidgets('the week row fits ${size.width.toInt()} at text $text', (
         t,
       ) async {

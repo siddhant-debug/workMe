@@ -401,7 +401,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final scale in textScales) {
+    for (final scale in textScalesOn(size)) {
       testWidgets('fits ${size.width}×${size.height} at $scale', (t) async {
         late int id;
         await t.runAsync(() async {

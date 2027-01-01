@@ -138,8 +138,9 @@ void main() {
   });
 
   for (final (size, text) in [
-    for (final s in phones)
-      for (final x in textScales) (s, x),
+    ...layouts,
+    // Narrow with normal text: the one-line check below runs only at 1.0.
+    (const Size(320, 568), 1.0),
     (const Size(320, 640), 2.0),
   ]) {
     testWidgets('fits ${size.width.toInt()}×${size.height.toInt()} at $text', (

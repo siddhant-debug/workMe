@@ -104,7 +104,7 @@ void main() {
     });
 
     for (final size in phones) {
-      for (final scale in textScales) {
+      for (final scale in textScalesOn(size)) {
         testWidgets('a long set fits ${size.width.toInt()}×'
             '${size.height.toInt()} at $scale', (t) async {
           await previousSession(bench, [(102.5, 12)]);

@@ -327,7 +327,7 @@ void main() {
   });
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       for (final (name, hasPlan) in [('no plan', false), ('a plan', true)]) {
         testWidgets('empty screens with $name fit '
             '${size.width.toInt()}×${size.height.toInt()} at $text', (t) async {

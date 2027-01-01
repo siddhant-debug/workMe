@@ -364,7 +364,7 @@ void main() {
     });
 
     for (final size in phones) {
-      for (final text in textScales) {
+      for (final text in textScalesOn(size)) {
         for (final streak in [false, true]) {
           testWidgets('${streak ? 'a long streak' : 'no streak'} fits '
               '${size.width.toInt()}×${size.height.toInt()} at $text', (

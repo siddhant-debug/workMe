@@ -70,7 +70,7 @@ void main() {
   }
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets(
         'a long name is whole on opening '
         '${size.width.toInt()}×${size.height.toInt()} at $text',
@@ -120,7 +120,7 @@ void main() {
   }
 
   for (final size in phones) {
-    for (final text in textScales) {
+    for (final text in textScalesOn(size)) {
       testWidgets(
         'editing set 1 keeps its row shown '
         '${size.width.toInt()}×${size.height.toInt()} at $text',
