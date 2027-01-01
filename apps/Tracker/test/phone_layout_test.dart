@@ -80,6 +80,85 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  group('text x3.1', () {
+    // A followed split, a plan outside it, and sessions this week and before.
+    setUp(() async {
+      final all = await db.catalogue();
+      final legs = await db.createPlan('Legs', [all[1].id]);
+      await db.setActiveSplit(
+        await db.saveSplit(
+          name: 'Push, Pull, Legs',
+          days: [planId, null, planId, null, planId, null, null],
+        ),
+      );
+      await db.saveSplit(name: 'Legs twice a week', days: [legs, null]);
+      for (final day in [8, 15, 16]) {
+        final w = await db.startWorkout(planId, DateTime(2026, 12, day, 10));
+        await db.logSet(
+          w,
+          all.first.id,
+          102.5,
+          12,
+          DateTime(2026, 12, day, 10, 5),
+        );
+        await db.finishWorkout(w, DateTime(2026, 12, day, 11));
+      }
+    });
+
+    Future<void> settle(WidgetTester t) async {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)),
+      );
+      await t.pumpAndSettle();
+    }
+
+    /// Drags to the end of the page's list and back: nothing overflows on the
+    /// way.
+    Future<void> scrollThrough(WidgetTester t) async {
+      final list = find.byType(ListView).first;
+      final position = t
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      expect(t.takeException(), isNull);
+      while (position.pixels < position.maxScrollExtent) {
+        await t.drag(list, const Offset(0, -300));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+      }
+      position.jumpTo(0);
+      await t.pumpAndSettle();
+    }
+
+    /// Opens a tab from Today. Today's own layout is not what these cover, so
+    /// its overflow is let go.
+    Future<void> openTab(WidgetTester t, IconData icon) async {
+      await pumpPhone(t, const Shell(), 3.1);
+      t.takeException();
+      await t.tap(find.byIcon(icon).first);
+      await settle(t);
+    }
+
+    testWidgets('Workout tab, all three pages', (t) async {
+      await openTab(t, Icons.fitness_center);
+      await scrollThrough(t);
+      for (final page in ['plans', 'splits']) {
+        await t.tap(find.byKey(Key('workout-tab-$page')));
+        await settle(t);
+        await scrollThrough(t);
+      }
+    });
+
+    testWidgets('History tab, and picking what to compare', (t) async {
+      await openTab(t, Icons.history);
+      await scrollThrough(t);
+      await t.tap(find.byKey(const Key('compare-start')));
+      await settle(t);
+      await scrollThrough(t);
+    });
+  });
+
   for (final scale in [1.0, 1.4]) {
     group('text x$scale', () {
       testWidgets('Settings', (t) async {

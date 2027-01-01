@@ -18,8 +18,7 @@ class WeekBars extends StatelessWidget {
 
   static const _height = 96.0;
 
-  static Color get _lastColor =>
-      Color.lerp(Tokens.hero, Tokens.onHero, 0.35)!;
+  static Color get _lastColor => Color.lerp(Tokens.hero, Tokens.onHero, 0.35)!;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +53,7 @@ class WeekBars extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 7),
-        Text(text, style: style),
+        Flexible(child: Text(text, style: style)),
       ],
     );
     return Column(

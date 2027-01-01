@@ -14,11 +14,8 @@ import 'widgets/sheen.dart';
 
 const _short = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-TextStyle get _small => TextStyle(
-  fontSize: 15,
-  fontWeight: FontWeight.w600,
-  color: Tokens.muted,
-);
+TextStyle get _small =>
+    TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tokens.muted);
 
 /// The followed split's week: a row a day, and a card for the next workout in
 /// its place among them.
@@ -96,27 +93,31 @@ class WorkoutWeek extends StatelessWidget {
       }
     }
 
+    final title = Text(
+      split.split.name,
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+    );
+    final counted = Text(count, key: const Key('week-done'), style: _small);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Text(
-                  split.split.name,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
+          // At the largest text sizes the count has no room beside the name.
+          child: MediaQuery.textScalerOf(context).scale(1) > 2
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [title, counted],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: 12),
+                    counted,
+                  ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Text(count, key: const Key('week-done'), style: _small),
-            ],
-          ),
         ),
         _list(before),
         if (nextPlan != null) _card(next!.date, nextPlan),
@@ -198,7 +199,9 @@ class WorkoutWeek extends StatelessWidget {
     }
     final row = MergeSemantics(
       child: ConstrainedBox(
-        key: Key('week-day-${day.date.weekday}${nth == 0 ? '' : '-${nth + 1}'}'),
+        key: Key(
+          'week-day-${day.date.weekday}${nth == 0 ? '' : '-${nth + 1}'}',
+        ),
         constraints: const BoxConstraints(minHeight: 47),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
