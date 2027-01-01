@@ -80,6 +80,96 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> settle(WidgetTester t) async {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 80)),
+    );
+    await t.pumpAndSettle();
+  }
+
+  /// Drags to the end of the page and back: nothing overflows on the way.
+  Future<void> scrollThrough(WidgetTester t) async {
+    final page = find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first;
+    final position = t.state<ScrollableState>(page).position;
+    expect(t.takeException(), isNull);
+    while (position.pixels < position.maxScrollExtent) {
+      await t.drag(page, const Offset(0, -300));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+    position.jumpTo(0);
+    await t.pumpAndSettle();
+  }
+
+  group('Today at text x3.1', () {
+    Future<void> pumpToday(WidgetTester t, String title) async {
+      await pumpPhone(t, Scaffold(body: TodayView(onStart: () {})), 3.1);
+      expect(t.widget<Text>(find.byKey(const Key('today-title'))).data, title);
+      await scrollThrough(t);
+    }
+
+    Future<void> log(DateTime at, {bool finish = true}) async {
+      final bench = (await db.allDayPlans()).single;
+      final w = await db.startWorkout(bench.id, at);
+      final all = await db.catalogue();
+      await db.logSet(
+        w,
+        all.firstWhere((e) => e.name == 'Barbell bench press').id,
+        102.5,
+        12,
+        at,
+      );
+      if (finish) {
+        await db.finishWorkout(w, at.add(const Duration(minutes: 65)));
+      }
+    }
+
+    testWidgets('next workout, with targets', (t) async {
+      await log(DateTime(2026, 12, 16, 10));
+      await pumpToday(t, 'Push');
+      expect(find.byKey(const Key('start-workout')), findsOneWidget);
+    });
+
+    testWidgets('rest day', (t) async {
+      await db.setActiveSplit(
+        await db.saveSplit(name: 'Push', days: [planId, null, null]),
+      );
+      await log(DateTime(2026, 12, 19, 10));
+      await pumpToday(t, 'Rest day');
+    });
+
+    testWidgets('workout done', (t) async {
+      await log(DateTime(2026, 12, 20, 10));
+      await pumpToday(t, 'Push');
+      expect(find.byKey(const Key('see-workout')), findsOneWidget);
+    });
+
+    testWidgets('workout not finished', (t) async {
+      await log(DateTime(2026, 12, 20, 10), finish: false);
+      await pumpToday(t, 'Push');
+      expect(find.byKey(const Key('continue-workout')), findsOneWidget);
+    });
+
+    testWidgets('first day', (t) async {
+      await db.delete(db.setEntries).go();
+      await db.delete(db.workouts).go();
+      await pumpPhone(t, Scaffold(body: TodayView(onStart: () {})), 3.1);
+      expect(find.byKey(const Key('today-first')), findsOneWidget);
+      await scrollThrough(t);
+    });
+
+    testWidgets('no plan', (t) async {
+      await db.deletePlan(planId);
+      await pumpPhone(t, Scaffold(body: TodayView(onStart: () {})), 3.1);
+      expect(find.byKey(const Key('today-no-plan')), findsOneWidget);
+      await scrollThrough(t);
+    });
+  });
+
   group('text x3.1', () {
     // A followed split, a plan outside it, and sessions this week and before.
     setUp(() async {
@@ -105,37 +195,10 @@ void main() {
       }
     });
 
-    Future<void> settle(WidgetTester t) async {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 80)),
-      );
-      await t.pumpAndSettle();
-    }
-
-    /// Drags to the end of the page's list and back: nothing overflows on the
-    /// way.
-    Future<void> scrollThrough(WidgetTester t) async {
-      final list = find.byType(ListView).first;
-      final position = t
-          .state<ScrollableState>(
-            find.descendant(of: list, matching: find.byType(Scrollable)).first,
-          )
-          .position;
-      expect(t.takeException(), isNull);
-      while (position.pixels < position.maxScrollExtent) {
-        await t.drag(list, const Offset(0, -300));
-        await t.pumpAndSettle();
-        expect(t.takeException(), isNull);
-      }
-      position.jumpTo(0);
-      await t.pumpAndSettle();
-    }
-
-    /// Opens a tab from Today. Today's own layout is not what these cover, so
-    /// its overflow is let go.
+    /// Opens a tab from Today.
     Future<void> openTab(WidgetTester t, IconData icon) async {
       await pumpPhone(t, const Shell(), 3.1);
-      t.takeException();
+      expect(t.takeException(), isNull);
       await t.tap(find.byIcon(icon).first);
       await settle(t);
     }

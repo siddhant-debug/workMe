@@ -206,7 +206,11 @@ class _TodayViewState extends ConsumerState<TodayView> {
                       color: Tokens.accent,
                     ),
                   ),
-                  Display(next.plan.name, 44, textKey: const Key('today-title')),
+                  Display(
+                    next.plan.name,
+                    44,
+                    textKey: const Key('today-title'),
+                  ),
                   const SizedBox(height: 8),
                   for (final r in next.rows.take(3))
                     Container(
@@ -380,7 +384,9 @@ class _TodayViewState extends ConsumerState<TodayView> {
     if (session != null) {
       middle = Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(border: Border(top: rule, bottom: rule)),
+        decoration: BoxDecoration(
+          border: Border(top: rule, bottom: rule),
+        ),
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 16,
@@ -458,6 +464,31 @@ class _TodayViewState extends ConsumerState<TodayView> {
         'start-workout',
       );
     } else {
+      // At the largest text sizes the target has no room beside the name.
+      final stacked = MediaQuery.textScalerOf(context).scale(1) > 2;
+      Widget exercise(TodayRow r) {
+        final name = Text(
+          r.name,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        );
+        final target = Text(
+          _target(r),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        );
+        return stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [name, target],
+              )
+            : Row(
+                children: [
+                  Expanded(child: name),
+                  const SizedBox(width: 12),
+                  target,
+                ],
+              );
+      }
+
       middle = Column(
         children: [
           for (final r in next.rows.take(3))
@@ -465,27 +496,7 @@ class _TodayViewState extends ConsumerState<TodayView> {
               constraints: const BoxConstraints(minHeight: 40),
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(border: Border(top: rule)),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      r.name,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    _target(r),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
+              child: exercise(r),
             ),
         ],
       );
