@@ -122,10 +122,7 @@ void main() {
       await t.runAsync(() => session(DateTime(2026, 12, 18, 18)));
       await pumpSettings(t);
       expect(find.text('Never backed up'), findsOneWidget);
-      expect(
-        find.text('1 session exists only on this phone.'),
-        findsOneWidget,
-      );
+      expect(find.text('1 session exists only on this phone.'), findsOneWidget);
     });
   });
 
@@ -234,6 +231,30 @@ void main() {
       expect(plans!.map((p) => p.name), ['Restored plan']);
       // The old data is kept in a safety copy.
       expect(File('${dir.path}/before-restore.sqlite').existsSync(), isTrue);
+    });
+
+    testWidgets('shows the training settings of the backup', (t) async {
+      final file = (await t.runAsync(makeBackupFile))!;
+      await t.runAsync(() async {
+        final other = AppDatabase(NativeDatabase(file));
+        await other.putSetting('name', 'Sam');
+        await other.putSetting('repsLow', '6');
+        await other.close();
+      });
+      tools.picked = file.path;
+      await pumpSettings(t);
+
+      await t.tap(find.byKey(const Key('restore')));
+      await settle(t);
+      expect(find.textContaining('name and training settings'), findsOneWidget);
+      await t.tap(find.byKey(const Key('restore-confirm')));
+      await settle(t);
+
+      final prefs = ProviderScope.containerOf(
+        t.element(find.byType(SettingsScreen)),
+      ).read(prefsProvider).value!;
+      expect(prefs.name, 'Sam');
+      expect(prefs.repsLow, 6);
     });
 
     testWidgets('Cancel changes nothing', (t) async {
@@ -370,10 +391,7 @@ void main() {
       await pumpSettings(t);
       expect(find.textContaining('A backup is one file'), findsNothing);
       expect(find.textContaining('on this phone only'), findsOneWidget);
-      expect(
-        find.textContaining('Automatic copy: none yet'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Automatic copy: none yet'), findsOneWidget);
 
       await t.tap(find.byTooltip('About backups'));
       await settle(t);

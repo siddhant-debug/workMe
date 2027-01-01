@@ -185,8 +185,8 @@ class AppDatabase extends _$AppDatabase {
     return row?.settingValue;
   }
 
-  Future<void> putSetting(String key, String value) => into(appSettings)
-      .insertOnConflictUpdate(
+  Future<void> putSetting(String key, String value) =>
+      into(appSettings).insertOnConflictUpdate(
         AppSettingsCompanion.insert(settingKey: key, settingValue: value),
       );
 
@@ -249,13 +249,17 @@ class AppDatabase extends _$AppDatabase {
     final own = await (select(
       exercises,
     )..where((e) => e.isCustom.equals(true))).get();
-    setCustomMuscles({for (final e in own) e.name: decodeMuscles(e.muscleKeys)});
+    setCustomMuscles({
+      for (final e in own) e.name: decodeMuscles(e.muscleKeys),
+    });
   }
 
   /// Replaces every plan, session and exercise here with those in the backup
-  /// at [path]. The settings of this phone are kept. A copy of what is here
-  /// now goes to [safetyCopyPath] first, when given. All or nothing: a bad
-  /// file throws [BackupException] and leaves the data as it was.
+  /// at [path]. Name, age, body weight and the training settings are taken
+  /// from it too, where it has them. The other settings of this phone are
+  /// kept. A copy of what is here now goes to [safetyCopyPath] first, when
+  /// given. All or nothing: a bad file throws [BackupException] and leaves
+  /// the data as it was.
   Future<RestoreSummary> restoreFrom(
     String path, {
     String? safetyCopyPath,
@@ -323,6 +327,13 @@ class AppDatabase extends _$AppDatabase {
               'SELECT $cols FROM bk.${t.actualTableName}',
             );
           }
+          await customStatement(
+            'INSERT OR REPLACE INTO main.app_settings '
+            '(setting_key, setting_value) '
+            'SELECT setting_key, setting_value FROM bk.app_settings '
+            "WHERE setting_key IN ('name', 'age', 'weightKg', 'repsLow', "
+            "'repsHigh', 'sets', 'weeklyGoal')",
+          );
         });
       } finally {
         await customStatement('DETACH DATABASE bk');
@@ -537,9 +548,8 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(s) => OrderingTerm.asc(s.id)]))
           .get();
 
-  Future<Workout> workoutById(int workoutId) => (select(
-    workouts,
-  )..where((w) => w.id.equals(workoutId))).getSingle();
+  Future<Workout> workoutById(int workoutId) =>
+      (select(workouts)..where((w) => w.id.equals(workoutId))).getSingle();
 
   Future<void> finishWorkout(int workoutId, DateTime now) =>
       (update(workouts)..where((w) => w.id.equals(workoutId))).write(

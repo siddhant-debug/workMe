@@ -219,7 +219,7 @@ PRAGMA user_version = 1;
     });
     tearDown(() => live.close());
 
-    test('replaces plans, sessions and exercises and keeps settings', () async {
+    test('replaces plans, sessions and exercises', () async {
       final file = await backupWithOneSession();
       final r = await live.restoreFrom(file.path);
 
@@ -233,6 +233,73 @@ PRAGMA user_version = 1;
       );
       expect(muscleInfo('Backup own lift').primary, [Muscle.calves]);
       // The setting of this phone was not touched by the file's value.
+      expect(await live.setting('restTimer'), 'off');
+    });
+
+    const training = {
+      'name': 'Sam',
+      'age': '30',
+      'weightKg': '80.5',
+      'repsLow': '6',
+      'repsHigh': '9',
+      'sets': '4',
+      'weeklyGoal': '5',
+    };
+    const ofThisPhone = [
+      'theme',
+      'restTimer',
+      'autoBackup',
+      'keepAwake',
+      'backupReminder',
+      'lastBackupAt',
+      'sessionsAtBackup',
+      'setupDone',
+    ];
+
+    Future<File> backupWithSettings(Map<String, String> settings) async {
+      final file = await backupWithOneSession();
+      final src = AppDatabase(NativeDatabase(file));
+      for (final s in settings.entries) {
+        await src.putSetting(s.key, s.value);
+      }
+      await src.close();
+      return file;
+    }
+
+    test('takes the training settings from the backup only', () async {
+      for (final key in [...training.keys, ...ofThisPhone]) {
+        await live.putSetting(key, 'phone');
+      }
+      final file = await backupWithSettings({
+        ...training,
+        for (final key in ofThisPhone) key: 'file',
+      });
+      await live.restoreFrom(file.path);
+
+      for (final s in training.entries) {
+        expect(await live.setting(s.key), s.value, reason: s.key);
+      }
+      for (final key in ofThisPhone) {
+        expect(await live.setting(key), 'phone', reason: key);
+      }
+    });
+
+    test('a new phone gets them; one not in the backup is left', () async {
+      await live.putSetting('age', '41');
+      final file = await backupWithSettings({'name': 'Sam'});
+      await live.restoreFrom(file.path);
+
+      expect(await live.setting('name'), 'Sam');
+      expect(await live.setting('age'), '41');
+      expect(await live.setting('sets'), isNull);
+    });
+
+    test('a backup without settings leaves this phone\'s', () async {
+      await live.putSetting('name', 'Sam');
+      final v1 = await makeV1File('no-settings.sqlite');
+      await live.restoreFrom(v1.path);
+
+      expect(await live.setting('name'), 'Sam');
       expect(await live.setting('restTimer'), 'off');
     });
 

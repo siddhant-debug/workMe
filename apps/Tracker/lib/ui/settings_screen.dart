@@ -152,8 +152,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (dialog) => AlertDialog(
         title: const Text('Replace everything?'),
         content: Text(
-          'Your plans, sessions and exercises will be replaced by those in '
-          '${p.basename(picked)}. A copy of what is here now is kept first. '
+          'Your plans, sessions, exercises, name and training settings will '
+          'be replaced by those in ${p.basename(picked)}. A copy of what is '
+          'here now is kept first. '
           'To go back to it, tap "Restore from an automatic copy" and choose '
           '"Before the last restore".',
         ),
@@ -178,6 +179,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         picked,
         safetyCopyPath: beforeRestorePath(docs),
       );
+      ref.invalidate(prefsProvider);
       await ref.read(prefsProvider.notifier).restoredTo(r.sessions);
       ref
         ..invalidate(catalogueProvider)
@@ -348,9 +350,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   palette: palette,
                   chosen: palette.id == Tokens.palette.id,
                   first: i == 0,
-                  onTap: () => ref
-                      .read(themeProvider.notifier)
-                      .choose(palette.id),
+                  onTap: () =>
+                      ref.read(themeProvider.notifier).choose(palette.id),
                 ),
               const SizedBox(height: 22),
               const SectionHead('About'),
@@ -506,11 +507,7 @@ class _ThemeRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                for (final colour in [
-                  palette.bg,
-                  palette.hero,
-                  palette.accent,
-                ])
+                for (final colour in [palette.bg, palette.hero, palette.accent])
                   Container(
                     width: 20,
                     height: 20,
