@@ -4,9 +4,9 @@ import '../theme/tokens.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/pushed_top.dart';
 
-/// Where the policy is published. Empty until there is such a page; the link
-/// is shown once it is filled in.
-const privacyUrl = '';
+/// Where the policy and the support page are published, from site/.
+const privacyUrl = 'https://siddhant-debug.github.io/workMe/privacy.html';
+const _supportUrl = 'https://siddhant-debug.github.io/workMe/support.html';
 
 const _policy = [
   (
@@ -24,18 +24,9 @@ const _policy = [
     'A backup, a CSV export or the error log leaves the phone only when you '
         'share it, and goes only where you send it.',
   ),
-  (
-    'No tracking',
-    'No ads, no analytics and no tracking.',
-  ),
-  (
-    'Deleting',
-    'Deleting the app deletes its data from this phone.',
-  ),
-  (
-    'Questions',
-    'Use the support link on the app\'s App Store page.',
-  ),
+  ('No tracking', 'No ads, no analytics and no tracking.'),
+  ('Deleting', 'Deleting the app deletes its data from this phone.'),
+  ('Questions', 'See the support page: $_supportUrl'),
 ];
 
 class PrivacyScreen extends StatelessWidget {
@@ -80,7 +71,7 @@ class PrivacyScreen extends StatelessWidget {
                 ],
               ),
             ),
-          if (privacyUrl.isNotEmpty) const SelectableText(privacyUrl),
+          const SelectableText(privacyUrl),
         ],
       ),
     );
