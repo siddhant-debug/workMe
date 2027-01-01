@@ -64,6 +64,7 @@ void main() {
     int id, {
     Size size = const Size(400, 3000),
     double text = 1,
+    bool behind = false, // opened from a screen underneath
   }) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -82,11 +83,26 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(text)),
             child: child!,
           ),
-          home: SessionScreen(sessionId: id),
+          home: behind
+              ? Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SessionScreen(sessionId: id),
+                      ),
+                    ),
+                    child: const Text('before'),
+                  ),
+                )
+              : SessionScreen(sessionId: id),
         ),
       ),
     );
     await settle(t);
+    if (behind) {
+      await t.tap(find.text('before'));
+      await settle(t);
+    }
   }
 
   Finder key(String k) => find.byKey(Key(k));
@@ -96,10 +112,8 @@ void main() {
     return w.data ?? w.textSpan!.toPlainText();
   }
 
-  Finder inExercise(Exercise e, String k) => find.descendant(
-    of: key('session-exercise-${e.id}'),
-    matching: key(k),
-  );
+  Finder inExercise(Exercise e, String k) =>
+      find.descendant(of: key('session-exercise-${e.id}'), matching: key(k));
 
   Text rowText(WidgetTester t, Exercise e, String k) =>
       t.widget<Text>(inExercise(e, k));
@@ -120,14 +134,14 @@ void main() {
     expect(key('session-done'), findsOneWidget);
     expect(textOf(t, 'session-total'), '940 kg');
     expect(textOf(t, 'session-change'), '+540 kg, +135% on 9 Dec');
-    expect(find.descendant(
-      of: key('session-older'),
-      matching: find.text('400 kg'),
-    ), findsOneWidget);
-    expect(find.descendant(
-      of: key('session-newer'),
-      matching: find.text('940 kg'),
-    ), findsOneWidget);
+    expect(
+      find.descendant(of: key('session-older'), matching: find.text('400 kg')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: key('session-newer'), matching: find.text('940 kg')),
+      findsOneWidget,
+    );
     expect(find.text('Compare with 9 Dec'), findsOneWidget);
     expect(textOf(t, 'session-sets'), '3');
     expect(textOf(t, 'session-reps'), '24');
@@ -169,7 +183,10 @@ void main() {
       });
     });
     await pump(t, id);
-    expect(textOf(t, 'session-next-${bar.id}'), 'Next time 42.5×8 on every set');
+    expect(
+      textOf(t, 'session-next-${bar.id}'),
+      'Next time 42.5×8 on every set',
+    );
     expect(
       textOf(t, 'session-next-${other.id}'),
       'Next time 30×10 on every set',
@@ -398,6 +415,52 @@ void main() {
     await settle(t);
     expect(textOf(t, 'session-total'), '425 kg');
     expect(textOf(t, 'session-heaviest-set'), '42.5 kg × 10');
+  });
+
+  /// Opens Edit from the page and deletes the set [set].
+  Future<void> deleteFromEdit(WidgetTester t, int set) async {
+    await t.tap(find.byTooltip('Options for Push session'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Edit session'));
+    await settle(t);
+    await t.tap(key('set-$set-delete'));
+    await t.pumpAndSettle();
+    await t.tap(key('delete-set-confirm'));
+    await settle(t);
+  }
+
+  testWidgets('deleting every set in Edit closes the page too', (t) async {
+    late int id;
+    late int set;
+    await t.runAsync(() async {
+      id = await session(today, {
+        bar: [(40, 10)],
+      });
+      set = (await db.history()).single.exercises.single.sets.single.id;
+    });
+    await pump(t, id, behind: true);
+    await deleteFromEdit(t, set);
+    expect(find.byType(SessionScreen), findsNothing);
+    expect(find.text('before'), findsOneWidget);
+  });
+
+  testWidgets('deleting one of several sets in Edit stays on the page', (
+    t,
+  ) async {
+    late int id;
+    late int set;
+    await t.runAsync(() async {
+      id = await session(today, {
+        bar: [(40, 10), (40, 9)],
+      });
+      set = (await db.history()).single.exercises.single.sets.first.id;
+    });
+    await pump(t, id, behind: true);
+    await deleteFromEdit(t, set);
+    await t.pageBack();
+    await settle(t);
+    expect(find.byType(SessionScreen), findsOneWidget);
+    expect(textOf(t, 'session-sets'), '1');
   });
 
   for (final size in phones) {

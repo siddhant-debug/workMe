@@ -31,9 +31,9 @@ int? minutesOf(WorkoutDetail session) {
 }
 
 /// The kg of every set of [session].
-double sessionKg(WorkoutDetail session) =>
-    toCompareSession(session).exercises
-        .fold(0.0, (sum, e) => sum + volumeKg(e.sets));
+double sessionKg(WorkoutDetail session) => toCompareSession(
+  session,
+).exercises.fold(0.0, (sum, e) => sum + volumeKg(e.sets));
 
 /// The last session of the same plan before [session], and how much more or
 /// less [session] moved. Both are null when there is none to compare with.
@@ -92,7 +92,9 @@ Future<bool> deleteSession(
     context: context,
     builder: (dialog) => AlertDialog(
       title: const Text('Delete this session?'),
-      content: const Text('Its sets are removed from your history and progress.'),
+      content: const Text(
+        'Its sets are removed from your history and progress.',
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialog).pop(false),
@@ -200,7 +202,14 @@ class SessionScreen extends ConsumerWidget {
         menu: SessionMenu(
           name: name,
           filled: true,
-          onEdit: () => editSession(context, ref, session),
+          onEdit: () async {
+            final navigator = Navigator.of(context);
+            await editSession(context, ref, session);
+            if (!context.mounted) return;
+            // Deleting the last set deletes the session, so the page goes too.
+            final now = await ref.read(historyProvider.future);
+            if (now.every((w) => w.workout.id != sessionId)) navigator.pop();
+          },
           onDelete: () async {
             final navigator = Navigator.of(context);
             if (await deleteSession(context, ref, session)) navigator.pop();
@@ -219,10 +228,7 @@ class SessionScreen extends ConsumerWidget {
                 Expanded(child: _tile('sets', sets.length)),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _tile(
-                    'reps',
-                    sets.fold(0, (sum, s) => sum + s.reps),
-                  ),
+                  child: _tile('reps', sets.fold(0, (sum, s) => sum + s.reps)),
                 ),
                 if (minutes != null) ...[
                   const SizedBox(width: 8),
