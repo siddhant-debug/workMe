@@ -311,7 +311,10 @@ void main() {
     await pump(t, const Scaffold(body: ProgressView()));
     expect(t.getRect(find.text('Progress')).left, Tokens.side);
     atMargin(t, 'plan-tab-0-current');
-    atMargin(t, 'lifts-up');
+    expect(
+      t.getRect(find.byKey(const Key('lifts-card'))).left,
+      Tokens.cardSide,
+    );
     await check(t);
   });
 

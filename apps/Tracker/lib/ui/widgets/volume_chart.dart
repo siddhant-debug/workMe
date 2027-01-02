@@ -8,7 +8,7 @@ import '../../theme/tokens.dart';
 
 /// One amount per session, oldest first: a line with the amount above a point
 /// and its date under it. Points sit by calendar day. Only the labels that fit
-/// side by side are written, always the newest.
+/// side by side are written, always the newest. It sits on a hero card.
 class VolumeChart extends StatelessWidget {
   const VolumeChart({super.key, required this.points, required this.format});
 
@@ -17,6 +17,9 @@ class VolumeChart extends StatelessWidget {
 
   /// From the highest point to the lowest.
   static const _plot = 90.0;
+
+  /// From a point to its amount: clear of the largest dot.
+  static const _gap = 14.0;
 
   @override
   Widget build(BuildContext context) {
@@ -32,11 +35,19 @@ class VolumeChart extends StatelessWidget {
     final high = values.reduce(math.max);
 
     final valueStyle = TextStyle(
-      color: Tokens.text,
-      fontSize: 16,
+      color: Tokens.onHero,
+      fontSize: 15,
       fontWeight: FontWeight.w700,
+      // Where the line or a dot is behind it, the amount still reads.
+      shadows: [
+        for (var i = 0; i < 3; i++) Shadow(color: Tokens.hero, blurRadius: 5),
+      ],
     );
-    final dateStyle = TextStyle(color: Tokens.muted, fontSize: 14);
+    final dateStyle = TextStyle(
+      color: Tokens.onHero,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    );
     final bold = MediaQuery.boldTextOf(context);
     Size measure(String text, TextStyle style) {
       final painter = TextPainter(
@@ -44,7 +55,9 @@ class VolumeChart extends StatelessWidget {
           text: text,
           style: DefaultTextStyle.of(context).style
               .merge(style)
-              .merge(bold ? const TextStyle(fontWeight: FontWeight.bold) : null),
+              .merge(
+                bold ? const TextStyle(fontWeight: FontWeight.bold) : null,
+              ),
         ),
         textDirection: TextDirection.ltr,
         textScaler: MediaQuery.textScalerOf(context),
@@ -66,9 +79,9 @@ class VolumeChart extends StatelessWidget {
       for (final s in dateSizes) s.width,
     ].reduce(math.max);
     final valueHeight = valueSizes.first.height;
-    final top = valueHeight + 8;
+    final top = valueHeight + _gap;
     // Room under the lowest point for an amount that moves there.
-    final baseline = top + _plot + valueHeight + 10;
+    final baseline = top + _plot + valueHeight + _gap + 2;
     final height = baseline + 4 + dateSizes.first.height;
 
     return LayoutBuilder(
@@ -89,17 +102,13 @@ class VolumeChart extends StatelessWidget {
                           : 1 - (values[i] - low) / (high - low)),
             ),
         ];
-        double left(int i, Size size) =>
-            (spots[i].dx - size.width / 2).clamp(
-              0.0,
-              math.max(0.0, width - size.width),
-            );
+        double left(int i, Size size) => (spots[i].dx - size.width / 2).clamp(
+          0.0,
+          math.max(0.0, width - size.width),
+        );
         // The last session of a day speaks for it.
         final labelled = [
-          for (final d in chartDateDays(
-            days,
-            minGap: (widest + 6) / dayWidth,
-          ))
+          for (final d in chartDateDays(days, minGap: (widest + 6) / dayWidth))
             days.lastIndexOf(d),
         ];
 
@@ -107,8 +116,8 @@ class VolumeChart extends StatelessWidget {
         double amountTop(int i) {
           final x = left(i, valueSizes[i]);
           final size = valueSizes[i];
-          final above = spots[i].dy - size.height - 8;
-          final below = spots[i].dy + 8;
+          final above = spots[i].dy - size.height - _gap;
+          final below = spots[i].dy + _gap;
           final crossed =
               _crosses(spots, Offset(x, above) & size) &&
               !_crosses(spots, Offset(x, below) & size);
@@ -121,28 +130,16 @@ class VolumeChart extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _Line(
-                    spots,
-                    baseline: baseline,
-                    color: Tokens.accent,
-                    lineColor: Tokens.line,
-                  ),
-                ),
+                child: CustomPaint(painter: _Line(spots, Tokens.heroAccent)),
               ),
               for (final i in labelled) ...[
                 Positioned(
                   left: left(i, valueSizes[i]),
                   top: amountTop(i),
-                  // Where the line or a dot is behind it either way, the
-                  // amount still reads.
-                  child: ColoredBox(
-                    color: Tokens.bg,
-                    child: Text(
-                      format(values[i]),
-                      softWrap: false,
-                      style: valueStyle,
-                    ),
+                  child: Text(
+                    format(values[i]),
+                    softWrap: false,
+                    style: valueStyle,
                   ),
                 ),
                 Positioned(
@@ -162,7 +159,7 @@ class VolumeChart extends StatelessWidget {
 /// Whether the line through [spots] passes through [box].
 bool _crosses(List<Offset> spots, Rect box) {
   // Half the line's width.
-  final area = box.inflate(2);
+  final area = box.inflate(3);
   for (var i = 1; i < spots.length; i++) {
     final a = spots[i - 1];
     final b = spots[i];
@@ -181,27 +178,15 @@ bool _crosses(List<Offset> spots, Rect box) {
 }
 
 class _Line extends CustomPainter {
-  const _Line(
-    this.spots, {
-    required this.baseline,
-    required this.color,
-    required this.lineColor,
-  });
+  const _Line(this.spots, this.color);
 
   final List<Offset> spots;
-  final double baseline;
   final Color color;
-  final Color lineColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawLine(
-      Offset(0, baseline),
-      Offset(size.width, baseline),
-      Paint()
-        ..color = lineColor
-        ..strokeWidth = 1,
-    );
+    // Thinner once there are many, so that the line stays readable.
+    final many = spots.length > 20;
     final path = Path()..moveTo(spots.first.dx, spots.first.dy);
     for (final s in spots.skip(1)) {
       path.lineTo(s.dx, s.dy);
@@ -211,21 +196,19 @@ class _Line extends CustomPainter {
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
+        ..strokeWidth = many ? 4 : 6
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
-    // Smaller dots once there are many, so that the line stays readable.
-    final radius = spots.length > 20 ? 3.0 : 6.0;
+    final paint = Paint()..color = color;
     for (final s in spots) {
-      canvas.drawCircle(s, radius, Paint()..color = color);
+      canvas.drawCircle(s, many ? 3 : 8, paint);
     }
+    // The newest one stands out.
+    canvas.drawCircle(spots.last, many ? 6 : 10, paint);
   }
 
   @override
   bool shouldRepaint(_Line old) =>
-      old.spots.toString() != spots.toString() ||
-      old.baseline != baseline ||
-      old.color != color ||
-      old.lineColor != lineColor;
+      old.spots.toString() != spots.toString() || old.color != color;
 }

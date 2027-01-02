@@ -12,10 +12,9 @@ import '../theme/tokens.dart';
 import 'first_workout_button.dart';
 import 'widgets/display.dart';
 import 'widgets/empty_page.dart';
-import 'widgets/hero_caption.dart';
 import 'widgets/panel_page.dart';
 import 'widgets/plan_tabs_row.dart';
-import 'widgets/primary_button.dart';
+import 'widgets/press_shrink.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/section_head.dart';
 import 'widgets/segments.dart';
@@ -151,12 +150,11 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   int? _planId; // null = All
   String _range = '3M';
 
-  /// Whether the card lists every lift up, not only the first few. Kept here,
-  /// as the card is dropped when it scrolls far away.
+  /// Whether there is a tile for every lift up, not only the first few.
   bool _allLifts = false;
 
-  /// How many lifts the card lists until asked for the rest.
-  static const _fewLifts = 3;
+  /// How many lifts have a tile until asked for the rest.
+  static const _fewLifts = 5;
 
   final _scroll = ScrollController();
 
@@ -171,7 +169,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     setState(() => _allLifts = true);
   }
 
-  /// Back to the first few, from the top of the page: the shorter card would
+  /// Back to the first few, from the top of the page: fewer tiles would
   /// otherwise leave the page far down among the lists.
   void _closeLifts() {
     if (!_allLifts) return;
@@ -308,7 +306,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
               ],
             ),
           ),
-          if (shown.isNotEmpty) _hero(shown, span),
+          if (shown.isNotEmpty) _lifts(shown, span),
           for (final w in lists)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Tokens.side),
@@ -338,9 +336,9 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
   static TextStyle get _count =>
       TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tokens.muted);
 
-  /// The card: how many lifts went up in the chosen plan and range, and each
-  /// of them.
-  Widget _hero(List<_Entry> shown, String span) {
+  /// How many lifts went up in the chosen plan and range, and a tile for each:
+  /// the largest gain first, in the large one.
+  Widget _lifts(List<_Entry> shown, String span) {
     final ups = liftsUp([
       for (final e in shown)
         (
@@ -350,52 +348,169 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
         ),
     ]);
     final exercises = {for (final e in shown) e.exercise.id: e.exercise};
+    // Half a tile's line, less its padding. Once the widest word no longer fits
+    // there, every tile takes the whole line.
+    final half =
+        (MediaQuery.sizeOf(context).width - 2 * Tokens.cardSide - _tileGap) / 2;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(16) / 16 * _widestWord >
+        half - 32;
+    final tiles = [
+      for (final (i, up) in (_allLifts ? ups : ups.take(_fewLifts)).indexed)
+        _LiftTile(
+          key: Key('hero-lift-${up.id}'),
+          exercise: exercises[up.id]!,
+          up: up,
+          // After the first five the colours start again, without the one of
+          // the large tile.
+          colours: Tokens.tiles[i == 0 ? 0 : 1 + (i - 1) % 4],
+          size: i > 0
+              ? 44
+              : ups.length > 2 && !stacked
+              ? 104
+              : 64,
+          onTap: () => _open(exercises[up.id]!),
+        ),
+    ];
+    const gap = SizedBox(width: _tileGap, height: _tileGap);
+    Widget pair(Widget left, Widget right) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: left),
+          gap,
+          Expanded(child: right),
+        ],
+      ),
+    );
+    // The large tile is as high as the two beside it.
+    final beside = stacked
+        ? 0
+        : tiles.length > 2
+        ? 3
+        : tiles.length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Tokens.cardSide),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _summary(ups.length, span, stacked: stacked),
+          if (tiles.isNotEmpty && !stacked) gap,
+          if (stacked)
+            for (final tile in tiles) ...[gap, tile]
+          else if (beside == 1)
+            tiles[0]
+          else if (beside == 2)
+            pair(tiles[0], tiles[1])
+          else if (beside == 3)
+            pair(
+              tiles[0],
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: tiles[1]),
+                  gap,
+                  Expanded(child: tiles[2]),
+                ],
+              ),
+            ),
+          for (
+            var i = stacked ? tiles.length : beside;
+            i < tiles.length;
+            i += 2
+          ) ...[
+            gap,
+            // The last one alone takes the whole line.
+            i + 1 < tiles.length ? pair(tiles[i], tiles[i + 1]) : tiles[i],
+          ],
+        ],
+      ),
+    );
+  }
+
+  static const _tileGap = 8.0;
+
+  /// The widest word of the built-in exercise names, "skullcrusher", in the
+  /// tile's name style at normal text size.
+  static const _widestWord = 97.0;
+
+  /// The card above the tiles: the range, the number of lifts up and a button
+  /// for the tiles not shown. When [stacked], the button goes below, so that
+  /// the number keeps the whole width.
+  Widget _summary(int count, String span, {required bool stacked}) {
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          span,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        Display(
+          count == 0
+              ? 'No lifts up yet'
+              : count == 1
+              ? '1 lift up'
+              : '$count lifts up',
+          52,
+          textKey: const Key('lifts-up'),
+        ),
+      ],
+    );
+    final button = count > _fewLifts ? _seeAll(count) : null;
     return Sheen(
       key: const Key('lifts-card'),
       color: Tokens.hero,
-      radius: Tokens.panelRadius,
+      radius: Tokens.cardRadius,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Tokens.side, 22, Tokens.side, 18),
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 15),
         child: OnHero(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              HeroCaption(span, ''),
-              Display(
-                ups.isEmpty
-                    ? 'No lifts up yet'
-                    : ups.length == 1
-                    ? '1 lift up'
-                    : '${ups.length} lifts up',
-                58,
-                color: Tokens.heroAccent,
-                textKey: const Key('lifts-up'),
-              ),
-              if (ups.isNotEmpty) const SizedBox(height: 10),
-              for (final up in _allLifts ? ups : ups.take(_fewLifts))
-                _HeroLift(
-                  key: Key('hero-lift-${up.id}'),
-                  exercise: exercises[up.id]!,
-                  up: up,
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    text,
+                    if (button != null) ...[const SizedBox(height: 8), button],
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: text),
+                    if (button != null) ...[const SizedBox(width: 8), button],
+                  ],
                 ),
-              if (ups.length > _fewLifts) ...[
-                const SizedBox(height: 6),
-                PrimaryButton(
-                  _allLifts ? 'Show fewer' : 'See all ${ups.length}',
-                  _toggleLifts,
-                  key: const Key('see-all'),
-                  background: Tokens.heroAccent,
-                  foreground: Tokens.hero,
-                  height: 50,
-                  glossy: true,
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );
   }
+
+  Widget _seeAll(int count) => PressShrink(
+    builder: (states) => FilledButton(
+      key: const Key('see-all'),
+      statesController: states,
+      onPressed: _toggleLifts,
+      style: FilledButton.styleFrom(
+        backgroundColor: Tokens.deep,
+        foregroundColor: Tokens.text,
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.only(left: 16, right: 10),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _allLifts ? 'Fewer' : 'All $count',
+            semanticsLabel: _allLifts
+                ? 'Show fewer lifts'
+                : 'See all $count lifts',
+          ),
+          const SizedBox(width: 2),
+          Icon(_allLifts ? Icons.expand_less : Icons.expand_more, size: 20),
+        ],
+      ),
+    ),
+  );
 
   /// The lifts of one body part, under its name.
   List<Widget> _section(String group, List<_Entry> rows) {
@@ -423,6 +538,9 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
     final bw = e.equipment == 'Bodyweight';
     final sets = [for (final s in entry.sessions) ...s.sets];
     final oneRm = bestOneRepMax(sets);
+    final change = entry.sessions.length < 2
+        ? null
+        : _changeText(entry.sessions);
     return SheetRow(
       e.name,
       bw || oneRm <= 0
@@ -430,9 +548,13 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
           : '1RM ${fmtKg((oneRm * 2).round() / 2)} kg',
       key: Key('progress-row-${e.id}'),
       value: fmtSet(bestSet(sets)!, bodyweight: bw),
-      valueCaption: entry.sessions.length < 2
-          ? null
-          : _changeText(entry.sessions),
+      valueSize: 20,
+      valueColor: Tokens.text,
+      valueCaption: change,
+      // Only a gain stands out.
+      valueCaptionColor: change != null && change.startsWith('+')
+          ? Tokens.accent
+          : null,
       onTap: () => _open(e),
       first: first,
     );
@@ -448,82 +570,105 @@ String _changeText(List<ExerciseSession> sessions) {
   return kg != 0 ? fmtChange(kg: kg) : fmtChange(reps: last.reps - first.reps);
 }
 
-/// One lift that went up: its name and sets, and how much on the right.
-class _HeroLift extends StatelessWidget {
-  const _HeroLift({super.key, required this.exercise, required this.up});
+/// One lift that went up: how much, its name and its sets. A tap opens the
+/// exercise's own screen.
+class _LiftTile extends StatelessWidget {
+  const _LiftTile({
+    super.key,
+    required this.exercise,
+    required this.up,
+    required this.colours,
+    required this.size,
+    required this.onTap,
+  });
 
   final Exercise exercise;
   final LiftUp up;
+  final TileColours colours;
+
+  /// The font size of the number. It shrinks to the tile's width.
+  final double size;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final bw = exercise.equipment == 'Bodyweight';
     // "+5 kg": the number is large, the unit small.
     final space = up.change.lastIndexOf(' ');
-    final small = TextStyle(
-      fontSize: 15,
-      fontWeight: FontWeight.w700,
-      color: Tokens.heroAccent,
+    final name = TextStyle(
+      fontSize: 16,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+      color: colours.text,
     );
-    // On a dark card only the change stays in the accent.
-    final dark = Tokens.darkCards;
-    final rule = dark
-        ? BorderSide(color: Tokens.onHero.withValues(alpha: 0.15))
-        : BorderSide(color: Tokens.heroAccent, width: 2);
     return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.only(top: 10, bottom: 8),
-        decoration: BoxDecoration(border: Border(top: rule)),
-        child: LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              Expanded(
+      child: Semantics(
+        button: true,
+        // The fill hides the ink, so the tile shrinks while pressed.
+        child: PressShrink(
+          builder: (states) => InkWell(
+            statesController: states,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(Tokens.cardRadius),
+            child: Sheen(
+              color: colours.fill,
+              radius: Tokens.cardRadius,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 112),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      exercise.name,
-                      style: small.copyWith(
-                        fontSize: 17,
-                        color: dark ? Tokens.onHero : null,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            up.change.substring(0, space),
+                            // Already large, so it grows less than the rest.
+                            textScaler: MediaQuery.textScalerOf(
+                              context,
+                            ).clamp(maxScaleFactor: 1.3),
+                            style: TextStyle(
+                              fontSize: size,
+                              height: 1,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.045 * size,
+                              color: colours.text,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            up.change.substring(space + 1),
+                            style: name.copyWith(fontSize: size > 44 ? 20 : 16),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      '${fmtSet(up.before, bodyweight: bw)} → '
-                      '${fmtSet(up.after, bodyweight: bw)}',
-                      style: dark
-                          ? small.copyWith(color: Tokens.muted)
-                          : small,
+                    const SizedBox(height: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(exercise.name, style: name),
+                        Text(
+                          '${fmtSet(up.before, bodyweight: bw)} → '
+                          '${fmtSet(up.after, bodyweight: bw)}',
+                          style: name.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: colours.small,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth * 0.42,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        up.change.substring(0, space),
-                        style: small.copyWith(
-                          fontSize: 36,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.26,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(up.change.substring(space + 1), style: small),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -571,8 +716,19 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
             _header(e, step),
             if (async.hasError) _inset(Text('Could not load: ${async.error}')),
             if (all != null && all.isNotEmpty) ...[
-              _nextCard(all, prefs, step, bw),
-              ..._volume(inRange, bw),
+              _inset(side: Tokens.cardSide, _nextCard(all, prefs, step, bw)),
+              _inset(side: Tokens.cardSide, top: 8, _volume(inRange, bw)),
+              _inset(
+                side: Tokens.cardSide,
+                top: 8,
+                Segments<String>(
+                  values: _ranges.keys.toList(),
+                  selected: _range,
+                  label: (r) => r,
+                  glossy: true,
+                  onSelect: (r) => setState(() => _range = r),
+                ),
+              ),
               ..._history(all, now, bw),
             ],
           ],
@@ -581,42 +737,53 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     );
   }
 
-  Widget _inset(Widget child, {double top = 0}) => Padding(
-    padding: EdgeInsets.fromLTRB(Tokens.side, top, Tokens.side, 0),
-    child: child,
-  );
+  Widget _inset(Widget child, {double top = 0, double side = Tokens.side}) =>
+      Padding(padding: EdgeInsets.fromLTRB(side, top, side, 0), child: child);
 
   Widget _header(Exercise e, double step) {
+    // "Chest, dumbbell", but "EZ bar" and "Smith machine" keep their capitals.
+    final equipment =
+        e.equipment.startsWith('EZ') || e.equipment.startsWith('Smith')
+        ? e.equipment
+        : e.equipment.toLowerCase();
     final small = TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w500,
       color: Tokens.muted,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Tokens.side, 12, Tokens.side, 18),
+      padding: const EdgeInsets.fromLTRB(Tokens.cardSide, 12, Tokens.side, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               const RoundBackButton(key: Key('detail-back')),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text('${e.muscle} · ${e.equipment}', style: small),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text('${e.muscle}, $equipment', style: small),
+                    Text('Step ${fmtKg(step)} kg', style: small),
+                  ],
+                ),
               ),
-              const SizedBox(width: 12),
-              Text('Step ${fmtKg(step)} kg', style: small),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            e.name,
-            key: const Key('detail-title'),
-            style: const TextStyle(
-              fontSize: 40,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1.6,
-              height: 1,
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: Tokens.side - Tokens.cardSide),
+            child: Text(
+              e.name,
+              key: const Key('detail-title'),
+              style: const TextStyle(
+                fontSize: 36,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.26,
+                height: 1.05,
+              ),
             ),
           ),
         ],
@@ -640,16 +807,16 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     final lastWeight = hitTop ? target.weightKg - step : target.weightKg;
     String reps(int n) => '$n ${n == 1 ? 'rep' : 'reps'}';
     const small = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+    // The same as the large tile on Progress.
+    final colours = Tokens.tiles.first;
     return Sheen(
       key: const Key('next-card'),
-      color: Tokens.hero,
-      radius: 32,
+      color: colours.fill,
+      radius: Tokens.cardRadius,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Tokens.side,
-          vertical: 22,
-        ),
-        child: OnHero(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: colours.text),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -664,7 +831,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
               const SizedBox(height: 2),
               Display(
                 '${fmtLoad(target.weightKg, bodyweight: bw)} × ${target.reps}',
-                58,
+                62,
                 textKey: const Key('next-target'),
               ),
               const SizedBox(height: 6),
@@ -678,8 +845,8 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
                           '${reps(prefs.repsHigh)} on every set.',
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
                 ),
               ),
             ],
@@ -689,16 +856,14 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     );
   }
 
-  /// The volume of each session in the range, the change since the first one,
-  /// and the range. Bodyweight sets store only the added weight, so those
-  /// exercises count reps.
-  List<Widget> _volume(List<ExerciseSession> inRange, bool bw) {
+  /// The volume of each session in the range and the change since the first
+  /// one. Bodyweight sets store only the added weight, so those exercises
+  /// count reps.
+  Widget _volume(List<ExerciseSession> inRange, bool bw) {
     double amount(ExerciseSession s) => bw
         ? s.sets.fold(0, (a, set) => a + set.reps).toDouble()
         : volumeKg(s.sets);
-    String format(double v) => bw
-        ? '${fmtThousands(v)} ${v == 1 ? 'rep' : 'reps'}'
-        : '${fmtThousands(v)} kg';
+    const small = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
 
     Widget? change;
     if (inRange.length > 1 && amount(inRange.first) > 0) {
@@ -711,72 +876,56 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
             ? 'Same as $since'
             : '${percent > 0 ? '+' : '−'}${percent.abs()}% since $since',
         key: const Key('volume-change'),
-        style: TextStyle(
-          fontSize: 17,
+        style: small.copyWith(
           fontWeight: FontWeight.w700,
-          color: percent > 0
-              ? Tokens.accent
-              : percent < 0
-              ? Tokens.down
-              : Tokens.muted,
+          color: percent == 0
+              ? Tokens.onHero
+              : Tokens.onCard(
+                  percent > 0 ? Tokens.heroAccent : Tokens.down,
+                  min: 4.5,
+                ),
         ),
       );
     }
 
-    return [
-      _inset(
-        top: 20,
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            Text(
-              bw ? 'Total reps' : 'Total volume',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4,
+    return Sheen(
+      key: const Key('volume-card'),
+      color: Tokens.hero,
+      radius: Tokens.cardRadius,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
+        child: OnHero(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  Text(bw ? 'Total reps' : 'Total volume, kg', style: small),
+                  ?change,
+                ],
               ),
-            ),
-            ?change,
-          ],
-        ),
-      ),
-      if (inRange.isEmpty)
-        _inset(
-          top: 40,
-          Padding(
-            padding: const EdgeInsets.only(bottom: 26),
-            child: Text(
-              'No sessions in this range.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Tokens.muted),
-            ),
-          ),
-        )
-      else
-        _inset(
-          top: 12,
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: VolumeChart(
-              key: const Key('progress-chart'),
-              points: [for (final s in inRange) (s.date, amount(s))],
-              format: format,
-            ),
+              const SizedBox(height: 10),
+              if (inRange.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 30),
+                  child: Text(
+                    'No sessions in this range.',
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else
+                VolumeChart(
+                  key: const Key('progress-chart'),
+                  points: [for (final s in inRange) (s.date, amount(s))],
+                  format: fmtThousands,
+                ),
+            ],
           ),
         ),
-      _inset(
-        Segments<String>(
-          values: _ranges.keys.toList(),
-          selected: _range,
-          label: (r) => r,
-          glossy: true,
-          onSelect: (r) => setState(() => _range = r),
-        ),
       ),
-    ];
+    );
   }
 
   /// Every session of the exercise, newest first, whatever range is chosen.
@@ -805,18 +954,44 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
           ],
         ),
       ),
-      for (final (i, s) in all.reversed.indexed)
+      for (final s in all.reversed)
         _inset(
-          SheetRow(
-            date(s.date),
-            '',
-            captionWidget: SetTokens(s.sets, bodyweight: bw),
-            // The session's volume; none for bodyweight alone.
-            value: volumeKg(s.sets) > 0
-                ? '${fmtThousands(volumeKg(s.sets))} kg'
-                : null,
-            valueSize: 20,
-            first: i == 0,
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: Tokens.line, width: 1.5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      date(s.date),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    // The session's volume; none for bodyweight alone.
+                    if (volumeKg(s.sets) > 0)
+                      Text(
+                        '${fmtThousands(volumeKg(s.sets))} kg',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Tokens.accent,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                SetTokens(s.sets, bodyweight: bw),
+              ],
+            ),
           ),
         ),
     ];

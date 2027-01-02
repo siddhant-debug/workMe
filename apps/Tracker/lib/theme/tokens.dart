@@ -44,6 +44,9 @@ class Palette {
   final Color down;
 }
 
+/// A coloured tile: its fill, the text on it and the small text on it.
+typedef TileColours = ({Color fill, Color text, Color small});
+
 /// The first one is the default. Its app icon uses the same purple and lime.
 const _palettes = [
   Palette(
@@ -195,13 +198,52 @@ class Tokens {
 
   /// The fill of a helping muscle: the hero colour, or a faded accent where
   /// that would look the same as a main muscle.
-  static Color get helping => hero == accent
-      ? Color.alphaBlend(accent.withValues(alpha: 0.35), control)
-      : hero;
+  static Color get helping => hero == accent ? _faded : hero;
 
-  /// [colour] on a hero card, when it can be read there.
-  static Color onCard(Color colour) =>
-      contrast(colour, hero) >= 3 ? colour : onHero;
+  static Color get _faded =>
+      Color.alphaBlend(accent.withValues(alpha: 0.35), control);
+
+  /// A dark shade of the theme's main colour, for what sits on a hero card.
+  /// White can be read on it.
+  static Color get deep {
+    // The accents are lighter than the hero colours, so they need more black.
+    final light = darkCards || hero == accent;
+    return Color.lerp(
+      darkCards ? accent : hero,
+      Colors.black,
+      light ? .7 : .4,
+    )!;
+  }
+
+  /// The colours of the lift tiles, in order: the first is the large one. Where
+  /// the cards already have the accent, the first two are pale shades of it.
+  static List<TileColours> get tiles {
+    final same = hero == accent;
+    final main = darkCards ? accent : hero;
+    TileColours dark(Color fill) => (fill: fill, text: bg, small: bg);
+    return [
+      dark(same ? Color.lerp(hero, Colors.white, 0.8)! : accent),
+      dark(Color.lerp(main, Colors.white, same ? 0.4 : 0.6)!),
+      (fill: deep, text: text, small: text),
+      // Dark cards would blend into the page, so these two are lighter there.
+      if (darkCards) ...[
+        (
+          fill: Color.lerp(control, Colors.white, 0.1)!,
+          text: text,
+          small: muted,
+        ),
+        (fill: _faded, text: text, small: text),
+      ] else ...[
+        (fill: control, text: text, small: muted),
+        (fill: hero, text: onHero, small: onHero),
+      ],
+    ];
+  }
+
+  /// [colour] on a hero card, when it can be read there. Small text asks for a
+  /// [min] of 4.5.
+  static Color onCard(Color colour, {double min = 3}) =>
+      contrast(colour, hero) >= min ? colour : onHero;
 
   /// The WCAG contrast ratio of two opaque colours, 1 to 21.
   static double contrast(Color a, Color b) {
@@ -212,6 +254,10 @@ class Tokens {
 
   static const side = 22.0;
   static const panelRadius = 34.0;
+
+  /// Cards and tiles come closer to the screen's edge than text does.
+  static const cardSide = 12.0;
+  static const cardRadius = 28.0;
 
   /// The corners of buttons: a pill up to 58 high. A taller one, with a long
   /// label, keeps these corners so they never cut into the text.

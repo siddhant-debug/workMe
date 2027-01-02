@@ -136,6 +136,30 @@ void main() {
         atLeast(4.5, Tokens.onHero, Tokens.hero, 'onHero on hero');
         atLeast(3, Tokens.heroAccent, Tokens.hero, 'heroAccent on hero');
         atLeast(3, Tokens.down, Tokens.bg, 'down on bg');
+        // The volume change is small text.
+        for (final c in [Tokens.heroAccent, Tokens.down]) {
+          atLeast(
+            4.5,
+            Tokens.onCard(c, min: 4.5),
+            Tokens.hero,
+            'change on hero',
+          );
+        }
+        if (Tokens.darkCards) {
+          final [fourth, fifth] = [
+            for (final t in Tokens.tiles.skip(3)) t.fill,
+          ];
+          atLeast(1.5, fourth, Tokens.bg, 'fourth tile on the page');
+          atLeast(1.5, fifth, Tokens.bg, 'fifth tile on the page');
+          atLeast(1.5, fourth, fifth, 'fourth and fifth tile');
+        }
+        for (final (i, tile) in Tokens.tiles.indexed) {
+          atLeast(4.5, tile.text, tile.fill, 'text on tile $i');
+          atLeast(4.5, tile.small, tile.fill, 'small text on tile $i');
+        }
+        atLeast(4.5, Tokens.text, Tokens.deep, 'text on deep');
+        // No two of the five tiles look the same.
+        expect({for (final t in Tokens.tiles) t.fill}, hasLength(5));
         // A helping muscle never looks like a main one.
         expect(Tokens.helping, isNot(Tokens.accent));
       });
@@ -412,9 +436,11 @@ void main() {
         });
         await pumpScreen(t, const ProgressView());
         expectReadableCards(t);
-        await t.tap(find.byKey(Key('progress-row-${bench.id}')));
+        expectReadableWords(t, find.byType(ProgressView));
+        await t.tap(find.byKey(Key('hero-lift-${bench.id}')));
         await settle(t);
         expectReadableCards(t);
+        expectReadableWords(t, find.byType(Scaffold).last);
       });
 
       testWidgets('History, this week and past weeks', (t) async {

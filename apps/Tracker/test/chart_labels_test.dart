@@ -79,7 +79,7 @@ void main() {
   final date = RegExp(
     r'^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$',
   );
-  final amount = RegExp(r' kg$');
+  final amount = RegExp(r'^[\d,]+$');
 
   /// The chart's labels that match [pattern], left to right.
   List<({String text, Rect rect})> labels(WidgetTester t, [RegExp? pattern]) {
@@ -145,7 +145,7 @@ void main() {
     final dates = labels(t);
     final amounts = labels(t, amount);
     expect([for (final l in dates) l.text], at.map(text).toList());
-    expect([for (final l in amounts) l.text], ['400 kg', '425 kg', '450 kg']);
+    expect([for (final l in amounts) l.text], ['400', '425', '450']);
     for (var i = 0; i < dates.length; i++) {
       expect(
         amounts[i].rect.center.dx,
@@ -172,7 +172,7 @@ void main() {
     await pumpDetail(t);
     expect([for (final l in labels(t)) l.text], ['2 Nov', '4 Dec']);
     // The later session of the day speaks for it.
-    expect(labels(t, amount).last.text, '450 kg');
+    expect(labels(t, amount).last.text, '450');
   });
 
   testWidgets('a long history still has its dates, after a range change', (
@@ -207,8 +207,7 @@ void main() {
     });
   }
 
-  // The largest iOS text size. The screen's header already overflows there,
-  // which is not about the chart, so layout overflows are set aside.
+  // The largest iOS text size.
   for (final (name, days) in [
     ('far apart', [77, 16, 0]),
     ('one just before today', [77, 5, 3, 1, 0]),
@@ -216,18 +215,8 @@ void main() {
   ]) {
     testWidgets('dates stay on screen and apart at text 3.1, $name', (t) async {
       await log(t, [for (final ago in days) DateTime(2026, 12, 16 - ago, 9)]);
-      final errors = <FlutterErrorDetails>[];
-      final report = FlutterError.onError;
-      FlutterError.onError = errors.add;
-      try {
-        await pumpDetail(t, width: 320, text: 3.1);
-      } finally {
-        FlutterError.onError = report;
-      }
-      for (final e in errors) {
-        expect(e.exceptionAsString(), contains('overflowed'));
-      }
-
+      await pumpDetail(t, width: 320, text: 3.1);
+      expect(t.takeException(), isNull);
       expect(labels(t).last.text, '16 Dec');
       expectApart(t, 320);
     });

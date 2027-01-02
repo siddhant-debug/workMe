@@ -16,9 +16,13 @@ class SheetRow extends StatelessWidget {
     this.first = false,
     this.tapIcon = Icons.chevron_right,
     this.valueSize = 26,
+    this.valueColor,
   });
 
   final double valueSize;
+
+  /// Null is the accent.
+  final Color? valueColor;
 
   final String title;
   final String caption;
@@ -96,7 +100,7 @@ class SheetRow extends StatelessWidget {
                             fontSize: valueSize,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.035 * valueSize,
-                            color: Tokens.accent,
+                            color: valueColor ?? Tokens.accent,
                           ),
                         ),
                       ),

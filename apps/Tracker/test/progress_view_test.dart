@@ -262,9 +262,11 @@ void main() {
     expect(find.byKey(const Key('progress-chart')), findsOneWidget);
     expect(find.text('Best 52.5×6'), findsOneWidget);
     expect(find.text('1RM about 63 kg'), findsOneWidget); // 52.5 x 1.2
-    // Once on the chart and once in its past session.
-    expect(find.text('900 kg'), findsNWidgets(2));
-    expect(find.text('315 kg'), findsNWidgets(2));
+    // On the chart, and with the unit in its past session.
+    for (final volume in ['900', '315']) {
+      expect(find.text(volume), findsOneWidget);
+      expect(find.text('$volume kg'), findsOneWidget);
+    }
   });
 
   testWidgets('the range changes which sessions the chart shows', (t) async {

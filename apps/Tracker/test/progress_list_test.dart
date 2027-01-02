@@ -1,6 +1,7 @@
-// The Progress list: the card of lifts up, the body parts, and its layout.
+// The Progress list: the tiles of lifts up, the body parts, and its layout.
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/exercise_catalogue.dart';
@@ -10,6 +11,7 @@ import 'package:tracker/main.dart';
 import 'package:tracker/state/providers.dart';
 import 'package:tracker/theme/tokens.dart';
 import 'package:tracker/ui/progress_view.dart';
+import 'package:tracker/ui/widgets/segments.dart';
 
 import 'support/app_font.dart';
 import 'support/widget_harness.dart';
@@ -127,12 +129,12 @@ void main() {
       expect(find.text(caption), findsOneWidget, reason: range);
       expect(heroCount(t), count, reason: range);
     }
-    // The card shows three of the five until asked for the rest.
-    expect(lifts(), findsNWidgets(3));
-    expect(find.text('See all 5'), findsOneWidget);
+    // Five tiles need no button.
+    expect(lifts(), findsNWidgets(5));
+    expect(find.byKey(const Key('see-all')), findsNothing);
   });
 
-  testWidgets('See all shows every lift, Show fewer three again', (t) async {
+  testWidgets('All shows every lift, Fewer five again', (t) async {
     // Weighted only: bodyweight lifts come after the others.
     final ids = [
       for (final e
@@ -148,25 +150,25 @@ void main() {
       }
     });
     await pump(t, size: const Size(390, 844));
-    expect(lifts(), findsNWidgets(3));
+    expect(lifts(), findsNWidgets(5));
     // The largest gain is first; the smallest waits.
     expect(find.byKey(Key('hero-lift-${ids.last}')), findsOneWidget);
     expect(find.byKey(Key('hero-lift-${ids.first}')), findsNothing);
     final button = find.byKey(const Key('see-all'));
     expectTapTarget(t, button);
-    expect(find.text('See all 12'), findsOneWidget);
+    expect(find.text('All 12'), findsOneWidget);
     await choose(t, button);
     expect(lifts(), findsNWidgets(12));
     await t.ensureVisible(button);
     await t.pumpAndSettle();
-    expect(find.text('Show fewer'), findsOneWidget);
+    expect(find.text('Fewer'), findsOneWidget);
     await choose(t, button);
-    expect(lifts(), findsNWidgets(3));
+    expect(lifts(), findsNWidgets(5));
     expect(t.takeException(), isNull);
   });
 
   testWidgets('another range or plan closes the list again', (t) async {
-    final ids = [for (final e in (await db.catalogue()).take(5)) e.id];
+    final ids = [for (final e in (await db.catalogue()).take(7)) e.id];
     await t.runAsync(() async {
       for (final id in ids) {
         await ago(8, id, 40, 8);
@@ -177,13 +179,13 @@ void main() {
     });
     await pump(t);
     await choose(t, find.byKey(const Key('see-all')));
-    expect(lifts(), findsNWidgets(5));
+    expect(lifts(), findsNWidgets(7));
     await range(t, '1M');
-    expect(lifts(), findsNWidgets(3));
-    await choose(t, find.byKey(const Key('see-all')));
     expect(lifts(), findsNWidgets(5));
+    await choose(t, find.byKey(const Key('see-all')));
+    expect(lifts(), findsNWidgets(7));
     await choose(t, find.byKey(const Key('plan-tab-1')));
-    expect(lifts(), findsNWidgets(3));
+    expect(lifts(), findsNWidgets(5));
   });
 
   /// How far down the page is scrolled.
@@ -225,20 +227,24 @@ void main() {
           await t.pumpAndSettle();
           expectTapTarget(t, button);
           await choose(t, button);
-          await t.scrollUntilVisible(button, 200, scrollable: list);
-          await Scrollable.ensureVisible(t.element(button), alignment: 0.5);
+          expect(lifts(), findsNWidgets(8));
+          // Down to the last tile: nothing overflows on the way.
+          await Scrollable.ensureVisible(t.element(lifts().last));
           await t.pumpAndSettle();
           expect(t.takeException(), isNull);
+          expectInside(t, lifts(), size);
           expect(offset(t), greaterThan(0));
         }
 
-        // Show fewer.
+        // Fewer.
         await openAndGoDown();
+        await Scrollable.ensureVisible(t.element(button), alignment: 0.5);
+        await t.pumpAndSettle();
         await choose(t, button);
         expect(offset(t), 0);
         // A swipe to another plan.
         await openAndGoDown();
-        await t.fling(button, const Offset(-250, 0), 1500);
+        await t.fling(lifts().last, const Offset(-250, 0), 1500);
         await t.pumpAndSettle();
         expect(offset(t), 0);
         expect(t.takeException(), isNull);
@@ -246,17 +252,161 @@ void main() {
     }
   }
 
-  testWidgets('three lifts up need no button', (t) async {
-    final ids = [for (final e in (await db.catalogue()).take(3)) e.id];
+  for (final n in [1, 2, 3, 4, 5]) {
+    testWidgets('$n up: the tiles fill the width, with no button', (t) async {
+      // Weighted only, so the first has the largest gain.
+      final ids = [
+        for (final e
+            in (await db.catalogue())
+                .where((e) => e.equipment != 'Bodyweight')
+                .take(n))
+          e.id,
+      ];
+      await t.runAsync(() async {
+        for (final (i, id) in ids.indexed) {
+          await ago(8, id, 40, 8);
+          await ago(1, id, 50.0 - i, 8);
+        }
+      });
+      await pump(t, size: const Size(390, 2000));
+      expect(t.takeException(), isNull);
+      expect(find.byKey(const Key('see-all')), findsNothing);
+      expect(lifts(), findsNWidgets(n));
+      Rect tile(int i) => t.getRect(find.byKey(Key('hero-lift-${ids[i]}')));
+      final card = t.getRect(find.byKey(const Key('lifts-card')));
+      expect(card.left, Tokens.cardSide);
+      expect(card.right, 390 - Tokens.cardSide);
+      expect(tile(0).left, card.left);
+      expect(tile(0).top, card.bottom + 8);
+      // Each line of tiles ends where the card does.
+      expect(tile(n == 1 ? 0 : 1).right, card.right);
+      expect(tile(n - 1).right, card.right);
+      if (n == 2) expect(tile(0).height, tile(1).height);
+      if (n >= 3) {
+        // The large one is as high as the two beside it.
+        expect(tile(1).top, tile(0).top);
+        expect(tile(2).bottom, tile(0).bottom);
+        expect(tile(1).left, tile(0).right + 8);
+      }
+      // Alone on its line, it takes all of it.
+      if (n == 4) expect(tile(3).left, card.left);
+    });
+  }
+
+  testWidgets('every tile opens its own exercise, in the chosen range', (
+    t,
+  ) async {
+    final some = [
+      for (final e
+          in (await db.catalogue())
+              .where((e) => e.equipment != 'Bodyweight')
+              .take(7))
+        e,
+    ];
     await t.runAsync(() async {
-      for (final id in ids) {
-        await ago(8, id, 40, 8);
-        await ago(1, id, 45, 8);
+      for (final (i, e) in some.indexed) {
+        await ago(8, e.id, 40, 8);
+        await ago(1, e.id, 50.0 - i, 8);
       }
     });
+    await pump(t, size: const Size(390, 844));
+    await range(t, '1M');
+    await choose(t, find.byKey(const Key('see-all')));
+    for (final e in some) {
+      final tile = find.byKey(Key('hero-lift-${e.id}'));
+      await Scrollable.ensureVisible(t.element(tile), alignment: 0.5);
+      await t.pumpAndSettle();
+      expectTapTarget(t, tile);
+      await t.tap(tile);
+      await settle(t);
+      expect(
+        t.widget<Text>(find.byKey(const Key('detail-title'))).data,
+        e.name,
+      );
+      expect(
+        t.widget<Segments<String>>(find.byType(Segments<String>)).selected,
+        '1M',
+      );
+      await t.tap(find.byKey(const Key('detail-back')));
+      await settle(t);
+      // Back on the same list, still open.
+      expect(lifts(), findsNWidgets(7));
+    }
+  });
+
+  for (final (size, scales) in [
+    (const Size(320, 568), [1.0, 1.4, 2.0]),
+    (const Size(390, 844), [1.0, 1.4, 2.0, 3.1]),
+  ]) {
+    for (final text in scales) {
+      testWidgets('no built-in name breaks inside a word on a tile '
+          '${size.width.toInt()} wide at $text', (t) async {
+        final all = (await t.runAsync(() => db.catalogue()))!;
+        await t.runAsync(() async {
+          for (final e in all) {
+            await ago(8, e.id, 40, 8);
+            await ago(1, e.id, 45, 8);
+          }
+        });
+        await pump(t, size: size, text: text);
+        await choose(t, find.byKey(const Key('see-all')));
+        final broken = <String>[];
+        for (final e in all) {
+          final name = t.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.byKey(Key('hero-lift-${e.id}')),
+              matching: find.text(e.name),
+            ),
+          );
+          // A line may end at a space or after a hyphen, nowhere else.
+          for (final word in RegExp(r'[^ -]+').allMatches(e.name)) {
+            final lines = {
+              for (final box in name.getBoxesForSelection(
+                TextSelection(baseOffset: word.start, extentOffset: word.end),
+              ))
+                box.top,
+            };
+            if (lines.length > 1) broken.add('${e.name}: ${word[0]}');
+          }
+        }
+        expect(broken, isEmpty);
+      });
+    }
+  }
+
+  for (final size in [const Size(320, 568), const Size(390, 844)]) {
+    testWidgets('the headline never shrinks as text grows, '
+        '${size.width.toInt()} wide', (t) async {
+      await t.runAsync(() async {
+        for (final e in (await db.catalogue()).take(12)) {
+          await ago(8, e.id, 40, 8);
+          await ago(1, e.id, 45, 8);
+        }
+      });
+      double? normal;
+      for (final text in [1.0, 1.4, 2.0, 3.1]) {
+        await pump(t, size: size, text: text);
+        final height = t.getRect(find.byKey(const Key('lifts-up'))).height;
+        normal ??= height;
+        expect(height, greaterThanOrEqualTo(normal - 0.5), reason: '$text');
+        expect(t.takeException(), isNull);
+      }
+    });
+  }
+
+  testWidgets('a tile is one button to a screen reader', (t) async {
+    final handle = t.ensureSemantics();
+    await t.runAsync(() async {
+      await ago(8, bench.id, 50, 8);
+      await ago(1, bench.id, 55, 8);
+    });
     await pump(t);
-    expect(find.byKey(const Key('see-all')), findsNothing);
-    expect(lifts(), findsNWidgets(3));
+    final node = t.getSemantics(find.byKey(Key('hero-lift-${bench.id}')));
+    expect(node.label, contains('+5'));
+    expect(node.label, contains(bench.name));
+    expect(node.label, contains('50×8 → 55×8'));
+    expect(node.flagsCollection.isButton, isTrue);
+    handle.dispose();
   });
 
   testWidgets('the hero follows the group', (t) async {
@@ -334,10 +484,7 @@ void main() {
     expect(find.text('Past 3 months'), findsOneWidget);
   });
 
-  for (final (days, caption) in [
-    (90, 'Past 3 months'),
-    (89, 'Since 18 Sep'),
-  ]) {
+  for (final (days, caption) in [(90, 'Past 3 months'), (89, 'Since 18 Sep')]) {
     testWidgets('a first session $days days ago reads "$caption"', (t) async {
       await t.runAsync(() => ago(days, bench.id, 50, 8));
       await pump(t);
@@ -385,7 +532,9 @@ void main() {
     }
   }
 
-  testWidgets('one session: listed in its body part, with no change', (t) async {
+  testWidgets('one session: listed in its body part, with no change', (
+    t,
+  ) async {
     await t.runAsync(() async {
       await ago(1, bench.id, 102.5, 12);
       await ago(200, pull.id, 40, 8);
@@ -408,25 +557,31 @@ void main() {
     expect(row, findsOneWidget);
   });
 
-  testWidgets('a change is grey, up or down, and the muscle is left out', (
-    t,
-  ) async {
-    await t.runAsync(() async {
-      await ago(8, bench.id, 50, 8);
-      await ago(1, bench.id, 55, 8);
-      await ago(8, pull.id, 40, 8);
-      await ago(1, pull.id, 35, 8);
-    });
-    await pump(t);
-    for (final change in ['+5 kg', '−5 kg']) {
-      final in_ = find.descendant(
-        of: find.byWidgetPredicate((w) => '${w.key}'.contains('progress-row-')),
-        matching: find.text(change),
-      );
-      expect(t.widget<Text>(in_).style!.color, Tokens.muted, reason: change);
-    }
-    expect(find.textContaining('${bench.muscle} ·'), findsNothing);
-  });
+  testWidgets(
+    'a gain has the accent, a loss is grey, and the muscle is left out',
+    (t) async {
+      await t.runAsync(() async {
+        await ago(8, bench.id, 50, 8);
+        await ago(1, bench.id, 55, 8);
+        await ago(8, pull.id, 40, 8);
+        await ago(1, pull.id, 35, 8);
+      });
+      await pump(t);
+      for (final (change, color) in [
+        ('+5 kg', Tokens.accent),
+        ('−5 kg', Tokens.muted),
+      ]) {
+        final in_ = find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => '${w.key}'.contains('progress-row-'),
+          ),
+          matching: find.text(change),
+        );
+        expect(t.widget<Text>(in_).style!.color, color, reason: change);
+      }
+      expect(find.textContaining('${bench.muscle} ·'), findsNothing);
+    },
+  );
 
   testWidgets('bodyweight reads BW in the hero and the row', (t) async {
     await t.runAsync(() async {
