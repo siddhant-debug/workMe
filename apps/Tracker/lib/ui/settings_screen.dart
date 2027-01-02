@@ -15,13 +15,17 @@ import 'privacy_screen.dart';
 import 'setup_screen.dart';
 import 'share_origin.dart';
 import 'widgets/display.dart';
-import 'widgets/hero_caption.dart';
-import 'widgets/panel_page.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/round_back_button.dart';
 import 'widgets/section_head.dart';
+import 'widgets/sheen.dart';
 import 'widgets/sheet_row.dart';
 import 'widgets/square_button.dart';
+
+/// The margin of the cards. Rows sit [_indent] further in, as their text does.
+const _side = 12.0;
+const _indent = 10.0;
+const _cardRadius = 28.0;
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -93,33 +97,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await tools.share(file.path, origin: origin);
   }
 
+  /// One sheet for both ways back: a file, or a copy the app kept.
   Future<void> _restore() async {
-    final tools = ref.read(fileToolsProvider);
-    final picked = await tools.pickBackup();
-    if (picked == null || !mounted) return;
-    await _replaceWith(picked);
-  }
-
-  /// Lists the automatic copies and restores the one the user taps.
-  Future<void> _restoreAuto() async {
     final tools = ref.read(fileToolsProvider);
     final docs = await tools.documentsFolder();
     final files = listAutoBackups(docs);
     final undo = File(beforeRestorePath(docs));
     final canUndo = undo.existsSync();
     if (!mounted) return;
-    if (files.isEmpty && !canUndo) {
-      _say('No automatic copies yet. One is made when you finish a workout.');
-      return;
-    }
     final now = ref.read(clockProvider)();
-    final picked = await showModalBottomSheet<String>(
+    // An empty answer is "From a file": a path is never empty.
+    var picked = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Tokens.bg,
       builder: (sheet) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           children: [
+            ListTile(
+              key: const Key('restore-file'),
+              title: const Text('From a file'),
+              subtitle: const Text('A backup you saved'),
+              onTap: () => Navigator.of(sheet).pop(''),
+            ),
             if (canUndo)
               ListTile(
                 key: const Key('undo-restore'),
@@ -134,13 +134,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ListTile(
                 key: Key('auto-${p.basename(f)}'),
                 title: Text(p.basename(f)),
-                subtitle: Text(agoText(autoBackupDay(f)!, now)),
+                subtitle: Text(
+                  'Automatic copy, ${agoText(autoBackupDay(f)!, now)}',
+                ),
                 onTap: () => Navigator.of(sheet).pop(f),
+              ),
+            if (files.isEmpty && !canUndo)
+              const ListTile(
+                title: Text('No automatic copies yet'),
+                subtitle: Text('One is made when you finish a workout.'),
               ),
           ],
         ),
       ),
     );
+    if (picked == '') picked = await tools.pickBackup();
     if (picked == null || !mounted) return;
     await _replaceWith(picked);
   }
@@ -155,7 +163,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'Your plans, sessions, exercises, name and training settings will '
           'be replaced by those in ${p.basename(picked)}. A copy of what is '
           'here now is kept first. '
-          'To go back to it, tap "Restore from an automatic copy" and choose '
+          'To go back to it, tap "Restore" and choose '
           '"Before the last restore".',
         ),
         actions: [
@@ -199,6 +207,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  void _open(Widget screen) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(prefsProvider).value ?? const AppPrefs();
@@ -206,54 +218,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final autoDay = ref.watch(autoCopyDayProvider).value;
     final now = ref.watch(clockProvider)();
     return Scaffold(
-      body: PanelPage(
-        bottomInset: 40,
-        top: const Row(
-          children: [
-            RoundBackButton(),
-            SizedBox(width: 12),
-            Expanded(child: Display('Settings', 34)),
-          ],
-        ),
-        hero: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (status != null) _StatusLine(status: status, now: now),
-            const SizedBox(height: 14),
-            Builder(
-              builder: (button) => PrimaryButton(
-                key: const Key('backup-now'),
-                'Back up now',
-                _busy
-                    ? null
-                    : () {
-                        final origin = shareOrigin(button);
-                        _run(() => _backUp(origin));
-                      },
-                icon: Icons.ios_share,
-              ),
-            ),
-          ],
-        ),
+      body: SafeArea(
+        bottom: false,
         // One column, so every row exists even when it is off screen.
-        sheet: [
-          Column(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            _side,
+            12,
+            _side,
+            32 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SheetRow(
-                'You and your training',
-                '',
-                key: const Key('settings-setup'),
-                captionWidget: const SizedBox.shrink(),
-                first: true,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SetupScreen(withPlan: false),
-                  ),
-                ),
+              const Row(
+                children: [
+                  RoundBackButton(),
+                  SizedBox(width: 10),
+                  Expanded(child: Display('Settings', 34)),
+                ],
               ),
-              const SizedBox(height: 22),
-              SectionHead(
+              const SizedBox(height: 12),
+              _BackupCard(
+                status: status,
+                now: now,
+                onBackUp: _busy
+                    ? null
+                    : (origin) => _run(() => _backUp(origin)),
+              ),
+              const SizedBox(height: 8),
+              _TrainingCard(
+                key: const Key('settings-setup'),
+                prefs: prefs,
+                onTap: () => _open(const SetupScreen(withPlan: false)),
+              ),
+              const _Heading('Theme'),
+              _Themes(
+                onChoose: (id) => ref.read(themeProvider.notifier).choose(id),
+              ),
+              const _Heading('During a workout'),
+              _rows([
+                _SwitchRow(
+                  switchKey: const Key('rest-switch'),
+                  title: 'Rest timer',
+                  caption: const Text('Counts up between sets'),
+                  value: prefs.restTimer,
+                  onChanged: (v) =>
+                      ref.read(prefsProvider.notifier).setRestTimer(v),
+                ),
+                _SwitchRow(
+                  switchKey: const Key('awake-switch'),
+                  title: 'Keep screen on',
+                  caption: const Text('While a workout is open'),
+                  value: prefs.keepAwake,
+                  onChanged: (v) =>
+                      ref.read(prefsProvider.notifier).setKeepAwake(v),
+                ),
+              ]),
+              _Heading(
                 'Your data',
                 trailing: SquareButton(
                   Icons.info_outline,
@@ -261,142 +283,109 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _aboutBackups,
                 ),
               ),
-              Builder(
-                builder: (row) => SheetRow(
-                  'Export CSV',
-                  '',
-                  key: const Key('export-csv'),
-                  captionWidget: const SizedBox.shrink(),
-                  first: true,
-                  onTap: _busy
-                      ? null
-                      : () {
-                          final origin = shareOrigin(row);
-                          _run(() => _exportCsv(origin));
-                        },
-                ),
-              ),
-              SheetRow(
-                'Restore from a file',
-                '',
-                key: const Key('restore'),
-                captionWidget: const SizedBox.shrink(),
-                onTap: _busy ? null : () => _run(_restore),
-              ),
-              _SwitchRow(
-                switchKey: const Key('auto-switch'),
-                title: 'Automatic copy',
-                caption: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Keeps $autoBackupKeep days, on this phone only',
-                    ),
-                    Text(
-                      key: const Key('auto-status'),
-                      !prefs.autoBackup
-                          ? 'Automatic copy: off'
-                          : autoDay == null
-                          ? 'Automatic copy: none yet. One is made when you '
-                                'finish a workout.'
-                          : 'Automatic copy: ${agoText(autoDay, now)}, '
-                                'on this phone only.',
-                    ),
-                  ],
-                ),
-                value: prefs.autoBackup,
-                onChanged: (v) =>
-                    ref.read(prefsProvider.notifier).setAutoBackup(v),
-              ),
-              SheetRow(
-                'Restore from an automatic copy',
-                '',
-                key: const Key('restore-auto'),
-                captionWidget: const SizedBox.shrink(),
-                onTap: _busy ? null : () => _run(_restoreAuto),
-              ),
-              _SwitchRow(
-                switchKey: const Key('reminder-switch'),
-                title: 'Backup reminder',
-                caption: const Text(
-                  'After $backupRemindAfterDays days with new sessions',
-                ),
-                value: prefs.backupReminder,
-                onChanged: (v) =>
-                    ref.read(prefsProvider.notifier).setBackupReminder(v),
-              ),
-              const SizedBox(height: 22),
-              const SectionHead('During a workout'),
-              _SwitchRow(
-                switchKey: const Key('rest-switch'),
-                title: 'Rest timer',
-                caption: const Text('Counts up between sets'),
-                first: true,
-                value: prefs.restTimer,
-                onChanged: (v) =>
-                    ref.read(prefsProvider.notifier).setRestTimer(v),
-              ),
-              _SwitchRow(
-                switchKey: const Key('awake-switch'),
-                title: 'Keep screen on',
-                caption: const Text('While a workout is open'),
-                value: prefs.keepAwake,
-                onChanged: (v) =>
-                    ref.read(prefsProvider.notifier).setKeepAwake(v),
-              ),
-              const SizedBox(height: 22),
-              const SectionHead('Theme'),
-              for (final (i, palette) in Tokens.palettes.indexed)
-                _ThemeRow(
-                  key: Key('theme-${palette.id}'),
-                  palette: palette,
-                  chosen: palette.id == Tokens.palette.id,
-                  first: i == 0,
-                  onTap: () =>
-                      ref.read(themeProvider.notifier).choose(palette.id),
-                ),
-              const SizedBox(height: 22),
-              const SectionHead('About'),
-              SheetRow(
-                'Privacy policy',
-                '',
-                key: const Key('privacy'),
-                captionWidget: const SizedBox.shrink(),
-                first: true,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const PrivacyScreen(),
+              _rows([
+                Builder(
+                  builder: (row) => SheetRow(
+                    'Export CSV',
+                    '',
+                    key: const Key('export-csv'),
+                    captionWidget: const SizedBox.shrink(),
+                    onTap: _busy
+                        ? null
+                        : () {
+                            final origin = shareOrigin(row);
+                            _run(() => _exportCsv(origin));
+                          },
                   ),
                 ),
-              ),
-              SheetRow(
-                'Licences',
-                '',
-                key: const Key('licences'),
-                captionWidget: const SizedBox.shrink(),
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: 'PlusOne',
+                SheetRow(
+                  'Restore',
+                  'From a file or an automatic copy',
+                  key: const Key('restore'),
+                  onTap: _busy ? null : () => _run(_restore),
                 ),
-              ),
-              Builder(
-                builder: (row) => SheetRow(
-                  'Share error log',
-                  'Only for reporting a problem.',
-                  key: const Key('share-errors'),
-                  tapIcon: Icons.ios_share,
-                  onTap: () {
-                    final origin = shareOrigin(row);
-                    _run(() => _shareErrors(origin));
-                  },
+                _SwitchRow(
+                  switchKey: const Key('auto-switch'),
+                  title: 'Automatic copy',
+                  caption: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Keeps $autoBackupKeep days, on this phone only',
+                      ),
+                      Text(
+                        key: const Key('auto-status'),
+                        !prefs.autoBackup
+                            ? 'Automatic copy: off'
+                            : autoDay == null
+                            ? 'Automatic copy: none yet. One is made when you '
+                                  'finish a workout.'
+                            : 'Automatic copy: ${agoText(autoDay, now)}, '
+                                  'on this phone only.',
+                      ),
+                    ],
+                  ),
+                  value: prefs.autoBackup,
+                  onChanged: (v) =>
+                      ref.read(prefsProvider.notifier).setAutoBackup(v),
                 ),
-              ),
+                _SwitchRow(
+                  switchKey: const Key('reminder-switch'),
+                  title: 'Backup reminder',
+                  caption: const Text(
+                    'After $backupRemindAfterDays days with new sessions',
+                  ),
+                  value: prefs.backupReminder,
+                  onChanged: (v) =>
+                      ref.read(prefsProvider.notifier).setBackupReminder(v),
+                ),
+              ]),
+              const _Heading('About'),
+              _rows([
+                SheetRow(
+                  'Privacy policy',
+                  '',
+                  key: const Key('privacy'),
+                  captionWidget: const SizedBox.shrink(),
+                  onTap: () => _open(const PrivacyScreen()),
+                ),
+                SheetRow(
+                  'Licences',
+                  '',
+                  key: const Key('licences'),
+                  captionWidget: const SizedBox.shrink(),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'PlusOne',
+                  ),
+                ),
+                Builder(
+                  builder: (row) => SheetRow(
+                    'Share error log',
+                    'Only for reporting a problem.',
+                    key: const Key('share-errors'),
+                    tapIcon: Icons.ios_share,
+                    onTap: () {
+                      final origin = shareOrigin(row);
+                      _run(() => _shareErrors(origin));
+                    },
+                  ),
+                ),
+              ]),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _rows(List<Widget> rows) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: _indent),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    ),
+  );
 
   /// The long explanations of the two kinds of backup.
   void _aboutBackups() {
@@ -409,124 +398,270 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
+/// A section's heading, in line with the rows under it.
+class _Heading extends StatelessWidget {
+  const _Heading(this.title, {this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(_indent, 22, _indent, 4),
+    child: SectionHead(title, trailing: trailing),
+  );
+}
+
 String _sessions(int n) => n == 1 ? '1 new session' : '$n new sessions';
 
-/// The state of the backup: a caption above one big word.
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.status, required this.now});
+/// The state of the backup, as one big word, with the way to make one.
+class _BackupCard extends StatelessWidget {
+  const _BackupCard({
+    required this.status,
+    required this.now,
+    required this.onBackUp,
+  });
 
-  final BackupStatus status;
+  /// Null while it is being read.
+  final BackupStatus? status;
   final DateTime now;
+  final void Function(Rect? origin)? onBackUp;
 
   @override
   Widget build(BuildContext context) {
-    final (colour, title, detail) = switch (status.level) {
+    final status = this.status;
+    final (late, title, detail) = switch (status?.level) {
+      null => (false, '', ''),
       BackupLevel.nothingToSave => (
-        Tokens.onHero,
+        false,
         'Nothing yet',
         'Log a session first.',
       ),
       BackupLevel.never => (
-        Tokens.onCard(Tokens.coral),
+        true,
         'Never backed up',
-        status.sessionsSince == 1
+        status!.sessionsSince == 1
             ? '1 session exists only on this phone.'
             : '${status.sessionsSince} sessions exist only on this phone.',
       ),
       BackupLevel.due => (
-        Tokens.onCard(Tokens.coral),
+        true,
         'Backup due',
-        '${_sessions(status.sessionsSince)} not in it.',
+        '${_sessions(status!.sessionsSince)} not in it.',
       ),
       BackupLevel.ok => (
-        Tokens.heroAccent,
+        false,
         'Backed up',
-        status.sessionsSince == 0
+        status!.sessionsSince == 0
             ? 'Everything is in the backup.'
             : '${_sessions(status.sessionsSince)} since.',
       ),
     };
-    final at = status.lastAt;
+    final at = status?.lastAt;
     final ago = at == null ? '' : agoText(at, now);
-    return Column(
-      key: const Key('backup-status'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HeroCaption(
-          detail,
-          ago.isEmpty ? '' : '${ago[0].toUpperCase()}${ago.substring(1)}',
+    final caption = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+      color: Tokens.bg,
+    );
+    final fill = late ? Tokens.coral : Tokens.accent;
+    return Sheen(
+      color: fill,
+      radius: _cardRadius,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (status != null)
+              Column(
+                key: const Key('backup-status'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 12,
+                    children: [
+                      Text(detail, style: caption),
+                      if (ago.isNotEmpty)
+                        Text(
+                          '${ago[0].toUpperCase()}${ago.substring(1)}',
+                          style: caption,
+                        ),
+                    ],
+                  ),
+                  Display(title, 68, color: Tokens.bg),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Builder(
+              builder: (button) => PrimaryButton(
+                key: const Key('backup-now'),
+                'Back up now',
+                onBackUp == null ? null : () => onBackUp!(shareOrigin(button)),
+                background: Tokens.bg,
+                foreground: Tokens.text,
+                height: 52,
+              ),
+            ),
+          ],
         ),
-        Display(title, 132, color: colour),
-      ],
+      ),
     );
   }
 }
 
-/// One colour theme: its name, its colours and a tick when it is the one in
-/// use.
-class _ThemeRow extends StatelessWidget {
-  const _ThemeRow({
+/// The way to the name and the training numbers, which it sums up.
+class _TrainingCard extends StatelessWidget {
+  const _TrainingCard({super.key, required this.prefs, required this.onTap});
+
+  final AppPrefs prefs;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sets = prefs.sets == 1 ? '1 set' : '${prefs.sets} sets';
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Sheen(
+          color: Tokens.hero,
+          radius: _cardRadius,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'You and your training',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Tokens.onHero,
+                        ),
+                      ),
+                      Text(
+                        '$sets of ${prefs.repsLow} to ${prefs.repsHigh}, '
+                        '${prefs.weeklyGoal} workouts a week',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Tokens.onHero,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: Tokens.onHero),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The colour themes as tiles, three to a row, two where the text is large.
+class _Themes extends StatelessWidget {
+  const _Themes({required this.onChoose});
+
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 2 : 3;
+    return LayoutBuilder(
+      builder: (context, constraints) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final palette in Tokens.palettes)
+            SizedBox(
+              width: (constraints.maxWidth - 8 * (columns - 1)) / columns,
+              child: _ThemeTile(
+                key: Key('theme-${palette.id}'),
+                palette: palette,
+                chosen: palette.id == Tokens.palette.id,
+                onTap: () => onChoose(palette.id),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One colour theme: its card colour with a dot of its accent, and its name.
+/// The one in use is outlined.
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({
     super.key,
     required this.palette,
     required this.chosen,
-    required this.first,
     required this.onTap,
   });
 
   final Palette palette;
   final bool chosen;
-
-  /// The first row has no line above it.
-  final bool first;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final round = BorderRadius.circular(22);
     return MergeSemantics(
       child: Semantics(
         button: true,
         selected: chosen,
-        child: InkWell(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              border: Border(
-                top: first
-                    ? BorderSide.none
-                    : BorderSide(color: Tokens.line, width: 1.5),
-              ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: round,
+              border: chosen ? Border.all(color: Tokens.text, width: 3) : null,
             ),
-            child: Row(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Tokens.control,
+              borderRadius: round,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    palette.name,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                Container(
+                  height: 58,
+                  color: palette.hero,
+                  alignment: Alignment.bottomRight,
+                  padding: const EdgeInsets.all(10),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      // Where the accent is the card's colour, the
+                      // background shows instead.
+                      color: palette.accent == palette.hero
+                          ? palette.bg
+                          : palette.accent,
+                      shape: BoxShape.circle,
                     ),
                   ),
                 ),
-                for (final colour in [palette.bg, palette.hero, palette.accent])
-                  Container(
-                    width: 20,
-                    height: 20,
-                    margin: const EdgeInsets.only(left: 6),
-                    decoration: BoxDecoration(
-                      color: colour,
-                      shape: BoxShape.circle,
-                      // Seen even where it is the screen's own colour.
-                      border: Border.all(color: Tokens.muted),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 9, 6, 10),
+                  child: Text(
+                    palette.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 22,
-                  child: chosen
-                      ? Icon(Icons.check, size: 22, color: Tokens.accent)
-                      : null,
                 ),
               ],
             ),
@@ -537,7 +672,7 @@ class _ThemeRow extends StatelessWidget {
   }
 }
 
-/// A switch drawn like the other rows of the sheet.
+/// A switch drawn like the other rows.
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
     required this.switchKey,
@@ -545,7 +680,6 @@ class _SwitchRow extends StatelessWidget {
     required this.caption,
     required this.value,
     required this.onChanged,
-    this.first = false,
   });
 
   /// On the switch itself, not on the line around it.
@@ -555,18 +689,11 @@ class _SwitchRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
 
-  /// The first row has no line above it.
-  final bool first;
-
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(
-          top: first
-              ? BorderSide.none
-              : BorderSide(color: Tokens.line, width: 1.5),
-        ),
+        border: Border(top: BorderSide(color: Tokens.line, width: 1.5)),
       ),
       child: SwitchListTile(
         key: switchKey,

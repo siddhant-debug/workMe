@@ -108,8 +108,13 @@ void main() {
     await settle(t);
   }
 
-  Future<void> pumpScreen(WidgetTester t, Widget home) =>
-      pump(t, MaterialApp(theme: buildTheme(), home: Scaffold(body: home)));
+  Future<void> pumpScreen(WidgetTester t, Widget home) => pump(
+    t,
+    MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(body: home),
+    ),
+  );
 
   group('palettes', () {
     test('there are six, in this order, ultraviolet first', () {
@@ -175,9 +180,7 @@ void main() {
       final title = t.widget<Text>(find.byKey(const Key('today-title')));
       expect(title.style!.color, Tokens.heroAccent);
       expect(
-        Theme.of(
-          t.element(find.byType(TodayView)),
-        ).scaffoldBackgroundColor,
+        Theme.of(t.element(find.byType(TodayView))).scaffoldBackgroundColor,
         Tokens.bg,
       );
     });
@@ -208,19 +211,20 @@ void main() {
         ),
       );
       expect(title.text.style!.color, Tokens.text);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('theme-orange')),
-          matching: find.byIcon(Icons.check),
-        ),
-        findsOneWidget,
+      // The one in use is outlined.
+      final tile = t.widget<Container>(
+        find
+            .descendant(
+              of: find.byKey(const Key('theme-orange')),
+              matching: find.byType(Container),
+            )
+            .first,
       );
+      expect((tile.foregroundDecoration! as BoxDecoration).border, isNotNull);
       // The hero card is repainted.
       final boxes = t.widgetList<DecoratedBox>(find.byType(DecoratedBox));
       expect(
-        boxes.any(
-          (b) => (b.decoration as BoxDecoration).color == Tokens.hero,
-        ),
+        boxes.any((b) => (b.decoration as BoxDecoration).color == Tokens.hero),
         isTrue,
       );
 
@@ -300,10 +304,7 @@ void main() {
 
       testWidgets('Today, with a split', (t) async {
         await t.runAsync(() async {
-          final split = await db.saveSplit(
-            name: 'Week',
-            days: [push, null],
-          );
+          final split = await db.saveSplit(name: 'Week', days: [push, null]);
           await db.setActiveSplit(split);
           await log(DateTime(2026, 12, 8, 9), 50, [8, 8, 8]);
         });
@@ -446,11 +447,7 @@ void main() {
           });
           await pumpScreen(
             t,
-            CompareScreen(
-              first: history![0],
-              second: history[1],
-              now: now,
-            ),
+            CompareScreen(first: history![0], second: history[1], now: now),
           );
           expectReadableCards(t);
         });
@@ -487,7 +484,8 @@ void main() {
             if (backup != null) await db.putSetting('lastBackupAt', backup);
           });
           await pumpScreen(t, const SettingsScreen());
-          expectReadableCards(t);
+          // Its cards are not all hero-coloured, so every word is checked.
+          expectReadableWords(t, find.byType(SettingsScreen));
         });
       }
     });

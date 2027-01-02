@@ -44,9 +44,7 @@ void main() {
 
   Future<int> plan() async {
     final plans = await db.allDayPlans();
-    return plans.isEmpty
-        ? db.createPlan('Push', [bench.id])
-        : plans.first.id;
+    return plans.isEmpty ? db.createPlan('Push', [bench.id]) : plans.first.id;
   }
 
   Future<int> session(DateTime at, List<int> reps, {double kg = 60}) async {
@@ -124,14 +122,14 @@ void main() {
   Widget today() => Scaffold(body: TodayView(onStart: () {}));
 
   group('first launch', () {
-    testWidgets('a fresh install shows setup, and Skip leads to the plans', (
+    testWidgets('a fresh install shows setup, and a plan then Skip end it', (
       t,
     ) async {
       await pump(t, const TrackerApp());
       expect(find.byType(SetupScreen), findsOneWidget);
       expect(find.byType(FloatingTabBar), findsNothing);
+      await tap(t, 'plan-ppl');
       await tap(t, 'setup-skip');
-      await tap(t, 'setup-start');
       expect(find.byType(SetupScreen), findsNothing);
       expect(find.byType(FloatingTabBar), findsOneWidget);
       expect(key('today-first'), findsOneWidget);
@@ -147,10 +145,9 @@ void main() {
 
     testWidgets('all three steps lead to the app', (t) async {
       await pump(t, const TrackerApp());
+      await tap(t, 'plan-ul');
       await tap(t, 'setup-next');
       await tap(t, 'setup-next2');
-      await tap(t, 'plan-ul');
-      await tap(t, 'setup-start');
       expect(find.byType(SetupScreen), findsNothing);
       expect(find.byType(FloatingTabBar), findsOneWidget);
       expect(t.widget<Text>(key('today-title')).data, 'Upper');
@@ -158,9 +155,8 @@ void main() {
 
     testWidgets('your own plan: the builder, then the app', (t) async {
       await pump(t, const TrackerApp());
-      await tap(t, 'setup-skip');
       await tap(t, 'plan-own');
-      await tap(t, 'setup-start');
+      await tap(t, 'setup-skip');
       expect(find.byType(PlanBuilderScreen), findsOneWidget);
       Navigator.of(t.element(find.byType(PlanBuilderScreen))).pop();
       await settle(t);
@@ -202,10 +198,7 @@ void main() {
     expect(find.byType(SetupScreen), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Sid'), findsOneWidget);
     await tap(t, 'setup-next');
-    expect(
-      t.widget<Text>(key('setup-rule')).data,
-      contains('Do 2 sets of 12'),
-    );
+    expect(t.widget<Text>(key('setup-rule')).data, contains('Do 2 sets of 12'));
     await tap(t, 'goal-minus');
     await tap(t, 'setup-next2');
     // Steps 1 and 2 only: no plans here, and none are made.
@@ -330,9 +323,7 @@ void main() {
   group('rep range and sets', () {
     testWidgets('Today\'s target goes back to the low end', (t) async {
       await training(low: 6, high: 12);
-      await t.runAsync(
-        () => session(DateTime(2026, 12, 14, 9), [12, 12, 12]),
-      );
+      await t.runAsync(() => session(DateTime(2026, 12, 14, 9), [12, 12, 12]));
       // A session of another day, so the card shows targets.
       await pump(t, today());
       expect(find.text('62.5×6'), findsOneWidget);

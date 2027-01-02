@@ -98,6 +98,14 @@ void main() {
     await settle(t);
   }
 
+  /// The Restore row, then "From a file" on its sheet.
+  Future<void> restoreFromFile(WidgetTester t) async {
+    await t.tap(find.byKey(const Key('restore')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('restore-file')));
+    await settle(t);
+  }
+
   Future<File> makeBackupFile() async {
     final other = AppDatabase(NativeDatabase.memory());
     await other.seedCatalogueIfEmpty();
@@ -217,8 +225,7 @@ void main() {
       tools.picked = file.path;
       await pumpSettings(t);
 
-      await t.tap(find.byKey(const Key('restore')));
-      await settle(t);
+      await restoreFromFile(t);
       expect(find.text('Replace everything?'), findsOneWidget);
       await t.tap(find.byKey(const Key('restore-confirm')));
       await settle(t);
@@ -244,8 +251,7 @@ void main() {
       tools.picked = file.path;
       await pumpSettings(t);
 
-      await t.tap(find.byKey(const Key('restore')));
-      await settle(t);
+      await restoreFromFile(t);
       expect(find.textContaining('name and training settings'), findsOneWidget);
       await t.tap(find.byKey(const Key('restore-confirm')));
       await settle(t);
@@ -262,8 +268,7 @@ void main() {
       tools.picked = file.path;
       await pumpSettings(t);
 
-      await t.tap(find.byKey(const Key('restore')));
-      await settle(t);
+      await restoreFromFile(t);
       await t.tap(find.text('Cancel'));
       await settle(t);
 
@@ -273,8 +278,7 @@ void main() {
 
     testWidgets('choosing no file does nothing', (t) async {
       await pumpSettings(t);
-      await t.tap(find.byKey(const Key('restore')));
-      await settle(t);
+      await restoreFromFile(t);
       expect(find.text('Replace everything?'), findsNothing);
     });
 
@@ -283,8 +287,7 @@ void main() {
       tools.picked = bad.path;
       await pumpSettings(t);
 
-      await t.tap(find.byKey(const Key('restore')));
-      await settle(t);
+      await restoreFromFile(t);
       await t.tap(find.byKey(const Key('restore-confirm')));
       await settle(t);
 
@@ -413,7 +416,7 @@ void main() {
           t.widget<FilledButton>(find.byType(FilledButton)).onPressed;
       VoidCallback? row(String key) =>
           t.widget<SheetRow>(find.byKey(Key(key))).onTap;
-      const rows = ['export-csv', 'restore', 'restore-auto'];
+      const rows = ['export-csv', 'restore'];
 
       await t.tap(find.byKey(const Key('backup-now')));
       await settle(t);

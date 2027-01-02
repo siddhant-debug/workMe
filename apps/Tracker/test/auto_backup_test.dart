@@ -136,8 +136,8 @@ void main() {
         await db.deleteWorkout(w);
       });
       await pump(t, const SettingsScreen());
-      await t.ensureVisible(find.byKey(const Key('restore-auto')));
-      await t.tap(find.byKey(const Key('restore-auto')));
+      await t.ensureVisible(find.byKey(const Key('restore')));
+      await t.tap(find.byKey(const Key('restore')));
       await settle(t);
       await t.tap(find.byKey(const Key('auto-auto-2026-12-01.sqlite')));
       await settle(t);
@@ -148,8 +148,8 @@ void main() {
 
     testWidgets('restore with no copies says so', (t) async {
       await pump(t, const SettingsScreen());
-      await t.ensureVisible(find.byKey(const Key('restore-auto')));
-      await t.tap(find.byKey(const Key('restore-auto')));
+      await t.ensureVisible(find.byKey(const Key('restore')));
+      await t.tap(find.byKey(const Key('restore')));
       await settle(t);
       expect(find.textContaining('No automatic copies yet'), findsOneWidget);
     });

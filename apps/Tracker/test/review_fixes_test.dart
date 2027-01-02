@@ -310,6 +310,8 @@ void main() {
       await pump(t, const SettingsScreen());
       await t.tap(find.byKey(const Key('restore')));
       await settle(t);
+      await t.tap(find.byKey(const Key('restore-file')));
+      await settle(t);
       await t.tap(find.byKey(const Key('restore-confirm')));
       await settle(t);
     }
@@ -326,7 +328,7 @@ void main() {
     testWidgets('can be undone, and the undo can be undone', (t) async {
       await restoreOlder(t);
       for (final expected in [3, 1]) {
-        await t.tap(find.byKey(const Key('restore-auto')));
+        await t.tap(find.byKey(const Key('restore')));
         await settle(t);
         await t.tap(find.byKey(const Key('undo-restore')));
         await settle(t);

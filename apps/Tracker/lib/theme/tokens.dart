@@ -83,7 +83,7 @@ const _palettes = [
   ),
   Palette(
     id: 'yellow',
-    name: 'Black and yellow',
+    name: 'Yellow',
     bg: Color(0xFF0E0E0E),
     top: Color(0xFF0E0E0E),
     hero: Color(0xFFFFC819),
@@ -100,7 +100,7 @@ const _palettes = [
   ),
   Palette(
     id: 'lime',
-    name: 'Black and lime',
+    name: 'Lime',
     bg: Color(0xFF0E0F0D),
     top: Color(0xFF0E0F0D),
     hero: Color(0xFF1C1E1A),
@@ -117,7 +117,7 @@ const _palettes = [
   ),
   Palette(
     id: 'tangerine',
-    name: 'Navy and tangerine',
+    name: 'Tangerine',
     bg: Color(0xFF101B36),
     top: Color(0xFF101B36),
     hero: Color(0xFFFF6B35),
@@ -216,7 +216,7 @@ class Tokens {
   /// The corners of buttons: a pill up to 58 high. A taller one, with a long
   /// label, keeps these corners so they never cut into the text.
   static const pill = 29.0;
-  static const font ='BricolageGrotesque';
+  static const font = 'BricolageGrotesque';
 }
 
 RoundedRectangleBorder _rounded(double radius) =>
@@ -290,10 +290,7 @@ ThemeData buildTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Tokens.control,
-      contentTextStyle: TextStyle(
-        fontFamily: Tokens.font,
-        color: Tokens.text,
-      ),
+      contentTextStyle: TextStyle(fontFamily: Tokens.font, color: Tokens.text),
       actionTextColor: Tokens.accent,
       behavior: SnackBarBehavior.floating,
       shape: _rounded(16),

@@ -117,9 +117,7 @@ void main() {
         _ => null,
       };
       final box = e.renderObject;
-      return colour == Tokens.hero &&
-          box is RenderBox &&
-          box.size.height > 120;
+      return colour == Tokens.hero && box is RenderBox && box.size.height > 120;
     });
     expect(big, findsNothing);
   }
@@ -155,7 +153,7 @@ void main() {
       expect(find.byType(SetupScreen), findsOneWidget);
       expect(key('plan-ppl'), findsOneWidget);
       expect(key('setup-name'), findsNothing);
-      await tap(t, 'setup-start');
+      await tap(t, 'plan-ppl');
       expect(find.byType(SetupScreen), findsNothing);
       expect(key('today-first'), findsOneWidget);
       expect(t.widget<Text>(key('today-title')).data, 'Push Day');
@@ -177,10 +175,7 @@ void main() {
       for (var n = 1; n <= 5; n++) {
         final box = t.widget<Sheen>(
           find
-              .ancestor(
-                of: key('week-block-$n'),
-                matching: find.byType(Sheen),
-              )
+              .ancestor(of: key('week-block-$n'), matching: find.byType(Sheen))
               .first,
         );
         expect(box.color, Tokens.control);
@@ -263,7 +258,9 @@ void main() {
         expect(inButton('empty-start', 'Start Pull Day'), findsOneWidget);
       });
 
-      testWidgets('the workout done from here shows on the way back', (t) async {
+      testWidgets('the workout done from here shows on the way back', (
+        t,
+      ) async {
         final id = (await t.runAsync(pushDay))!;
         await pump(t, view);
         await tap(t, 'empty-start');
@@ -280,8 +277,7 @@ void main() {
         expect(inButton('empty-ready', 'Pick a ready plan'), findsOneWidget);
         await tap(t, 'empty-ready');
         expect(find.byType(SetupScreen), findsOneWidget);
-        expect(key('plan-ppl'), findsOneWidget);
-        await tap(t, 'setup-start');
+        await tap(t, 'plan-ppl');
         expect(find.byType(SetupScreen), findsNothing);
         expect(inButton('empty-start', 'Start Push Day'), findsOneWidget);
       });
@@ -305,7 +301,9 @@ void main() {
 
     // A plan only gets a tab once it has a session, so this is a tab whose
     // sessions are all older than this week.
-    testWidgets('a plan tab with nothing this week has no zero card', (t) async {
+    testWidgets('a plan tab with nothing this week has no zero card', (
+      t,
+    ) async {
       await t.runAsync(() async {
         await session(await pushDay(), DateTime(2026, 12, 15, 9));
         await session(

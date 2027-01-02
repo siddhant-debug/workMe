@@ -12,7 +12,7 @@ import 'support/app_font.dart';
 import 'support/ready_plan_names.dart';
 import 'support/widget_harness.dart';
 
-/// The three setup steps on their own.
+/// Setup on its own: the welcome with the plans, then the two questions.
 void main() {
   late AppDatabase db;
 
@@ -74,11 +74,19 @@ void main() {
     await settle(t);
   }
 
-  /// From step 2 to the end, with the plan that is already picked.
-  Future<void> finish(WidgetTester t) async {
-    await tap(t, 'setup-next2');
-    await tap(t, 'setup-start');
+  /// Past the welcome, on the first question.
+  Future<void> pumpYou(
+    WidgetTester t, {
+    Size size = const Size(390, 844),
+    double text = 1,
+    String plan = 'plan-ppl',
+  }) async {
+    await pump(t, size: size, text: text);
+    await tap(t, plan);
   }
+
+  /// The last button, on the second question.
+  Future<void> finish(WidgetTester t) => tap(t, 'setup-next2');
 
   Finder editable(String k) => find.descendant(
     of: key(k),
@@ -131,24 +139,71 @@ void main() {
     });
   }
 
+  group('first screen, the welcome', () {
+    testWidgets('welcomes, offers the plans in order and says how it works', (
+      t,
+    ) async {
+      await pump(t);
+      expect(find.text('Welcome to PlusOne'), findsOneWidget);
+      expect(find.text('Beat last\ntime.'), findsOneWidget);
+      expect(find.text('Pick your weekly split'), findsOneWidget);
+      var above = 0.0;
+      for (final (k, name) in [
+        ('plan-fb', 'Full body'),
+        ('plan-ppl', 'Push Pull Legs'),
+        ('plan-ul', 'Upper Lower'),
+        ('plan-own', 'Build my own'),
+      ]) {
+        expect(
+          find.descendant(of: key(k), matching: find.text(name)),
+          findsOneWidget,
+        );
+        expectTapTarget(t, key(k));
+        expect(t.getTopLeft(key(k)).dy, greaterThan(above), reason: k);
+        above = t.getTopLeft(key(k)).dy;
+      }
+      expect(find.text('How it works'), findsOneWidget);
+      expect(find.textContaining('stay on this phone'), findsOneWidget);
+      expect(key('setup-name'), findsNothing);
+      expect(key('setup-back'), findsNothing);
+    });
+
+    testWidgets('a plan leads to the questions, and makes nothing yet', (
+      t,
+    ) async {
+      await pumpYou(t, plan: 'plan-ul');
+      expect(key('setup-name'), findsOneWidget);
+      expect(await plans(t), isEmpty);
+      expect((await prefs(t)).setupDone, isFalse);
+    });
+
+    testWidgets('Back returns, and another plan can be picked', (t) async {
+      await pumpYou(t, plan: 'plan-ul');
+      await tap(t, 'setup-back');
+      await tap(t, 'plan-fb');
+      await tap(t, 'setup-next');
+      await finish(t);
+      expect((await plans(t)).keys.toList(), fullBodyPlans.keys.toList());
+    });
+  });
+
   group('step 1, about you', () {
     testWidgets('asks for name, age and weight, with Next and Skip', (t) async {
-      await pump(t);
-      expect(find.text('Step 1 of 3'), findsOneWidget);
+      await pumpYou(t);
+      expect(find.text('Step 1 of 2'), findsOneWidget);
       expect(find.text('What should we call you?'), findsOneWidget);
       expect(find.textContaining('Saved on this phone'), findsOneWidget);
-      for (final k in ['name', 'age', 'weight', 'next', 'skip']) {
+      for (final k in ['name', 'age', 'weight', 'next', 'skip', 'back']) {
         expect(key('setup-$k'), findsOneWidget, reason: k);
       }
       expect(key('setup-next2'), findsNothing);
-      expect(key('setup-start'), findsNothing);
       expect(typed(t, 'setup-name'), '');
       expect(typed(t, 'setup-age'), '');
       expect(typed(t, 'setup-weight'), '');
     });
 
     testWidgets('everything can be left empty', (t) async {
-      await pump(t);
+      await pumpYou(t);
       await tap(t, 'setup-next');
       await finish(t);
       final p = await prefs(t);
@@ -158,7 +213,7 @@ void main() {
     });
 
     testWidgets('the answers are saved', (t) async {
-      await pump(t);
+      await pumpYou(t);
       await type(t, 'setup-name', 'Sid');
       await type(t, 'setup-age', '25');
       await type(t, 'setup-weight', '72.5');
@@ -170,7 +225,7 @@ void main() {
     });
 
     testWidgets('a name holds 20 letters at most', (t) async {
-      await pump(t);
+      await pumpYou(t);
       await type(t, 'setup-name', 'A' * 30);
       await tap(t, 'setup-next');
       await finish(t);
@@ -178,7 +233,7 @@ void main() {
     });
 
     testWidgets('a name of spaces is no name', (t) async {
-      await pump(t);
+      await pumpYou(t);
       await type(t, 'setup-name', '   ');
       await tap(t, 'setup-next');
       await finish(t);
@@ -187,7 +242,7 @@ void main() {
 
     for (final (age, weight) in [('13', '30'), ('99', '250')]) {
       testWidgets('age $age and $weight kg are allowed', (t) async {
-        await pump(t);
+        await pumpYou(t);
         await type(t, 'setup-age', age);
         await type(t, 'setup-weight', weight);
         await tap(t, 'setup-next');
@@ -201,7 +256,7 @@ void main() {
     // dropped or pulled to the limit.
     for (final (age, weight) in [('12', '29'), ('100', '251'), ('0', '0')]) {
       testWidgets('age $age and $weight kg are never saved', (t) async {
-        await pump(t);
+        await pumpYou(t);
         await type(t, 'setup-age', age);
         await type(t, 'setup-weight', weight);
         await tap(t, 'setup-next');
@@ -213,28 +268,33 @@ void main() {
       });
     }
 
-    testWidgets('Skip goes straight to the plans, with the defaults', (t) async {
-      await pump(t);
+    testWidgets('Skip ends setup with the plan and the defaults', (t) async {
+      await pumpYou(t, plan: 'plan-ul');
+      await type(t, 'setup-name', 'Sid');
       await tap(t, 'setup-skip');
-      expect(find.text('Pick your plan'), findsOneWidget);
-      expect(key('setup-next2'), findsNothing);
-      await tap(t, 'setup-start');
       final p = await prefs(t);
       expect((p.name, p.age, p.weightKg), ('', null, null));
       expect((p.repsLow, p.repsHigh, p.sets, p.weeklyGoal), (8, 10, 3, 5));
       expect(p.setupDone, isTrue);
+      expect((await plans(t)).keys.toList(), upperLowerPlans.keys.toList());
     });
   });
 
   group('step 2, your training', () {
-    Future<void> pumpTraining(WidgetTester t) async {
-      await pump(t);
+    Future<void> pumpTraining(
+      WidgetTester t, {
+      String plan = 'plan-ppl',
+    }) async {
+      await pumpYou(t, plan: plan);
       await tap(t, 'setup-next');
     }
 
+    Finder label(String text) =>
+        find.descendant(of: key('setup-next2'), matching: find.text(text));
+
     testWidgets('has four steppers and the rule in words', (t) async {
       await pumpTraining(t);
-      expect(find.textContaining('Step 2 of 3'), findsOneWidget);
+      expect(find.text('Step 2 of 2'), findsOneWidget);
       expect(find.text('Your training'), findsOneWidget);
       for (final s in ['reps-low', 'reps-high', 'sets', 'goal']) {
         expectTapTarget(t, key('$s-minus'));
@@ -243,8 +303,13 @@ void main() {
       expect(rule(t), contains('Do 3 sets of 10'));
       expect(rule(t), contains('weight goes up'));
       expect(rule(t), contains('again at 8'));
-      expect(key('setup-next2'), findsOneWidget);
-      expect(key('setup-start'), findsNothing);
+      expect(label('Start training'), findsOneWidget);
+    });
+
+    testWidgets('building your own changes the button', (t) async {
+      await pumpTraining(t, plan: 'plan-own');
+      expect(label('Build my plan'), findsOneWidget);
+      expect(label('Start training'), findsNothing);
     });
 
     testWidgets('the rule changes as you tap', (t) async {
@@ -318,71 +383,52 @@ void main() {
     });
 
     testWidgets('Back keeps what was typed and chosen', (t) async {
-      await pump(t);
+      await pumpYou(t);
       await type(t, 'setup-name', 'Sid');
       await tap(t, 'setup-next');
       await tap(t, 'goal-minus');
       await tap(t, 'setup-back');
       expect(typed(t, 'setup-name'), 'Sid');
       await tap(t, 'setup-next');
-      await tap(t, 'setup-next2');
-      await tap(t, 'setup-back');
-      expect(key('setup-next2'), findsOneWidget);
       await finish(t);
       expect((await prefs(t)).weeklyGoal, 4);
     });
+
+    testWidgets('a second tap on Start makes nothing twice', (t) async {
+      await pumpTraining(t);
+      await t.ensureVisible(key('setup-next2'));
+      await t.pumpAndSettle();
+      await t.tap(key('setup-next2'));
+      await t.tap(key('setup-next2'), warnIfMissed: false);
+      await settle(t);
+      expect(t.takeException(), isNull);
+      expect((await plans(t)).length, 3);
+    });
+
+    testWidgets('your own: no plans, and the plan builder opens', (t) async {
+      await pumpTraining(t, plan: 'plan-own');
+      await finish(t);
+      expect(find.byType(PlanBuilderScreen), findsOneWidget);
+      expect(await plans(t), isEmpty);
+      expect(await activeDays(t), isNull);
+      expect((await prefs(t)).setupDone, isTrue);
+    });
   });
 
-  group('step 3, your plan', () {
+  group('the plans on their own', () {
     Future<void> pumpPlans(WidgetTester t) =>
         pump(t, home: const SetupScreen(startAtPlan: true));
 
-    Finder label(String text) =>
-        find.descendant(of: key('setup-start'), matching: find.text(text));
-
-    testWidgets('startAtPlan opens straight here', (t) async {
+    testWidgets('startAtPlan shows only the plans', (t) async {
       await pumpPlans(t);
       expect(find.text('Pick your plan'), findsOneWidget);
+      expect(find.text('Welcome to PlusOne'), findsNothing);
+      expect(find.text('How it works'), findsNothing);
       expect(key('setup-name'), findsNothing);
       for (final k in ['plan-ppl', 'plan-ul', 'plan-fb', 'plan-own']) {
         expect(key(k), findsOneWidget, reason: k);
         expectTapTarget(t, key(k));
       }
-      for (final name in [
-        'Push, Pull, Legs',
-        'Upper, Lower',
-        'Full body',
-        'I will build my own',
-      ]) {
-        expect(find.text(name), findsWidgets, reason: name);
-      }
-      expect(label('Start training'), findsOneWidget);
-    });
-
-    testWidgets('it shows the days of the picked plan', (t) async {
-      await pumpPlans(t);
-      expect(find.textContaining('Push Day'), findsOneWidget);
-      expect(find.textContaining('Incline dumbbell press'), findsOneWidget);
-      await tap(t, 'plan-ul');
-      expect(find.textContaining('Push Day'), findsNothing);
-      expect(find.textContaining('Leg extension'), findsOneWidget);
-    });
-
-    testWidgets('building your own changes the button', (t) async {
-      await pumpPlans(t);
-      await tap(t, 'plan-own');
-      expect(label('Build my plan'), findsOneWidget);
-      expect(label('Start training'), findsNothing);
-      await tap(t, 'plan-fb');
-      expect(label('Start training'), findsOneWidget);
-    });
-
-    testWidgets('nothing is made before the button', (t) async {
-      await pumpPlans(t);
-      await tap(t, 'plan-ul');
-      await tap(t, 'plan-ppl');
-      expect(await plans(t), isEmpty);
-      expect((await prefs(t)).setupDone, isFalse);
     });
 
     for (final (option, ready, split) in [
@@ -393,7 +439,6 @@ void main() {
       testWidgets('$option makes its days, exercises and split', (t) async {
         await pumpPlans(t);
         await tap(t, option);
-        await tap(t, 'setup-start');
         expect(t.takeException(), isNull);
         final made = await plans(t);
         expect(made.keys.toList(), ready.keys.toList());
@@ -405,26 +450,20 @@ void main() {
       });
     }
 
-    testWidgets('Push Pull Legs is picked at first', (t) async {
+    testWidgets('a second tap on a plan makes nothing twice', (t) async {
       await pumpPlans(t);
-      await tap(t, 'setup-start');
-      expect((await plans(t)).keys.toList(), pplPlans.keys.toList());
-    });
-
-    testWidgets('a second tap on Start makes nothing twice', (t) async {
-      await pumpPlans(t);
-      await t.ensureVisible(key('setup-start'));
-      await t.pumpAndSettle();
-      await t.tap(key('setup-start'));
-      await t.tap(key('setup-start'), warnIfMissed: false);
+      await t.tap(key('plan-ppl'));
+      await t.tap(key('plan-ppl'), warnIfMissed: false);
       await settle(t);
       expect(t.takeException(), isNull);
       expect((await plans(t)).length, 3);
     });
 
-    testWidgets('after deleting every plan, one can be picked again', (t) async {
+    testWidgets('after deleting every plan, one can be picked again', (
+      t,
+    ) async {
       await pumpPlans(t);
-      await tap(t, 'setup-start');
+      await tap(t, 'plan-ppl');
       await t.runAsync(() async {
         for (final p in await db.allDayPlans()) {
           await db.deletePlan(p.id);
@@ -432,7 +471,7 @@ void main() {
       });
       await t.pumpWidget(const SizedBox());
       await pumpPlans(t);
-      await tap(t, 'setup-start');
+      await tap(t, 'plan-ppl');
       expect(t.takeException(), isNull);
       expect((await plans(t)).keys.toList(), pplPlans.keys.toList());
       expect(await activeDays(t), ['Push Day', 'Pull Day', 'Leg Day']);
@@ -441,7 +480,6 @@ void main() {
     testWidgets('your own: no plans, and the plan builder opens', (t) async {
       await pumpPlans(t);
       await tap(t, 'plan-own');
-      await tap(t, 'setup-start');
       expect(find.byType(PlanBuilderScreen), findsOneWidget);
       expect(await plans(t), isEmpty);
       expect(await activeDays(t), isNull);
@@ -453,7 +491,7 @@ void main() {
       await db.putSetting('sets', '2');
       await db.putSetting('weeklyGoal', '4');
       await pumpPlans(t);
-      await tap(t, 'setup-start');
+      await tap(t, 'plan-ppl');
       final p = await prefs(t);
       expect((p.name, p.sets, p.weeklyGoal), ('Sid', 2, 4));
     });
@@ -467,7 +505,7 @@ void main() {
     await db.putSetting('repsHigh', '12');
     await db.putSetting('sets', '2');
     await db.putSetting('weeklyGoal', '4');
-    await pump(t);
+    await pumpYou(t);
     expect(typed(t, 'setup-name'), 'Sid');
     expect(typed(t, 'setup-age'), '25');
     expect(typed(t, 'setup-weight'), '72.5');
@@ -494,13 +532,13 @@ void main() {
   );
 
   for (final startAtPlan in [false, true]) {
-    testWidgets('pushed, it goes away after Start ($startAtPlan)', (t) async {
+    testWidgets('pushed, it goes away when done ($startAtPlan)', (t) async {
       await pump(t, home: opener(startAtPlan: startAtPlan));
       await t.tap(find.text('open'));
       await settle(t);
       expect(find.byType(SetupScreen), findsOneWidget);
+      await tap(t, 'plan-ppl');
       if (!startAtPlan) await tap(t, 'setup-skip');
-      await tap(t, 'setup-start');
       expect(find.byType(SetupScreen), findsNothing);
       expect(find.text('open'), findsOneWidget);
     });
@@ -513,7 +551,6 @@ void main() {
     await t.tap(find.text('open'));
     await settle(t);
     await tap(t, 'plan-own');
-    await tap(t, 'setup-start');
     expect(find.byType(PlanBuilderScreen), findsOneWidget);
     Navigator.of(t.element(find.byType(PlanBuilderScreen))).pop();
     await settle(t);
@@ -537,7 +574,10 @@ void main() {
 
           await db.putSetting('name', 'W' * 20);
           await pump(t, size: size, text: text);
+          await inside(['plan-fb', 'plan-ppl', 'plan-ul', 'plan-own']);
+          await tap(t, 'plan-ppl');
           await inside([
+            'setup-back',
             'setup-name',
             'setup-age',
             'setup-weight',
@@ -562,14 +602,6 @@ void main() {
             'setup-rule',
             'setup-next2',
           ]);
-          await tap(t, 'setup-next2');
-          await inside([
-            'plan-ppl',
-            'plan-ul',
-            'plan-fb',
-            'plan-own',
-            'setup-start',
-          ]);
         },
       );
     }
@@ -578,7 +610,7 @@ void main() {
   testWidgets('Next can be reached with the keyboard up on a small phone', (
     t,
   ) async {
-    await pump(t, size: const Size(320, 568), text: 1.4);
+    await pumpYou(t, size: const Size(320, 568), text: 1.4);
     t.view.viewInsets = const FakeViewPadding(bottom: 260);
     await t.pumpAndSettle();
     await type(t, 'setup-name', 'Sid');
